@@ -209,14 +209,16 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
 
                             $oldGalleryImages = array();
 
-                            for ($i = 0; $i < sizeof($productGalleryList); $i++) {
+                            if (is_array($productGalleryList)) {
+                                for ($i = 0; $i < sizeof($productGalleryList); $i++) {
 
-                                $oldGalleryImages[] = array(
-                                    'id' => $i + 1,
-                                    'name' => $productGalleryList[$i]['name'],
-                                    'src' => $productGalleryList[$i]['path'],
-                                    'type' => $productGalleryList[$i]['type'],
-                                );
+                                    $oldGalleryImages[] = array(
+                                        'id' => $i + 1,
+                                        'name' => $productGalleryList[$i]['name'],
+                                        'src' => $productGalleryList[$i]['path'],
+                                        'type' => $productGalleryList[$i]['type'],
+                                    );
+                                }
                             }
 
                             $oldGalleryImages = json_encode($oldGalleryImages, TRUE);
@@ -428,12 +430,12 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
                         </div>
                     </div>
                     <div class="tw generalTab" style="display: none;">
-                        <div class="twitterPreviewBox" style="display: <?php echo (($fb_img == '') ? 'none' : 'block') ?>;">
+                        <div class="twitterPreviewBox" style="display: <?php echo (($tw_img == '') ? 'none' : 'block') ?>;">
                             <input type="hidden" name="oldTwitterImage" value="<?php echo $tw_img ?>">
                             <div class="img"><img src="<?php echo $tw_img ?>" id="twitterPath" alt=""></div>
                             <p id="twitterChangeImage" class="changeImage">Remove twitter feature image</p>
                         </div>
-                        <div class="twitterUploadBox" style="display: <?php echo (($fb_img == '') ? 'block' : 'none') ?>;">
+                        <div class="twitterUploadBox" style="display: <?php echo (($tw_img == '') ? 'block' : 'none') ?>;">
                             <span>Set twitters feature image</span>
                             <input type='file' id="twitterImage" name='twitterImage' />
                         </div>
@@ -541,7 +543,7 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
                 </div>
                 <div class="tagList" style="display: none;"></div>
                 <h2>Feature Image</h2>
-                <div class="form-group featureImageUploadBox"
+                <div class="form-group featureImageUploadBox upload-btn"
                     style="display: <?php echo (($product_image != '') ? 'none' : 'block') ?>;">
                     <span>Set Feature Image</span>
                     <input type="hidden" name="oldFeatureImage" value="<?php echo $product_image ?>">
@@ -552,7 +554,7 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
                 <div class="img-preview featureImagePreviewBox action-box"
                     style="display: <?php echo (($product_image != '') ? 'block' : 'none') ?>;">
                     <img src="//<?php echo SITE_DOMAIN . $product_image ?>" id="featureImagePath" alt="">
-                    <p id="featureChangeImage" class="btn btn-red btn-sm">Remove feature image</p>
+                    <button type="button" id="featureChangeImage" class="btn btn-red btn-sm">Remove feature image</button>
                 </div>
             </div>
         </form>
@@ -560,9 +562,10 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
 </div>
 
 <script type="text/javascript">
-(function ($) {
-    if (!$) return;
+(function () {
     function initProductTabs() {
+        var $ = window.jQuery;
+        if (!$) return;
         $(document).off('click.productEditTabs', '.tabs li');
         $(document).on('click.productEditTabs', '.tabs li', function (e) {
             e.preventDefault();
@@ -594,9 +597,11 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
     }
 
     if (document.readyState === 'loading') {
-        $(document).ready(initProductTabs);
-    } else {
+        document.addEventListener('DOMContentLoaded', initProductTabs);
+    } else if (window.jQuery) {
         initProductTabs();
+    } else {
+        window.addEventListener('load', initProductTabs);
     }
-})(window.jQuery);
+})();
 </script>

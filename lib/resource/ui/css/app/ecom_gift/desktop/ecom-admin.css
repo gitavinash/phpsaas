@@ -930,6 +930,7 @@ body.premium-admin.ecom-gift-admin main {
 
 body.premium-admin.ecom-gift-admin main .container {
   float: none;
+  display: flow-root;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -1986,6 +1987,8 @@ body.premium-admin.ecom-gift-admin main .container .product-add-ui .form-box {
   body.premium-admin.ecom-gift-admin main .container > h2 + .form-box .left-box,
   body.premium-admin.ecom-gift-admin main .container > h2 + .form-box .right-box {
     float: none;
+    display: flow-root;
+    clear: both;
     width: 100%;
     padding: 0;
   }
@@ -2002,6 +2005,7 @@ body.premium-admin.ecom-gift-admin main .container .product-add-ui .form-box {
     float: none;
     width: 100%;
     max-width: 100%;
+    min-width: 0;
     padding: 14px;
   }
 }

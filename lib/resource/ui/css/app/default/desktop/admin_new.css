@@ -1384,10 +1384,16 @@ li.imageBox img {
 .featureImageUploadBox {
   position: relative;
   overflow: hidden;
-  display: inline-block;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  z-index: 2;
+  pointer-events: auto !important;
 }
 
 .featureImageUploadBox span {
+  position: relative;
+  z-index: 2;
   float: left;
   width: 100%;
   box-sizing: border-box;
@@ -1397,6 +1403,7 @@ li.imageBox img {
   cursor: pointer;
   line-height: 20px;
   text-align: center;
+  pointer-events: auto !important;
 }
 
 .featureImageUploadBox input[type="file"] {
@@ -1405,9 +1412,12 @@ li.imageBox img {
   top: 0;
   opacity: 0;
   line-height: 40px;
+  height: 52px;
   float: left;
   cursor: pointer;
   width: 100%;
+  z-index: 3;
+  pointer-events: auto !important;
 }
 
 .featureImageUploadBox p {
@@ -1424,9 +1434,12 @@ li.imageBox img {
 }
 
 .featureImagePreviewBox {
+  position: relative;
+  z-index: 2;
   float: left;
   width: 100%;
   overflow: hidden;
+  pointer-events: auto !important;
 }
 
 .featureImagePreviewBox img {
@@ -1435,6 +1448,8 @@ li.imageBox img {
 }
 
 .featureImagePreviewBox #featureChangeImage {
+  position: relative;
+  z-index: 3;
   float: left;
   margin: 10px 0px 10px 0px;
   background: red;
@@ -1443,6 +1458,8 @@ li.imageBox img {
   font-weight: 400;
   border-radius: 4px;
   color: #fff;
+  cursor: pointer;
+  pointer-events: auto !important;
 }
 
 .tagList {
@@ -2266,7 +2283,11 @@ ul.tabs li.active {
 .menu-box {
   float: left;
   width: 750px;
+  min-width: 0;
   padding: 0px 20px;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
 }
 
 .selectSimilarProduct {
@@ -2419,6 +2440,11 @@ ul.tabs li.active {
   opacity: 0.95;
 }
 
+.dd-item {
+  display: flow-root;
+  position: relative;
+}
+
 /* compact row look to match your admin */
 .mb-row {
   display: flex;
@@ -2429,6 +2455,9 @@ ul.tabs li.active {
   border-radius: 6px;
   padding: 8px;
   margin-bottom: 6px;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
   transition:
     border-color 0.2s,
     box-shadow 0.2s,
@@ -2442,6 +2471,7 @@ ul.tabs li.active {
 
 .row-main {
   flex: 1;
+  min-width: 0;
   color: #333;
   font-weight: 600;
 }
@@ -2450,12 +2480,19 @@ ul.tabs li.active {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-shrink: 0;
   white-space: nowrap;
+  position: relative;
+  z-index: 3;
+  pointer-events: auto !important;
 }
 
 .row-side .item-url-text {
   color: #666;
   font-size: 12px;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .edit-box {
@@ -2463,13 +2500,18 @@ ul.tabs li.active {
   border: 1px solid #e5e5e5;
   border-radius: 6px;
   padding: 8px;
-  float: left;
+  float: none;
+  display: block;
   width: 100%;
+  box-sizing: border-box;
   margin-bottom: 8px;
+  position: relative;
+  z-index: 2;
 }
 
 .edit-actions {
-  float: left;
+  display: flex;
+  gap: 8px;
   width: 100%;
 }
 
@@ -2486,6 +2528,22 @@ ul.tabs li.active {
   height: auto !important;
   width: auto !important;
   top: 15px;
+}
+
+.mb-row .row-side .item-edit,
+.mb-row .row-side .item-remove {
+  position: relative;
+  top: auto;
+  right: auto;
+  margin: 0;
+  z-index: 3;
+  pointer-events: auto !important;
+}
+
+#submitMenu {
+  position: relative;
+  z-index: 3;
+  pointer-events: auto !important;
 }
 
 /* Migrated from app/ecom_gift/administrator/desktop/header.php inline styles */
@@ -4097,12 +4155,18 @@ body.premium-admin .container .dataTables_wrapper .dataTables_processing {
 }
 
 .product-add-ui .form-box .left-box {
-  width: calc(100% - 290px);
+  width: calc(100% - 274px);
   padding-right: 16px;
+  box-sizing: border-box;
+  display: flow-root;
 }
 
 .product-add-ui .form-box .right-box {
   width: 274px;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
 }
 
 .product-add-ui .form-group label {
@@ -4256,11 +4320,29 @@ body.premium-admin .product-add-ui input[type="checkbox"] {
   letter-spacing: 0.02em;
 }
 
+.fb #facebookChangeImage,
+.tw #twitterChangeImage {
+  position: relative;
+  z-index: 3;
+  cursor: pointer;
+  pointer-events: auto !important;
+}
+
 .product-add-ui .featureImageUploadBox {
   border: 1px dashed #cfdceb;
   border-radius: 10px;
   padding: 12px;
   background: #f8fbff;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
+}
+
+.product-add-ui .featureImagePreviewBox,
+.product-add-ui .featureImagePreviewBox #featureChangeImage {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
 }
 
 .product-add-ui .featureImageUploadBox p {

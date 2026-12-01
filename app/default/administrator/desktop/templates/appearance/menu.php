@@ -118,8 +118,8 @@
     </div>
 
     <!-- RIGHT PANE -->
-    <div class="menu-box" style="flex:1;">
-        <div class="main-box" style="border:1px solid #e5e5e5;border-radius:6px;">
+    <div class="menu-box" style="flex:1; min-width:0;">
+        <div class="main-box" style="border:1px solid #e5e5e5;border-radius:6px;float:none;display:flow-root;">
 
             <!-- Menu Position controls -->
             <div class="mb-positionbar"
@@ -160,7 +160,7 @@
             </div>
 
             <div style="margin-bottom:8px;">
-                <button id="addBlank" class="btn btn-blue btn-sm">+ Add Blank</button>
+                <button id="addBlank" type="button" class="btn btn-blue btn-sm">+ Add Blank</button>
             </div>
 
             <!-- Blueprint for menu items (template) -->
@@ -200,11 +200,11 @@
 
             <ol id="menuRoot" class="dd-list"></ol>
 
-            <div style="margin-top:10px;">
-                <button id="expandAll" class="btn btn-sm">Expand all</button>
-                <button id="collapseAll" class="btn btn-sm">Collapse all</button>
-                <button id="clearAll" class="btn btn-red btn-sm">Clear</button>
-                <button id="submitMenu" style="float: left; width: 100%;" class="btn btn-green">Save menu</button>
+            <div style="margin-top:10px; clear:both;">
+                <button id="expandAll" type="button" class="btn btn-sm">Expand all</button>
+                <button id="collapseAll" type="button" class="btn btn-sm">Collapse all</button>
+                <button id="clearAll" type="button" class="btn btn-red btn-sm">Clear</button>
+                <button id="submitMenu" type="button" style="display:block; width: 100%; margin-top: 8px;" class="btn btn-green">Save menu</button>
             </div>
         </div>
     </div>
