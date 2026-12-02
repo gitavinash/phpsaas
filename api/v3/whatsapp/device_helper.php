@@ -529,6 +529,84 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
 }
 
 /**
+ * Applies the configured site timezone (defaults to Asia/Kolkata).
+ *
+ * @param mysqli $connection
+ * @param int $siteId
+ * @return string Active timezone identifier
+ */
+function applyWhatsAppSiteTimezone($connection, int $siteId): string
+{
+    $siteTimezone = 'Asia/Kolkata';
+    if ($connection && $siteId > 0) {
+        $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
+        $tzQ = mysqli_query($connection, "SELECT site_configuration_value FROM {$prefix}site_configuration WHERE site_configuration_site_id = {$siteId} AND site_configuration_key = 'site_timezone' LIMIT 1");
+        if ($tzQ && $tzRow = mysqli_fetch_assoc($tzQ)) {
+            if (!empty($tzRow['site_configuration_value'])) {
+                $siteTimezone = trim($tzRow['site_configuration_value']);
+            }
+        }
+    }
+    @date_default_timezone_set($siteTimezone);
+    return $siteTimezone;
+}
+
+/**
+ * Resolves device metadata (phone, WhatsApp profile name, assigned agent name) for a site/session.
+ *
+ * @param mysqli $connection
+ * @param int $siteId
+ * @param string $sessionId
+ * @param string $phone
+ * @return array|null
+ */
+function lookupWhatsAppDeviceMeta($connection, int $siteId, string $sessionId, string $phone = ''): ?array
+{
+    if (!$connection || $siteId <= 0) {
+        return null;
+    }
+
+    $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
+    $trimmedSession = trim($sessionId);
+    $cleanPhone = preg_replace('/[^0-9]/', '', $phone);
+    $last10 = strlen($cleanPhone) >= 8 ? substr($cleanPhone, -10) : '';
+
+    $baseSql = "SELECT d.device_id, d.device_session_id, d.device_phone, d.device_name, d.device_status, d.device_assigned_user_id,
+                   TRIM(CONCAT(COALESCE(p.profile_first_name, ''), ' ', COALESCE(p.profile_last_name, ''))) AS assigned_user_name,
+                   u.user_username
+            FROM {$prefix}whatsapp_device d
+            LEFT JOIN {$prefix}user u ON u.user_id = d.device_assigned_user_id
+            LEFT JOIN {$prefix}profile p ON p.profile_user_id = u.user_id
+            WHERE d.device_site_id = {$siteId}";
+
+    if ($trimmedSession !== '') {
+        $rawSuffix = preg_replace('/^site_\d+_/', '', $trimmedSession);
+        $candidates = array_values(array_unique(array_filter([
+            $trimmedSession,
+            $rawSuffix,
+            'site_' . $siteId . '_' . $rawSuffix
+        ])));
+        $escList = implode("','", array_map(static function ($s) use ($connection) {
+            return mysqli_real_escape_string($connection, $s);
+        }, $candidates));
+        $res = mysqli_query($connection, "{$baseSql} AND d.device_session_id IN ('{$escList}') ORDER BY d.device_id DESC LIMIT 1");
+        if ($res && mysqli_num_rows($res) > 0) {
+            return mysqli_fetch_assoc($res);
+        }
+    }
+
+    if ($last10 !== '') {
+        $escLast10 = mysqli_real_escape_string($connection, $last10);
+        $res = mysqli_query($connection, "{$baseSql} AND REPLACE(REPLACE(REPLACE(COALESCE(d.device_phone, ''), '+', ''), ' ', ''), '-', '') LIKE '%{$escLast10}' ORDER BY d.device_id DESC LIMIT 1");
+        if ($res && mysqli_num_rows($res) > 0) {
+            return mysqli_fetch_assoc($res);
+        }
+    }
+
+    return null;
+}
+
+/**
  * Handles device disconnection notification from WhatsApp gateway daemon.
  * Updates device status, records dashboard alert in isw_site_configuration,
  * and sends a throttled email alert to the site administrator.
@@ -539,9 +617,11 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
  * @param string $phone
  * @param string $reason
  * @param int $statusCode
+ * @param string $deviceName
+ * @param bool $skipDashboardAlert
  * @return bool
  */
-function handleWhatsAppDeviceDisconnection($connection, $siteId, $sessionId, $phone = '', $reason = '', $statusCode = 0)
+function handleWhatsAppDeviceDisconnection($connection, $siteId, $sessionId, $phone = '', $reason = '', $statusCode = 0, $deviceName = '', $skipDashboardAlert = false)
 {
     if (!$connection || (int)$siteId <= 0) {
         return false;
@@ -549,12 +629,48 @@ function handleWhatsAppDeviceDisconnection($connection, $siteId, $sessionId, $ph
 
     $siteId = (int)$siteId;
     $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
-    $escSession = mysqli_real_escape_string($connection, trim($sessionId));
+    applyWhatsAppSiteTimezone($connection, $siteId);
+
+    $devRow = lookupWhatsAppDeviceMeta($connection, $siteId, (string)$sessionId, (string)$phone);
+    $resolvedPhone = trim((string)$phone);
+    if (empty($resolvedPhone) && $devRow && !empty($devRow['device_phone'])) {
+        $resolvedPhone = trim((string)$devRow['device_phone']);
+    }
+
+    $resolvedName = trim((string)$deviceName);
+    if (empty($resolvedName) && $devRow && !empty($devRow['device_name'])) {
+        $resolvedName = trim((string)$devRow['device_name']);
+    }
+    $assignedAgentName = '';
+    if ($devRow) {
+        $assignedAgentName = trim((string)($devRow['assigned_user_name'] ?? ''));
+        if (empty($assignedAgentName) && !empty($devRow['user_username'])) {
+            $assignedAgentName = trim((string)$devRow['user_username']);
+        }
+    }
+    if (!empty($assignedAgentName) && empty($resolvedName)) {
+        $resolvedName = $assignedAgentName;
+    } elseif (!empty($assignedAgentName) && !empty($resolvedName) && strcasecmp($assignedAgentName, $resolvedName) !== 0) {
+        $resolvedName = "{$resolvedName} ({$assignedAgentName})";
+    }
+
+    // Ignore unscanned QR timeouts for temporary sessions that never linked a WhatsApp number
+    if (empty($resolvedPhone) && (!$devRow || ($devRow['device_status'] ?? '') !== 'connected')) {
+        return false;
+    }
+
+    $escSession = mysqli_real_escape_string($connection, trim((string)$sessionId));
     $escReason = mysqli_real_escape_string($connection, trim(substr($reason ?: 'Connection dropped', 0, 250)));
     $now = date('Y-m-d H:i:s');
 
     // 1. Mark device as disconnected in isw_whatsapp_device
-    if (!empty($escSession)) {
+    if ($devRow && !empty($devRow['device_id'])) {
+        mysqli_query($connection, "UPDATE {$prefix}whatsapp_device 
+            SET device_status = 'disconnected',
+                device_error_reason = '{$escReason}',
+                device_disconnected_at = '{$now}'
+            WHERE device_site_id = {$siteId} AND device_id = " . (int)$devRow['device_id']);
+    } elseif (!empty($escSession)) {
         mysqli_query($connection, "UPDATE {$prefix}whatsapp_device 
             SET device_status = 'disconnected',
                 device_error_reason = '{$escReason}',
@@ -575,32 +691,260 @@ function handleWhatsAppDeviceDisconnection($connection, $siteId, $sessionId, $ph
             ON DUPLICATE KEY UPDATE site_configuration_value = 'disconnected'");
     }
 
-    // 3. Save In-App Dashboard Alert flag in isw_site_configuration
-    $alertData = [
-        'status'                   => 'disconnected',
-        'session_id'               => $sessionId,
-        'phone'                    => $phone,
-        'reason'                   => $reason ?: 'Connection dropped',
-        'status_code'              => (int)$statusCode,
-        'disconnected_at'          => $now,
-        'active_devices_remaining' => $remCount,
-        'dismissed'                => 0
-    ];
-    $escAlertJson = mysqli_real_escape_string($connection, json_encode($alertData));
-    mysqli_query($connection, "INSERT INTO {$prefix}site_configuration 
-        (site_configuration_site_id, site_configuration_key, site_configuration_value, site_configuration_status)
-        VALUES ({$siteId}, 'whatsapp_disconnect_alert', '{$escAlertJson}', 1)
-        ON DUPLICATE KEY UPDATE site_configuration_value = '{$escAlertJson}'");
+    // 3. Save In-App Dashboard Alert flag in isw_site_configuration (unless manual CRM disconnect)
+    if (!$skipDashboardAlert) {
+        $alertData = [
+            'status'                   => 'disconnected',
+            'session_id'               => $sessionId,
+            'name'                     => $resolvedName,
+            'phone'                    => $resolvedPhone,
+            'reason'                   => $reason ?: 'Connection dropped',
+            'status_code'              => (int)$statusCode,
+            'disconnected_at'          => $now,
+            'active_devices_remaining' => $remCount,
+            'dismissed'                => 0
+        ];
+        $escAlertJson = mysqli_real_escape_string($connection, json_encode($alertData));
+        mysqli_query($connection, "INSERT INTO {$prefix}site_configuration 
+            (site_configuration_site_id, site_configuration_key, site_configuration_value, site_configuration_status)
+            VALUES ({$siteId}, 'whatsapp_disconnect_alert', '{$escAlertJson}', 1)
+            ON DUPLICATE KEY UPDATE site_configuration_value = '{$escAlertJson}'");
+    }
 
-    // 4. Send email alert to Site Administrator (throttled to at most 1 email per 30 minutes)
-    sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $phone, $reason, $statusCode, $remCount);
+    // 4. Send email alert to Site Administrator (throttled per device to at most 1 email per 30 minutes)
+    sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $resolvedPhone, $reason, $statusCode, $remCount, $resolvedName, $now);
 
     return true;
 }
 
 /**
- * Sends a throttled email notification to the site administrator when a WhatsApp connection drops.
- * Throttled to at most 1 alert per 30 minutes (1800s) to prevent spamming admin inbox during reconnection retries.
+ * Resolves the site administrator email address for alerts.
+ *
+ * @param mysqli $connection
+ * @param int $siteId
+ * @param array $siteCfg
+ * @return string
+ */
+function resolveSiteAdminAlertEmail($connection, int $siteId, array $siteCfg): string
+{
+    $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
+    $candidateKeys = [
+        'notification_admin_email',
+        'admin_email',
+        'notification_site_email_alert',
+        'site_email_alert',
+        'notification_enquiry_email',
+        'enquiry_email',
+        'site_email',
+        'company_email',
+        'email'
+    ];
+
+    foreach ($candidateKeys as $cKey) {
+        if (!empty($siteCfg[$cKey])) {
+            foreach (explode(',', $siteCfg[$cKey]) as $cand) {
+                $cand = trim($cand);
+                if (filter_var($cand, FILTER_VALIDATE_EMAIL)) {
+                    return strtolower($cand);
+                }
+            }
+        }
+    }
+
+    // Fallback 1: active administrator from site_access & user table
+    $admQ = mysqli_query($connection, "SELECT u.user_email 
+        FROM {$prefix}site_access sa
+        JOIN {$prefix}user u ON u.user_id = sa.site_access_user_id
+        WHERE sa.site_access_site_id = {$siteId}
+          AND sa.site_access_type IN ('administrator', 'admin', 'owner')
+          AND sa.site_access_status = 1
+          AND u.user_email IS NOT NULL
+          AND u.user_email != ''
+        ORDER BY sa.site_access_id ASC LIMIT 1");
+    if ($admQ && $ar = mysqli_fetch_assoc($admQ)) {
+        $cand = trim((string)$ar['user_email']);
+        if (filter_var($cand, FILTER_VALIDATE_EMAIL)) {
+            return strtolower($cand);
+        }
+    }
+
+    // Fallback 2: site owner from site & user table
+    $ownQ = mysqli_query($connection, "SELECT u.user_email 
+        FROM {$prefix}site s
+        JOIN {$prefix}user u ON u.user_id = s.site_owner_id
+        WHERE s.site_id = {$siteId}
+          AND u.user_email IS NOT NULL
+          AND u.user_email != ''
+        LIMIT 1");
+    if ($ownQ && $or = mysqli_fetch_assoc($ownQ)) {
+        $cand = trim((string)$or['user_email']);
+        if (filter_var($cand, FILTER_VALIDATE_EMAIL)) {
+            return strtolower($cand);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Dispatches an email using site-configured SMTP (falling back to platform SMTP / ZeptoMail API).
+ *
+ * @param mysqli $connection
+ * @param int $siteId
+ * @param string $toEmail
+ * @param string $toName
+ * @param string $subject
+ * @param string $htmlContent
+ * @param string $altBody
+ * @param string $siteName
+ * @return bool
+ */
+function dispatchWhatsAppAlertEmail($connection, int $siteId, string $toEmail, string $toName, string $subject, string $htmlContent, string $altBody, string $siteName): bool
+{
+    $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
+    $smtpCfg = [];
+
+    // 1. Load site's own SMTP configuration
+    $smtpQ = mysqli_query($connection, "SELECT site_configuration_key, site_configuration_value 
+        FROM {$prefix}site_configuration 
+        WHERE site_configuration_site_id = {$siteId}
+          AND site_configuration_status = 1
+          AND site_configuration_key LIKE 'email_smtp_%'");
+    if ($smtpQ) {
+        while ($row = mysqli_fetch_assoc($smtpQ)) {
+            $smtpCfg[$row['site_configuration_key']] = $row['site_configuration_value'];
+        }
+    }
+
+    // Use platform SMTP if site uses default SMTP or has no password configured
+    $useDefaultSmtp = (($smtpCfg['email_smtp_default'] ?? '1') === '1') || empty($smtpCfg['email_smtp_password']);
+    if ($useDefaultSmtp) {
+        $platQ = mysqli_query($connection, "SELECT site_configuration_key, site_configuration_value 
+            FROM {$prefix}site_configuration 
+            WHERE site_configuration_site_id IN (1, 29)
+              AND site_configuration_status = 1
+              AND site_configuration_key LIKE 'email_smtp_%'
+            ORDER BY (site_configuration_site_id = 1) DESC");
+        $platCfg = [];
+        if ($platQ) {
+            while ($pRow = mysqli_fetch_assoc($platQ)) {
+                if (!isset($platCfg[$pRow['site_configuration_key']])) {
+                    $platCfg[$pRow['site_configuration_key']] = $pRow['site_configuration_value'];
+                }
+            }
+        }
+        if (!empty($platCfg['email_smtp_password'])) {
+            $smtpCfg = array_merge($smtpCfg, $platCfg);
+        }
+    }
+
+    $smtpHost      = !empty($smtpCfg['email_smtp_host']) ? trim($smtpCfg['email_smtp_host']) : 'smtp.zeptomail.in';
+    $smtpPort      = !empty($smtpCfg['email_smtp_port']) ? (int)$smtpCfg['email_smtp_port'] : 587;
+    $smtpSsl       = strtolower(trim((string)($smtpCfg['email_smtp_ssl'] ?? 'tls')));
+    $smtpUser      = !empty($smtpCfg['email_smtp_username']) ? trim($smtpCfg['email_smtp_username']) : 'emailapikey';
+    $smtpPass      = !empty($smtpCfg['email_smtp_password'])
+        ? trim($smtpCfg['email_smtp_password'])
+        : 'PHtE6r1eEensjTJ+9xNV7aW4Fs/2NY14r+xvKQIU4YhCW6MAGk1Ro9kumje3/kgtB/kRQPKTy9k7sumUsuiNdmjvPD4dXWqyqK3sx/VYSPOZsbq6x00Zs1gSdkzaV4PrctNu3SDfv9+X';
+    $fromEmail     = !empty($smtpCfg['email_smtp_email']) && filter_var($smtpCfg['email_smtp_email'], FILTER_VALIDATE_EMAIL)
+        ? trim($smtpCfg['email_smtp_email'])
+        : 'alerts@blumox.com';
+    $fromName      = !empty($smtpCfg['email_smtp_name']) ? trim($smtpCfg['email_smtp_name']) : $siteName;
+    $replyEmail    = !empty($smtpCfg['email_smtp_reply_email']) && filter_var($smtpCfg['email_smtp_reply_email'], FILTER_VALIDATE_EMAIL)
+        ? trim($smtpCfg['email_smtp_reply_email'])
+        : $fromEmail;
+    $replyName     = !empty($smtpCfg['email_smtp_reply_name']) ? trim($smtpCfg['email_smtp_reply_name']) : $fromName;
+
+    $mailDispatched = false;
+    $mailDir = (defined('CONFIG') ? CONFIG . 'mail/' : dirname(__DIR__, 3) . '/lib/configuration/mail/');
+
+    // Method 1: PHPMailer via SMTP
+    if (file_exists($mailDir . 'php_mailer.php')) {
+        require_once $mailDir . 'exception.php';
+        require_once $mailDir . 'php_mailer.php';
+        require_once $mailDir . 'smtp.php';
+
+        try {
+            $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+            $mail->isSMTP();
+            $mail->Host = $smtpHost;
+            $mail->SMTPAuth = true;
+            $mail->Username = $smtpUser;
+            $mail->Password = $smtpPass;
+            $mail->Port = $smtpPort;
+
+            if ($smtpPort === 465 || $smtpSsl === 'ssl') {
+                $mail->SMTPSecure = \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS;
+            } elseif ($smtpPort === 25 || in_array($smtpSsl, ['false', '0', 'none'], true)) {
+                $mail->SMTPSecure = false;
+                $mail->SMTPAutoTLS = false;
+            } else {
+                $mail->SMTPSecure = \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
+            }
+
+            $mail->setFrom($fromEmail, $fromName);
+            $mail->addAddress($toEmail, $toName);
+            if (!empty($replyEmail) && filter_var($replyEmail, FILTER_VALIDATE_EMAIL)) {
+                $mail->addReplyTo($replyEmail, $replyName);
+            }
+
+            $mail->isHTML(true);
+            $mail->CharSet = 'UTF-8';
+            $mail->Subject = $subject;
+            $mail->Body    = $htmlContent;
+            $mail->AltBody = $altBody;
+            $mail->Timeout = 8;
+
+            if ($mail->send()) {
+                $mailDispatched = true;
+            }
+        } catch (\Throwable $e) {
+            error_log("[WhatsApp Disconnect Email] PHPMailer error for site {$siteId}: " . $e->getMessage());
+        }
+    }
+
+    // Method 2: ZeptoMail HTTP REST API fallback
+    if (!$mailDispatched && stripos($smtpHost, 'zeptomail') !== false && !empty($smtpPass) && function_exists('curl_init')) {
+        $zeptoKey = (stripos($smtpPass, 'Zoho-enczapikey') === 0) ? $smtpPass : ('Zoho-enczapikey ' . $smtpPass);
+        $emailPayload = [
+            'from' => [
+                'address' => $fromEmail,
+                'name'    => $fromName
+            ],
+            'to' => [[
+                'email_address' => [
+                    'address' => $toEmail,
+                    'name'    => $toName
+                ]
+            ]],
+            'subject'  => $subject,
+            'htmlbody' => $htmlContent
+        ];
+
+        $ch = curl_init('https://api.zeptomail.in/v1.1/email');
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($emailPayload, JSON_UNESCAPED_SLASHES));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'accept: application/json',
+            'content-type: application/json',
+            'authorization: ' . $zeptoKey,
+            'cache-control: no-cache'
+        ]);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+        @curl_exec($ch);
+        $zCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        @curl_close($ch);
+
+        if ($zCode >= 200 && $zCode < 300) {
+            $mailDispatched = true;
+        }
+    }
+
+    return $mailDispatched;
+}
+
+/**
+ * Builds the WhatsApp disconnection email payload if an admin email exists and throttling allows.
  *
  * @param mysqli $connection
  * @param int $siteId
@@ -609,33 +953,53 @@ function handleWhatsAppDeviceDisconnection($connection, $siteId, $sessionId, $ph
  * @param string $reason
  * @param int $statusCode
  * @param int $remCount
- * @return bool
+ * @param string $deviceName
+ * @param string $disconnectedAt
+ * @return array|null
  */
-function sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $phone = '', $reason = '', $statusCode = 0, $remCount = 0)
+function buildWhatsAppDisconnectionEmailPayload($connection, int $siteId, string $sessionId, string $phone = '', string $reason = '', int $statusCode = 0, int $remCount = 0, string $deviceName = '', string $disconnectedAt = ''): ?array
 {
-    if (!$connection || (int)$siteId <= 0) {
-        return false;
+    if (!$connection || $siteId <= 0) {
+        return null;
     }
 
-    $siteId = (int)$siteId;
     $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
+    applyWhatsAppSiteTimezone($connection, $siteId);
 
-    // 1. Throttling check: max 1 email per 30 minutes (1800 seconds)
+    // Resolve device metadata early so canonical session_id can be used as throttle key
+    $devRow = lookupWhatsAppDeviceMeta($connection, $siteId, $sessionId, $phone);
+    $canonicalSession = ($devRow && !empty($devRow['device_session_id'])) ? trim((string)$devRow['device_session_id']) : trim($sessionId);
+
+    // 1. Per-device throttling check: max 1 email per 30 minutes (1800 seconds) per WhatsApp session/number
+    $throttleKey = $canonicalSession !== '' ? $canonicalSession : (trim($phone) !== '' ? trim($phone) : 'default');
+    $throttleMap = [];
     $throtQ = mysqli_query($connection, "SELECT site_configuration_value FROM {$prefix}site_configuration 
         WHERE site_configuration_site_id = {$siteId} AND site_configuration_key = 'whatsapp_disconnect_last_email_time' LIMIT 1");
     if ($throtQ && $tr = mysqli_fetch_assoc($throtQ)) {
-        $lastSent = (int)($tr['site_configuration_value'] ?? 0);
-        if ($lastSent > 0 && (time() - $lastSent) < 1800) {
-            // Suppress duplicate email notification within 30 minutes
-            return false;
+        $rawVal = trim((string)($tr['site_configuration_value'] ?? ''));
+        $decoded = json_decode($rawVal, true);
+        if (is_array($decoded)) {
+            $throttleMap = $decoded;
+        } elseif (is_numeric($rawVal) && (int)$rawVal > 0 && $throttleKey === 'default') {
+            $throttleMap[$throttleKey] = (int)$rawVal;
         }
     }
+    $lastSent = (int)($throttleMap[$throttleKey] ?? 0);
+    if ($lastSent > 0 && (time() - $lastSent) < 1800) {
+        return null;
+    }
 
-    // 2. Fetch site configurations for candidate emails
+    // 2. Fetch site configurations for candidate emails and fallback WhatsApp metadata
     $cfgQ = mysqli_query($connection, "SELECT site_configuration_key, site_configuration_value 
         FROM {$prefix}site_configuration 
         WHERE site_configuration_site_id = {$siteId} 
-          AND site_configuration_key IN ('notification_admin_email', 'admin_email', 'notification_enquiry_email', 'enquiry_email', 'site_email_alert', 'site_email', 'site_name')");
+          AND site_configuration_key IN (
+              'notification_admin_email', 'admin_email',
+              'notification_site_email_alert', 'site_email_alert',
+              'notification_enquiry_email', 'enquiry_email',
+              'site_email', 'company_email', 'email',
+              'site_name', 'whatsapp_web_phone', 'whatsapp_web_pushname'
+          )");
     $siteCfg = [];
     if ($cfgQ) {
         while ($r = mysqli_fetch_assoc($cfgQ)) {
@@ -643,45 +1007,47 @@ function sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $phone
         }
     }
 
-    $primaryAdminEmail = '';
-    $candidateKeys = [
-        'notification_admin_email',
-        'admin_email',
-        'notification_enquiry_email',
-        'enquiry_email',
-        'site_email_alert',
-        'site_email'
-    ];
-    foreach ($candidateKeys as $cKey) {
-        if (!empty($siteCfg[$cKey])) {
-            $firstCand = trim(explode(',', $siteCfg[$cKey])[0]);
-            if (filter_var($firstCand, FILTER_VALIDATE_EMAIL)) {
-                $primaryAdminEmail = strtolower($firstCand);
-                break;
-            }
+    $primaryAdminEmail = resolveSiteAdminAlertEmail($connection, $siteId, $siteCfg);
+    if (empty($primaryAdminEmail)) {
+        return null;
+    }
+
+    // 3. Resolve WhatsApp Name, Number, and Disconnect Time
+    $resolvedPhone = trim($phone);
+    if (empty($resolvedPhone) && $devRow && !empty($devRow['device_phone'])) {
+        $resolvedPhone = trim((string)$devRow['device_phone']);
+    }
+    if (empty($resolvedPhone) && !empty($siteCfg['whatsapp_web_phone'])) {
+        $resolvedPhone = trim((string)$siteCfg['whatsapp_web_phone']);
+    }
+
+    $resolvedName = trim($deviceName);
+    if (empty($resolvedName) && $devRow) {
+        $waProfileName = trim((string)($devRow['device_name'] ?? ''));
+        $agentName = trim((string)($devRow['assigned_user_name'] ?? ''));
+        if (empty($agentName) && !empty($devRow['user_username'])) {
+            $agentName = trim((string)$devRow['user_username']);
+        }
+        if (!empty($waProfileName) && !empty($agentName) && strcasecmp($waProfileName, $agentName) !== 0) {
+            $resolvedName = "{$waProfileName} ({$agentName})";
+        } else {
+            $resolvedName = $waProfileName ?: $agentName;
         }
     }
-
-    // Fallback: fetch primary administrator from site_access & user table
-    if (empty($primaryAdminEmail)) {
-        $admQ = mysqli_query($connection, "SELECT u.user_email 
-            FROM {$prefix}site_access sa
-            JOIN {$prefix}user u ON u.user_id = sa.site_access_user_id
-            WHERE sa.site_access_site_id = {$siteId}
-              AND sa.site_access_type = 'administrator'
-            ORDER BY sa.site_access_id ASC LIMIT 1");
-        if ($admQ && $ar = mysqli_fetch_assoc($admQ)) {
-            if (filter_var($ar['user_email'], FILTER_VALIDATE_EMAIL)) {
-                $primaryAdminEmail = strtolower(trim($ar['user_email']));
-            }
-        }
+    if (empty($resolvedName) && !empty($siteCfg['whatsapp_web_pushname'])) {
+        $resolvedName = trim((string)$siteCfg['whatsapp_web_pushname']);
+    }
+    if (empty($resolvedName)) {
+        $resolvedName = 'WhatsApp Device';
     }
 
-    if (empty($primaryAdminEmail)) {
-        return false;
+    $discTs = !empty($disconnectedAt) ? strtotime($disconnectedAt) : time();
+    if ($discTs === false || $discTs <= 0) {
+        $discTs = time();
     }
+    $formattedDisconnectTime = date('d M Y, h:i:s A T', $discTs);
 
-    // 3. Resolve site domain and name
+    // 4. Resolve site domain and name
     $siteName = $siteCfg['site_name'] ?? '';
     $siteDomain = '';
     $siteQ = mysqli_query($connection, "SELECT site_name, site_domain, site_url FROM {$prefix}site WHERE site_id = {$siteId} LIMIT 1");
@@ -694,44 +1060,46 @@ function sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $phone
     if (empty($siteName)) {
         $siteName = !empty($siteDomain) ? $siteDomain : 'CRM Portal';
     }
-    $loginUrl = !empty($siteDomain) ? "https://{$siteDomain}/app/dashboard/v3/default/desktop/integration/whatsapp_web.php" : "https://crm.musafirindiatrip.com/";
+    $loginUrl = !empty($siteDomain) ? "https://{$siteDomain}/dashboard/integration/whatsapp_web/" : "https://crm.musafirindiatrip.com/dashboard/integration/whatsapp_web/";
 
-    // 4. Update throttling timestamp in database immediately
-    $currentTime = time();
-    mysqli_query($connection, "INSERT INTO {$prefix}site_configuration 
-        (site_configuration_site_id, site_configuration_key, site_configuration_value, site_configuration_status)
-        VALUES ({$siteId}, 'whatsapp_disconnect_last_email_time', '{$currentTime}', 1)
-        ON DUPLICATE KEY UPDATE site_configuration_value = '{$currentTime}'");
+    // 5. Build HTML & Plain-Text Email Body
+    $displayPhone = $resolvedPhone !== '' ? $resolvedPhone : 'Linked WhatsApp Line';
+    $safeName = htmlspecialchars($resolvedName, ENT_QUOTES, 'UTF-8');
+    $safePhone = htmlspecialchars($displayPhone, ENT_QUOTES, 'UTF-8');
+    $safeTime = htmlspecialchars($formattedDisconnectTime, ENT_QUOTES, 'UTF-8');
+    $safeReason = htmlspecialchars($reason ?: 'Connection was terminated by WhatsApp or companion session conflict.', ENT_QUOTES, 'UTF-8');
+    $safeSiteName = htmlspecialchars($siteName, ENT_QUOTES, 'UTF-8');
+    $safeSiteDomain = htmlspecialchars($siteDomain, ENT_QUOTES, 'UTF-8');
+    $safeLoginUrl = htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8');
+    $statusText = ($statusCode > 0) ? " (Code: " . (int)$statusCode . ")" : "";
 
-    // 5. Build HTML Email Body
-    $safePhone = htmlspecialchars($phone ?: 'Linked WhatsApp Line');
-    $safeReason = htmlspecialchars($reason ?: 'Connection was terminated by WhatsApp or companion session conflict.');
-    $safeTime = date('d M Y, h:i A');
-    $statusText = ($statusCode > 0) ? " (Code: {$statusCode})" : "";
-
-    $emailSubject = "[Urgent Alert] WhatsApp Connection Dropped - {$siteName}";
+    $emailSubject = "[Alert] WhatsApp Disconnected: {$resolvedName} ({$displayPhone}) - {$siteName}";
     $htmlContent = "
     <div style='font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;'>
         <div style='background-color: #dc2626; color: #ffffff; padding: 20px 24px; text-align: left;'>
-            <h2 style='margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em;'>⚠️ WhatsApp Disconnected Alert</h2>
-            <p style='margin: 6px 0 0 0; font-size: 14px; opacity: 0.9;'>Action required: WhatsApp automation has paused for {$siteName}.</p>
+            <h2 style='margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em;'>WhatsApp Disconnected Alert</h2>
+            <p style='margin: 6px 0 0 0; font-size: 14px; opacity: 0.9;'>Action required: A WhatsApp number has disconnected on {$safeSiteName}.</p>
         </div>
         <div style='padding: 24px; color: #1e293b; font-size: 14px; line-height: 1.6;'>
             <p style='margin-top: 0;'>Hello Administrator,</p>
-            <p>Your WhatsApp companion device has lost connection to the CRM gateway. Automated WhatsApp messages (itineraries, quotations, and chat synchronization) may not be delivered until the connection is restored.</p>
+            <p>A linked WhatsApp number has lost connection to the CRM gateway. Automated WhatsApp messages and chat synchronization for this number will remain paused until it is reconnected.</p>
             
             <table style='width: 100%; border-collapse: collapse; margin: 20px 0; background-color: #f8fafc; border-radius: 6px; overflow: hidden; border: 1px solid #e2e8f0;'>
                 <tr>
                     <td style='padding: 10px 14px; font-weight: 600; color: #64748b; width: 35%; border-bottom: 1px solid #e2e8f0;'>Site</td>
-                    <td style='padding: 10px 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;'>{$siteName} (" . htmlspecialchars($siteDomain) . ")</td>
+                    <td style='padding: 10px 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;'>{$safeSiteName}" . (!empty($safeSiteDomain) ? " ({$safeSiteDomain})" : "") . "</td>
                 </tr>
                 <tr>
-                    <td style='padding: 10px 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;'>Device Phone</td>
+                    <td style='padding: 10px 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;'>Name</td>
+                    <td style='padding: 10px 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0; font-weight: 600;'>{$safeName}</td>
+                </tr>
+                <tr>
+                    <td style='padding: 10px 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;'>WhatsApp Number</td>
                     <td style='padding: 10px 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0; font-weight: 600;'>{$safePhone}</td>
                 </tr>
                 <tr>
-                    <td style='padding: 10px 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;'>Disconnected At</td>
-                    <td style='padding: 10px 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0;'>{$safeTime}</td>
+                    <td style='padding: 10px 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;'>Time of Disconnect</td>
+                    <td style='padding: 10px 14px; color: #0f172a; border-bottom: 1px solid #e2e8f0; font-weight: 600;'>{$safeTime}</td>
                 </tr>
                 <tr>
                     <td style='padding: 10px 14px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;'>Reason</td>
@@ -739,16 +1107,16 @@ function sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $phone
                 </tr>
                 <tr>
                     <td style='padding: 10px 14px; font-weight: 600; color: #64748b;'>Active Devices Left</td>
-                    <td style='padding: 10px 14px; color: #0f172a;'>{$remCount} connected</td>
+                    <td style='padding: 10px 14px; color: #0f172a;'>" . (int)$remCount . " connected</td>
                 </tr>
             </table>
 
             <div style='text-align: center; margin: 30px 0;'>
-                <a href='{$loginUrl}' style='background-color: #2563eb; color: #ffffff; padding: 12px 28px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block; font-size: 15px;'>Reconnect WhatsApp on Dashboard</a>
+                <a href='{$safeLoginUrl}' style='background-color: #2563eb; color: #ffffff; padding: 12px 28px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block; font-size: 15px;'>Reconnect WhatsApp on Dashboard</a>
             </div>
 
             <p style='color: #64748b; font-size: 12px; margin-bottom: 0;'>
-                Note: This automated alert is throttled to at most 1 email every 30 minutes to prevent mailbox clutter. Please log in to your CRM dashboard to scan the QR code and re-establish the connection.
+                Note: This automated alert is throttled per WhatsApp number to at most 1 email every 30 minutes. Please log in to your CRM dashboard to scan the QR code and re-establish the connection.
             </p>
         </div>
         <div style='background-color: #f1f5f9; padding: 14px 24px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0;'>
@@ -756,33 +1124,92 @@ function sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $phone
         </div>
     </div>";
 
-    // 6. Send Email using system mailer
-    $sendMailPath = defined('SEND_EMAIL') && file_exists(SEND_EMAIL)
-        ? SEND_EMAIL
-        : (defined('CONFIG') ? CONFIG . 'mail/send-email.php' : (dirname(__DIR__, 3) . '/lib/configuration/mail/send-email.php'));
+    $altBody = "WhatsApp Disconnected Alert - {$siteName}\n"
+        . "Name: {$resolvedName}\n"
+        . "WhatsApp Number: {$displayPhone}\n"
+        . "Time of Disconnect: {$formattedDisconnectTime}\n"
+        . "Reason: " . ($reason ?: 'Connection dropped') . "{$statusText}\n"
+        . "Active Devices Left: " . (int)$remCount . " connected\n"
+        . "Reconnect: {$loginUrl}";
 
-    if (file_exists($sendMailPath)) {
-        $toAddress = $primaryAdminEmail;
-        $subject = $emailSubject;
-        $email_body = $htmlContent;
+    return [
+        'to_email'        => $primaryAdminEmail,
+        'to_name'         => $siteName . ' Administrator',
+        'site_name'       => $siteName,
+        'name'            => $resolvedName,
+        'phone'           => $displayPhone,
+        'disconnected_at' => $formattedDisconnectTime,
+        'subject'         => $emailSubject,
+        'html'            => $htmlContent,
+        'alt_body'        => $altBody,
+        'throttle_key'    => $throttleKey,
+        'throttle_map'    => $throttleMap
+    ];
+}
 
-        if (!defined('SITE_NAME')) {
-            define('SITE_NAME', $siteName);
-        }
-        if (!defined('SITE_ID')) {
-            define('SITE_ID', $siteId);
-        }
-
-        ob_start();
-        try {
-            require $sendMailPath;
-        } catch (\Throwable $e) {
-        }
-        ob_get_clean();
-        return true;
+/**
+ * Sends a throttled email notification to the site administrator when a WhatsApp connection drops.
+ * Throttled per device/session to at most 1 alert per 30 minutes (1800s) to prevent spamming admin inbox during reconnection retries.
+ *
+ * @param mysqli $connection
+ * @param int $siteId
+ * @param string $sessionId
+ * @param string $phone
+ * @param string $reason
+ * @param int $statusCode
+ * @param int $remCount
+ * @param string $deviceName
+ * @param string $disconnectedAt
+ * @return bool
+ */
+function sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $phone = '', $reason = '', $statusCode = 0, $remCount = 0, $deviceName = '', $disconnectedAt = '')
+{
+    $siteId = (int)$siteId;
+    $payload = buildWhatsAppDisconnectionEmailPayload(
+        $connection,
+        $siteId,
+        (string)$sessionId,
+        (string)$phone,
+        (string)$reason,
+        (int)$statusCode,
+        (int)$remCount,
+        (string)$deviceName,
+        (string)$disconnectedAt
+    );
+    if (!$payload) {
+        return false;
     }
 
-    return false;
+    $mailDispatched = dispatchWhatsAppAlertEmail(
+        $connection,
+        $siteId,
+        $payload['to_email'],
+        $payload['to_name'],
+        $payload['subject'],
+        $payload['html'],
+        $payload['alt_body'],
+        $payload['site_name']
+    );
+
+    if ($mailDispatched) {
+        $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
+        $currentTime = time();
+        $throttleMap = $payload['throttle_map'];
+        $throttleMap[$payload['throttle_key']] = $currentTime;
+        // Prune stale throttle entries older than 24 hours
+        foreach ($throttleMap as $k => $ts) {
+            if (!is_numeric($ts) || ($currentTime - (int)$ts) > 86400) {
+                unset($throttleMap[$k]);
+            }
+        }
+        $escThrottleJson = mysqli_real_escape_string($connection, json_encode($throttleMap));
+        mysqli_query($connection, "INSERT INTO {$prefix}site_configuration 
+            (site_configuration_site_id, site_configuration_key, site_configuration_value, site_configuration_status)
+            VALUES ({$siteId}, 'whatsapp_disconnect_last_email_time', '{$escThrottleJson}', 1)
+            ON DUPLICATE KEY UPDATE site_configuration_value = '{$escThrottleJson}'");
+    }
+
+    return $mailDispatched;
 }
 
 /**

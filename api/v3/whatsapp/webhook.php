@@ -199,12 +199,14 @@ try {
     // Handle device_disconnected event from gateway
     if (($payload['event'] ?? '') === 'device_disconnected') {
         $phone      = trim($payload['phone'] ?? ($payload['device_phone'] ?? ''));
+        $name       = trim($payload['name'] ?? ($payload['device_name'] ?? ''));
         $sessionId  = trim($payload['session_id'] ?? 'default');
         $reason     = trim($payload['reason'] ?? 'Connection dropped');
         $statusCode = (int)($payload['status_code'] ?? 0);
+        $isManualLogout = (stripos($reason, 'Manual logout from CRM') !== false);
 
         require_once __DIR__ . '/device_helper.php';
-        handleWhatsAppDeviceDisconnection($connection, $siteId, $sessionId, $phone, $reason, $statusCode);
+        handleWhatsAppDeviceDisconnection($connection, $siteId, $sessionId, $phone, $reason, $statusCode, $name, $isManualLogout);
 
         echo json_encode(['status' => 'success', 'msg' => 'Device disconnection recorded and alert triggered.']);
         exit;

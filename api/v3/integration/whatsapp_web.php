@@ -278,26 +278,29 @@ if ($action === 'get_devices' || $action === 'devices') {
         WHERE d2.device_site_id = {$siteId}");
 
     // Sync live device statuses from gateway in the background ONLY for devices that legitimately belong to this site
-    $siteDevsQ = mysqli_query($connection, "SELECT device_id, device_session_id FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId}");
-    $siteSessionIds = [];
+    $siteDevsQ = mysqli_query($connection, "SELECT device_id, device_session_id, device_status, device_phone, device_name FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId}");
+    $siteDeviceMap = [];
     if ($siteDevsQ) {
         while ($sRow = mysqli_fetch_assoc($siteDevsQ)) {
-            $siteSessionIds[] = $sRow['device_session_id'];
+            $siteDeviceMap[$sRow['device_session_id']] = $sRow;
         }
     }
 
-    if (!empty($siteSessionIds)) {
+    if (!empty($siteDeviceMap)) {
         $gwDevices = callWaGateway($configs['whatsapp_web_gateway_url'] ?? '', 'devices?site_id=' . $siteId);
         if ($gwDevices && ($gwDevices['status'] ?? '') === 'success' && is_array($gwDevices['devices'] ?? null)) {
             foreach ($gwDevices['devices'] as $gDev) {
                 $sess = $gDev['session_id'] ?? '';
-                if (in_array($sess, $siteSessionIds, true)) {
+                if (isset($siteDeviceMap[$sess])) {
+                    $prevDev = $siteDeviceMap[$sess];
                     $escSess = mysqli_real_escape_string($connection, $sess);
                     $isConn = !empty($gDev['is_connected']) || ($gDev['connection_status'] ?? '') === 'connected';
                     $hasQr  = !empty($gDev['has_qr']) || ($gDev['connection_status'] ?? '') === 'qr_ready';
                     $stat   = $isConn ? 'connected' : ($hasQr ? 'qr_ready' : 'disconnected');
-                    $ph     = mysqli_real_escape_string($connection, $gDev['user']['phone'] ?? '');
-                    $nm   = mysqli_real_escape_string($connection, $gDev['user']['name'] ?? 'WhatsApp Device');
+                    $rawPhone = $gDev['user']['phone'] ?? '';
+                    $rawName  = $gDev['user']['name'] ?? 'WhatsApp Device';
+                    $ph     = mysqli_real_escape_string($connection, $rawPhone);
+                    $nm     = mysqli_real_escape_string($connection, $rawName);
                     $sync = !empty($gDev['last_sync']) ? date('Y-m-d H:i:s', strtotime($gDev['last_sync'])) : date('Y-m-d H:i:s');
 
                     mysqli_query($connection, "UPDATE " . TABLE_PREFIX . "whatsapp_device 
@@ -306,6 +309,18 @@ if ($action === 'get_devices' || $action === 'devices') {
                                                   device_status = '{$stat}',
                                                   device_last_sync = '{$sync}'
                                               WHERE device_site_id = {$siteId} AND device_session_id = '{$escSess}'");
+
+                    if (($prevDev['device_status'] ?? '') === 'connected' && $stat === 'disconnected') {
+                        handleWhatsAppDeviceDisconnection(
+                            $connection,
+                            $siteId,
+                            $sess,
+                            !empty($rawPhone) ? $rawPhone : ($prevDev['device_phone'] ?? ''),
+                            'Gateway reported device disconnected',
+                            0,
+                            !empty($rawName) && $rawName !== 'WhatsApp Device' ? $rawName : ($prevDev['device_name'] ?? '')
+                        );
+                    }
                 }
             }
         }
@@ -860,6 +875,16 @@ if ($action === 'check_status' || $action === 'status') {
                                           device_status = 'connected',
                                           device_last_sync = '{$now}'
                                       WHERE device_id = {$targetDev['device_id']} AND device_site_id = {$siteId}");
+        } elseif ($gwStatus !== null && ($targetDev['device_status'] ?? '') === 'connected') {
+            handleWhatsAppDeviceDisconnection(
+                $connection,
+                $siteId,
+                $sessionId,
+                $targetDev['device_phone'] ?? '',
+                'Gateway connection check reported disconnected',
+                0,
+                $targetDev['device_name'] ?? ''
+            );
         }
 
         echo json_encode(array_merge([
@@ -1011,7 +1036,15 @@ if ($action === 'check_status' || $action === 'status') {
 // --------------------------------------------------------------------------
 if ($action === 'disconnect' || $action === 'delete_device') {
     $configs = getWaWebConfigs($connection, $siteId, $configKeys);
+    $devId = (int)($_GET['device_id'] ?? $_POST['device_id'] ?? 0);
     $sessionId = trim($_GET['session_id'] ?? $_POST['session_id'] ?? '');
+
+    if (empty($sessionId) && $devId > 0) {
+        $sidQ = mysqli_query($connection, "SELECT device_session_id FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} AND device_id = {$devId} LIMIT 1");
+        if ($sidQ && $sidR = mysqli_fetch_assoc($sidQ)) {
+            $sessionId = trim((string)$sidR['device_session_id']);
+        }
+    }
 
     if (empty($sessionId)) {
         if (!$isAdmin && $userAssignedDevice) {
@@ -1028,10 +1061,34 @@ if ($action === 'disconnect' || $action === 'delete_device') {
         exit;
     }
 
+    $escSession = mysqli_real_escape_string($connection, $sessionId);
+
+    // Resolve device metadata (name & phone) before deleting record so alert email has full context
+    applyWhatsAppSiteTimezone($connection, $siteId);
+    $discMeta = lookupWhatsAppDeviceMeta($connection, $siteId, $sessionId);
+    if (!$discMeta && $devId > 0) {
+        $devMetaQ = mysqli_query($connection, "SELECT d.device_phone, d.device_name, d.device_session_id,
+                TRIM(CONCAT(COALESCE(p.profile_first_name, ''), ' ', COALESCE(p.profile_last_name, ''))) AS assigned_user_name,
+                u.user_username
+            FROM " . TABLE_PREFIX . "whatsapp_device d
+            LEFT JOIN " . TABLE_PREFIX . "user u ON u.user_id = d.device_assigned_user_id
+            LEFT JOIN " . TABLE_PREFIX . "profile p ON p.profile_user_id = u.user_id
+            WHERE d.device_site_id = {$siteId} AND d.device_id = {$devId} LIMIT 1");
+        if ($devMetaQ && mysqli_num_rows($devMetaQ) > 0) {
+            $discMeta = mysqli_fetch_assoc($devMetaQ);
+        }
+    }
+    $discPhone = trim((string)($discMeta['device_phone'] ?? ''));
+    $discName  = trim((string)($discMeta['device_name'] ?? ''));
+    $discAgent = trim((string)($discMeta['assigned_user_name'] ?? ($discMeta['user_username'] ?? '')));
+    if (!empty($discAgent) && empty($discName)) {
+        $discName = $discAgent;
+    } elseif (!empty($discAgent) && !empty($discName) && strcasecmp($discAgent, $discName) !== 0) {
+        $discName = "{$discName} ({$discAgent})";
+    }
+
     @callWaGateway($configs['whatsapp_web_gateway_url'] ?? '', 'logout?session_id=' . urlencode($sessionId));
 
-    $devId = (int)($_GET['device_id'] ?? $_POST['device_id'] ?? 0);
-    $escSession = mysqli_real_escape_string($connection, $sessionId);
     if ($devId > 0) {
         mysqli_query($connection, "DELETE FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} AND device_id = {$devId}");
     }
@@ -1043,6 +1100,9 @@ if ($action === 'disconnect' || $action === 'delete_device') {
     }
 
     // Update site-level config based on whether any connected device remains
+    $remCntQ = mysqli_query($connection, "SELECT COUNT(*) as cnt FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} AND device_status = 'connected'");
+    $remCount = ($remCntQ && $rcr = mysqli_fetch_assoc($remCntQ)) ? (int)$rcr['cnt'] : 0;
+
     $remDevQ = mysqli_query($connection, "SELECT device_phone, device_name FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} AND device_status = 'connected' ORDER BY device_is_default DESC, device_id ASC LIMIT 1");
     if ($remDevQ && mysqli_num_rows($remDevQ) > 0) {
         $remDev = mysqli_fetch_assoc($remDevQ);
@@ -1057,6 +1117,11 @@ if ($action === 'disconnect' || $action === 'delete_device') {
 
     // Clear any previous disconnect alert on intentional manual disconnect
     mysqli_query($connection, "DELETE FROM " . TABLE_PREFIX . "site_configuration WHERE site_configuration_site_id = {$siteId} AND site_configuration_key = 'whatsapp_disconnect_alert'");
+
+    // Send email alert to site admin with Name, WhatsApp number, and time of disconnect
+    if (!empty($discPhone)) {
+        sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $discPhone, 'Disconnected from CRM dashboard', 0, $remCount, $discName, date('Y-m-d H:i:s'));
+    }
 
     echo json_encode([
         'status' => 'success',
