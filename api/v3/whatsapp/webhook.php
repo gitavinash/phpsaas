@@ -148,7 +148,7 @@ try {
 
             // 1. Sync into isw_whatsapp_device first
             $assignedUserSql = "NULL";
-            if (preg_match('/^agent_(\d+)$/', $sessionId, $m)) {
+            if (preg_match('/^(?:site_\d+_)?agent_(\d+)$/', $sessionId, $m)) {
                 $assignedUserSql = (int)$m[1];
             }
             $chkDev = mysqli_query($connection, "SELECT device_id FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} AND device_session_id = '{$escSession}' LIMIT 1");
@@ -158,15 +158,31 @@ try {
                        SET device_phone = '{$escPhone}',
                            device_name = '{$escName}',
                            device_status = 'connected',
+                           device_error_reason = NULL,
+                           device_disconnected_at = NULL,
                            device_last_sync = '{$now}'" .
                     ($assignedUserSql !== "NULL" ? ", device_assigned_user_id = {$assignedUserSql}" : "") .
-                    " WHERE device_id = {$devRow['device_id']}";
+                    " WHERE device_id = {$devRow['device_id']} AND device_site_id = {$siteId}";
                 mysqli_query($connection, $updSql);
             } else {
                 $insDev = "INSERT INTO " . TABLE_PREFIX . "whatsapp_device 
                        (device_site_id, device_session_id, device_phone, device_name, device_assigned_user_id, device_status, device_last_sync)
                        VALUES ({$siteId}, '{$escSession}', '{$escPhone}', '{$escName}', {$assignedUserSql}, 'connected', '{$now}')";
                 mysqli_query($connection, $insDev);
+            }
+
+            // If another older session on this same site held the exact same phone number, mark it disconnected
+            $cleanConnDigits = preg_replace('/[^0-9]/', '', $phone);
+            if (strlen($cleanConnDigits) >= 8) {
+                $last10Conn = mysqli_real_escape_string($connection, substr($cleanConnDigits, -10));
+                mysqli_query($connection, "UPDATE " . TABLE_PREFIX . "whatsapp_device
+                    SET device_status = 'disconnected',
+                        device_error_reason = 'Superseded by newer session for same phone',
+                        device_disconnected_at = '{$now}'
+                    WHERE device_site_id = {$siteId}
+                      AND device_session_id != '{$escSession}'
+                      AND device_status = 'connected'
+                      AND REPLACE(REPLACE(REPLACE(COALESCE(device_phone, ''), '+', ''), ' ', ''), '-', '') LIKE '%{$last10Conn}'");
             }
 
             require_once __DIR__ . '/device_helper.php';

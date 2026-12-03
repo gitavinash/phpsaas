@@ -53,6 +53,24 @@ const AUTH_DIR = path.join(__dirname, "auth_session");
 const CRM_WEBHOOK_URL = process.env.CRM_WEBHOOK_URL || "http://localhost/api/v3/whatsapp/webhook/";
 const sessions = new Map();
 let lastKnownWebhookUrl = null;
+let cachedWaVersion = null;
+let cachedWaVersionAt = 0;
+
+async function getCachedBaileysVersion() {
+  const TTL_MS = 6 * 60 * 60 * 1000;
+  if (cachedWaVersion && (Date.now() - cachedWaVersionAt) < TTL_MS) {
+    return cachedWaVersion;
+  }
+  try {
+    const res = await fetchLatestBaileysVersion();
+    if (res && Array.isArray(res.version)) {
+      cachedWaVersion = res.version;
+      cachedWaVersionAt = Date.now();
+      return cachedWaVersion;
+    }
+  } catch (e) {}
+  return cachedWaVersion || [2, 3000, 1043857760];
+}
 
 // ANSI Color formatting helpers for clean terminal readability
 const COLOR = {
@@ -773,6 +791,8 @@ class WhatsAppSession {
     this.storePath = path.join(this.authDir, "baileys_store.json");
 
     this.sock = null;
+    this.isConnecting = false;
+    this.reconnectTimer = null;
     this.currentQrSvg = null;
     this.currentQrString = null;
     this.qrGeneratedAt = 0;
@@ -781,6 +801,7 @@ class WhatsAppSession {
     this.lastSyncTime = null;
     this.hasSyncedInitial = false;
     this.reconnectAttempts = 0;
+    this.hasBeenLinked = isSessionLinked(this.authDir);
 
     this.chatStore = new Map();
     this.contactStore = new Map();
@@ -808,7 +829,10 @@ class WhatsAppSession {
   isLinked() {
     if (this.sock?.user?.id) return true;
     if (this.connectedUser?.phone && this.connectedUser.phone !== "Unknown") return true;
-    return isSessionLinked(this.authDir);
+    if (this.hasBeenLinked) return true;
+    const diskLinked = isSessionLinked(this.authDir);
+    if (diskLinked) this.hasBeenLinked = true;
+    return diskLinked;
   }
 
   getSiteDomain() {
@@ -1288,6 +1312,10 @@ class WhatsAppSession {
       }
       const url = await this.sock.profilePictureUrl(norm, "preview").catch(() => null);
       this.avatarCache.set(norm, { url: url || null, ts: Date.now() });
+      if (this.avatarCache.size > 500) {
+        const firstKey = this.avatarCache.keys().next().value;
+        this.avatarCache.delete(firstKey);
+      }
       return url || null;
     } catch (e) {
       return null;
@@ -1305,7 +1333,8 @@ class WhatsAppSession {
     return null;
   }
 
-  async syncBatchHistory(chats, messages, contacts) {
+  async syncBatchHistory(chats, messages, contacts, options = {}) {
+    const skipMediaDownload = !!options.skipMediaDownload;
     if (Array.isArray(contacts)) {
       for (const c of contacts) {
         if (!c || !c.id) continue;
@@ -1383,7 +1412,7 @@ class WhatsAppSession {
         if (body || (m.message && (m.message.imageMessage || m.message.videoMessage || m.message.documentMessage))) {
           let mediaUrl = "";
           let mediaType = "text";
-          if (m.message && (m.message.imageMessage || m.message.videoMessage || m.message.documentMessage || m.message.audioMessage || m.message.stickerMessage)) {
+          if (!skipMediaDownload && m.message && (m.message.imageMessage || m.message.videoMessage || m.message.documentMessage || m.message.audioMessage || m.message.stickerMessage)) {
             try {
               const dl = await downloadAndSaveMedia(m, this.sessionId, this.sock, false);
               if (dl?.url) {
@@ -1405,6 +1434,17 @@ class WhatsAppSession {
         this.chatStore.set(normalized, existing);
       }
     }
+
+    // Enforce bounded in-memory caches to prevent OOM across multiple connected sessions
+    if (this.chatStore.size > 300) {
+      const sortedChats = Array.from(this.chatStore.entries())
+        .sort((a, b) => (b[1]?.conversationTimestamp || 0) - (a[1]?.conversationTimestamp || 0));
+      this.chatStore = new Map(sortedChats.slice(0, 250));
+    }
+    if (this.contactStore.size > 500) {
+      this.contactStore = new Map(Array.from(this.contactStore.entries()).slice(-400));
+    }
+    this.isStoreDirty = true;
 
     const batchPayload = [];
     const processedPhones = new Set();
@@ -1435,7 +1475,7 @@ class WhatsAppSession {
           let mediaUrl = mItem.media_url || mItem.media || "";
           let mediaType = mItem.type || (mediaUrl ? "image" : "text");
 
-          if (!mediaUrl && realMsg.message && (realMsg.message.imageMessage || realMsg.message.videoMessage || realMsg.message.documentMessage || realMsg.message.audioMessage || realMsg.message.stickerMessage)) {
+          if (!skipMediaDownload && !mediaUrl && realMsg.message && (realMsg.message.imageMessage || realMsg.message.videoMessage || realMsg.message.documentMessage || realMsg.message.audioMessage || realMsg.message.stickerMessage)) {
             try {
               const dlResult = await downloadAndSaveMedia(realMsg, this.sessionId, this.sock, false);
               if (dlResult && dlResult.url) {
@@ -1538,6 +1578,7 @@ class WhatsAppSession {
           is_historical: true,
           chats: chunk,
         });
+        await new Promise((r) => setImmediate(r));
       }
     }
 
@@ -1562,7 +1603,7 @@ class WhatsAppSession {
     }
 
     try {
-      const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: [2, 3000, 1043857760] }));
+      const version = await getCachedBaileysVersion();
       const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
 
       this.sock = makeWASocket({
@@ -1575,7 +1616,7 @@ class WhatsAppSession {
         browser: ["Aleya CRM", "Chrome", "120.0.0"],
         enableAutoSessionRecreation: true,
         enableRecentMessageCache: true,
-        syncFullHistory: true,
+        syncFullHistory: false,
         connectTimeoutMs: 60000,
         keepAliveIntervalMs: 25000,
         emitOwnEvents: true,
@@ -1587,7 +1628,14 @@ class WhatsAppSession {
         },
       });
 
-      this.sock.ev.on("creds.update", saveCreds);
+      this.sock.ev.on("creds.update", async () => {
+        try {
+          await saveCreds();
+          if (state?.creds?.me?.id) {
+            this.hasBeenLinked = true;
+          }
+        } catch (e) {}
+      });
 
       this.sock.ev.on("connection.update", async (update) => {
         const { connection, lastDisconnect, qr } = update;
@@ -1616,6 +1664,7 @@ class WhatsAppSession {
 
         if (connection === "open") {
           this.isConnecting = false;
+          this.hasBeenLinked = true;
           this.connectedAt = Date.now();
           this.connectionStatus = "connected";
           this.currentQrSvg = null;
@@ -1640,6 +1689,23 @@ class WhatsAppSession {
             device: "Aleya.in",
             connected_at: this.lastSyncTime,
           };
+
+          // Prevent duplicate-phone kick loops: if another active session holds the same WhatsApp number
+          // for the same site (or unowned default), retire its local socket cleanly without calling sock.logout().
+          if (phoneDigits) {
+            for (const [otherId, otherSess] of sessions.entries()) {
+              if (otherId === this.sessionId) continue;
+              const otherDigits = String(otherSess.connectedUser?.phone || "").replace(/[^0-9]/g, "");
+              const sameTenantOrUnscoped = !this.siteId || !otherSess.siteId || String(this.siteId) === String(otherSess.siteId);
+              if (otherDigits && otherDigits === phoneDigits && sameTenantOrUnscoped) {
+                console.log(`[WhatsApp Gateway] Retiring duplicate local socket ${otherId} superseded by ${this.sessionId} (+${phoneDigits})`);
+                otherSess.retireLocalSocketOnly();
+                if (otherId !== "default") {
+                  sessions.delete(otherId);
+                }
+              }
+            }
+          }
 
           printCardLog(`${COLOR.BG_GREEN}${COLOR.BOLD} [WHATSAPP DEVICE CONNECTED] ${COLOR.RESET}`, [
             ["Site Domain", this.getSiteDomain()],
@@ -1668,10 +1734,13 @@ class WhatsAppSession {
         if (connection === "close") {
           const statusCode = lastDisconnect?.error?.output?.statusCode;
           const isLoggedOut = statusCode === DisconnectReason.loggedOut;
+          const isConnectionReplaced = statusCode === DisconnectReason.connectionReplaced;
+          const isFatalAuthError = statusCode === DisconnectReason.forbidden || statusCode === DisconnectReason.multideviceMismatch;
+          const isRestartRequired = statusCode === DisconnectReason.restartRequired;
           const isLinked = this.isLinked();
-          // Only auto-reconnect if the session was actually paired/linked to a WhatsApp account.
-          // Unlinked sessions (waiting for QR scan) must NEVER auto-reconnect in the background.
-          const shouldReconnect = !isLoggedOut && isLinked;
+          // Only auto-reconnect if linked and NOT logged out, connection-replaced (440), or forbidden/mismatched.
+          // Retrying on 440 causes two sockets to kick each other in an infinite loop.
+          const shouldReconnect = !isLoggedOut && !isConnectionReplaced && !isFatalAuthError && isLinked;
           const err = lastDisconnect?.error;
           const errMsg = err?.message || err?.output?.payload?.message || "";
 
@@ -1683,16 +1752,30 @@ class WhatsAppSession {
             ["Session ID", this.sessionId],
             ["Device WhatsApp", this.connectedUser?.phone || (isLinked ? "Linked Device" : "Not Linked")],
             ["Status Code", statusCode || "N/A"],
-            ["Reason", errMsg || (isLoggedOut ? "Logged Out" : "Connection Closed")],
-            ["Auto Reconnect", shouldReconnect ? "Yes (Retrying in background)" : "No (Session not linked or logged out)"],
+            ["Reason", errMsg || (isLoggedOut ? "Logged Out" : (isConnectionReplaced ? "Connection Replaced" : "Connection Closed"))],
+            ["Auto Reconnect", shouldReconnect ? "Yes (Retrying in background)" : "No (Session not linked, replaced, or logged out)"],
           ], COLOR.YELLOW);
 
-          if (isLoggedOut) {
+          if (isLoggedOut || isConnectionReplaced || isFatalAuthError) {
+            this.isConnecting = false;
+            this.hasBeenLinked = false;
             this.connectionStatus = "disconnected";
             const oldPhone = this.connectedUser?.phone || null;
             const oldName = this.connectedUser?.name || null;
             this.connectedUser = null;
             this.reconnectAttempts = 0;
+            if (this.reconnectTimer) {
+              clearTimeout(this.reconnectTimer);
+              this.reconnectTimer = null;
+            }
+            if (this.sock) {
+              try {
+                this.sock.ev.removeAllListeners();
+              } catch (e) {}
+            }
+            const closeReason = isConnectionReplaced
+              ? "Session replaced by another active connection for this WhatsApp number"
+              : (isFatalAuthError ? (errMsg || `Authentication rejected (code ${statusCode})`) : "Device was logged out or unlinked from WhatsApp");
             this.notify({
               event: "device_disconnected",
               session_id: this.sessionId,
@@ -1700,8 +1783,8 @@ class WhatsAppSession {
               phone: oldPhone,
               name: oldName,
               status_code: statusCode || 401,
-              reason: "Device was logged out or unlinked from WhatsApp",
-              is_logged_out: true,
+              reason: closeReason,
+              is_logged_out: isLoggedOut,
             }).catch(() => {});
             try {
               fs.rmSync(this.authDir, { recursive: true, force: true });
@@ -1710,11 +1793,13 @@ class WhatsAppSession {
               sessions.delete(this.sessionId);
             }
           } else if (shouldReconnect) {
-            this.reconnectAttempts = (this.reconnectAttempts || 0) + 1;
+            if (!isRestartRequired) {
+              this.reconnectAttempts = (this.reconnectAttempts || 0) + 1;
+            }
 
             // When failures reach 5 (e.g. temporary phone network drop), notify admin once
             // but keep retrying in the background with a 60s heartbeat so the device recovers automatically!
-            if (this.reconnectAttempts === 5) {
+            if (!isRestartRequired && this.reconnectAttempts === 5) {
               this.connectionStatus = "disconnected";
               const userPhone = this.connectedUser?.phone || null;
               const userName = this.connectedUser?.name || null;
@@ -1739,7 +1824,7 @@ class WhatsAppSession {
               }).catch(() => {});
             }
 
-            if (this.reconnectAttempts < 5) {
+            if (isRestartRequired || this.reconnectAttempts < 5) {
               this.connectionStatus = "reconnecting";
             }
 
@@ -1751,15 +1836,16 @@ class WhatsAppSession {
               } catch (e) {}
             }
 
-            // Gentle Exponential Backoff:
-            // For DNS / internet failure, use at least 30s backoff to avoid thrashing
-            let delay = 5000;
-            if (errMsg.includes("ENOTFOUND") || errMsg.includes("EAI_AGAIN") || errMsg.includes("ETIMEDOUT")) {
-              delay = 30000;
-            } else if (this.reconnectAttempts === 2) delay = 10000;
-            else if (this.reconnectAttempts === 3) delay = 15000;
-            else if (this.reconnectAttempts === 4) delay = 30000;
-            else if (this.reconnectAttempts >= 5) delay = 60000;
+            // Gentle Exponential Backoff (immediate 500ms restart on 515 restartRequired):
+            let delay = isRestartRequired ? 500 : 5000;
+            if (!isRestartRequired) {
+              if (errMsg.includes("ENOTFOUND") || errMsg.includes("EAI_AGAIN") || errMsg.includes("ETIMEDOUT")) {
+                delay = 30000;
+              } else if (this.reconnectAttempts === 2) delay = 10000;
+              else if (this.reconnectAttempts === 3) delay = 15000;
+              else if (this.reconnectAttempts === 4) delay = 30000;
+              else if (this.reconnectAttempts >= 5) delay = 60000;
+            }
 
             if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
             this.reconnectTimer = setTimeout(() => this.startSocket(), delay);
@@ -1834,7 +1920,7 @@ class WhatsAppSession {
           ["Device WhatsApp", this.connectedUser?.phone || "Connected Device"],
           ["History Stats", `${chats?.length || 0} chats, ${contacts?.length || 0} contacts received`],
         ], COLOR.BLUE);
-        await this.syncBatchHistory(chats || [], messages || [], contacts || []);
+        await this.syncBatchHistory(chats || [], messages || [], contacts || [], { skipMediaDownload: true });
       });
 
       this.sock.ev.on("chats.upsert", async (chats) => {
@@ -2018,7 +2104,35 @@ class WhatsAppSession {
     }
   }
 
+  retireLocalSocketOnly() {
+    this.isConnecting = false;
+    this.hasBeenLinked = false;
+    this.connectionStatus = "disconnected";
+    this.connectedUser = null;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.sock) {
+      try {
+        this.sock.ev.removeAllListeners();
+        this.sock.end?.();
+      } catch (e) {}
+      this.sock = null;
+    }
+    if (this.sessionId !== "default") {
+      try {
+        fs.rmSync(this.authDir, { recursive: true, force: true });
+      } catch (e) {}
+    }
+  }
+
   async logout() {
+    this.hasBeenLinked = false;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     try {
       if (this.sock) {
         await this.sock.logout();
@@ -2027,9 +2141,11 @@ class WhatsAppSession {
 
     try {
       if (this.sock) {
+        this.sock.ev.removeAllListeners();
         this.sock.end(new Error("Logged out"));
       }
     } catch (e) {}
+    this.sock = null;
 
     try {
       fs.rmSync(this.authDir, { recursive: true, force: true });
@@ -2126,12 +2242,14 @@ function enrichSession(req, session) {
   }
 }
 
-function getSession(sessionId = "default", req = null) {
+function getSession(sessionId = "default", req = null, autoStart = true) {
   const cleanId = String(sessionId || "default").trim().replace(/[^a-zA-Z0-9_\-]/g, "");
   if (!sessions.has(cleanId)) {
     const s = new WhatsAppSession(cleanId);
     sessions.set(cleanId, s);
-    s.startSocket();
+    if (autoStart) {
+      s.startSocket();
+    }
   }
   const s = sessions.get(cleanId);
   if (req) {
@@ -2140,8 +2258,14 @@ function getSession(sessionId = "default", req = null) {
   return s;
 }
 
+const seenBootPhones = new Set();
+
 // Initialize only pre-existing authenticated/linked sessions on startup
 if (isSessionLinked(AUTH_DIR)) {
+  const defMeta = getSessionCredentialsMeta(AUTH_DIR);
+  if (defMeta && defMeta.phone) {
+    seenBootPhones.add(defMeta.phone);
+  }
   getSession("default");
 }
 
@@ -2184,14 +2308,13 @@ try {
   // Sort by modification timestamp descending (newest first)
   validSessions.sort((a, b) => b.mtime - a.mtime);
 
-  const seenPhones = new Set();
   const sessionsToBoot = [];
 
   for (const s of validSessions) {
     let isConflict = false;
 
     // WhatsApp Multi-Device protocol allows only ONE companion socket per phone number
-    if (s.phone && seenPhones.has(s.phone)) {
+    if (s.phone && seenBootPhones.has(s.phone)) {
       isConflict = true;
     }
 
@@ -2201,15 +2324,20 @@ try {
         fs.rmSync(s.dir, { recursive: true, force: true });
       } catch (e) {}
     } else {
-      if (s.phone) seenPhones.add(s.phone);
+      if (s.phone) seenBootPhones.add(s.phone);
       sessionsToBoot.push(s.name);
     }
   }
 
-  // Boot only unique, verified non-conflicting sessions
-  for (const name of sessionsToBoot) {
-    getSession(name);
-  }
+  // Boot verified non-conflicting sessions with slight stagger to avoid concurrent socket/memory spikes
+  sessionsToBoot.forEach((name, idx) => {
+    const sess = getSession(name, null, false);
+    setTimeout(() => {
+      if (sessions.has(name) && !sess.sock && !sess.isConnecting) {
+        sess.startSocket();
+      }
+    }, idx * 350);
+  });
 } catch (e) {
   console.error("[WhatsApp Gateway] Error scanning auth sessions on startup:", e);
 }
@@ -2394,7 +2522,7 @@ app.get("/devices", (req, res) => {
         }
       }
       const hasCreds = s.isLinked();
-      const isConn = s.connectionStatus === "connected" || (hasCreds && s.connectionStatus === "reconnecting");
+      const isConn = s.connectionStatus === "connected" || (hasCreds && (s.connectionStatus === "reconnecting" || s.isConnecting));
       
       const item = {
         session_id: id,
@@ -2435,7 +2563,24 @@ app.get("/status", (req, res) => {
     if (Array.isArray(rawFilterSiteId)) rawFilterSiteId = rawFilterSiteId[0];
     if (typeof rawFilterSiteId === "string" && rawFilterSiteId.includes(",")) rawFilterSiteId = rawFilterSiteId.split(",")[0].trim();
     const filterSiteId = rawFilterSiteId ? String(rawFilterSiteId).trim() : null;
-    const s = getSession(req.query.session_id, req);
+    const cleanId = String(req.query.session_id || "default").trim().replace(/[^a-zA-Z0-9_\-]/g, "");
+    const candidateAuthDir = cleanId === "default" ? AUTH_DIR : path.join(AUTH_DIR, cleanId);
+
+    // Do NOT spawn a fresh unlinked QR socket on a read-only /status poll
+    if (!sessions.has(cleanId) && !isSessionLinked(candidateAuthDir)) {
+      return res.json({
+        status: "success",
+        session_id: cleanId,
+        connection_status: "disconnected",
+        is_connected: false,
+        is_linked: false,
+        has_qr: false,
+        user: null,
+        last_sync: null,
+      });
+    }
+
+    const s = getSession(cleanId, req);
 
     if (filterSiteId) {
       const sessSite = s.siteId ? String(s.siteId) : (s.sessionId.match(/^site_(\d+)_/) ? s.sessionId.match(/^site_(\d+)_/)[1] : null);
@@ -2454,7 +2599,7 @@ app.get("/status", (req, res) => {
     }
 
     const hasCreds = s.isLinked();
-    const isConn = s.connectionStatus === "connected" || (hasCreds && s.connectionStatus === "reconnecting");
+    const isConn = s.connectionStatus === "connected" || (hasCreds && (s.connectionStatus === "reconnecting" || s.isConnecting));
     res.json({
       status: "success",
       session_id: s.sessionId,
@@ -2474,7 +2619,7 @@ app.get("/status", (req, res) => {
 // 2. Fetch live QR Code for specific session
 app.get("/qr", async (req, res) => {
   try {
-    const s = getSession(req.query.session_id, req);
+    const s = getSession(req.query.session_id, req, false);
 
     if (s.connectionStatus === "connected") {
       return res.json({
@@ -2489,8 +2634,9 @@ app.get("/qr", async (req, res) => {
     const QR_TTL_MS = 60000;
     const qrAge = s.qrGeneratedAt ? (Date.now() - s.qrGeneratedAt) : Infinity;
     const isStale = qrAge > QR_TTL_MS;
+    const needsFreshSocket = (!s.sock && !s.isConnecting) || (force && !s.isConnecting) || isStale || (s.connectionStatus === "disconnected" && !s.isConnecting);
 
-    if ((force || isStale || s.connectionStatus === "disconnected" || !s.sock) && s.connectionStatus !== "connected") {
+    if (needsFreshSocket && s.connectionStatus !== "connected") {
       try {
         if (s.sock) {
           s.sock.ev?.removeAllListeners?.();
@@ -2547,7 +2693,7 @@ app.get("/qr", async (req, res) => {
 
 // 2b. Request Crockford 8-digit Pairing Code for specific session
 app.post("/pairing-code", async (req, res) => {
-  const s = getSession(req.body?.session_id || req.query?.session_id, req);
+  const s = getSession(req.body?.session_id || req.query?.session_id, req, false);
 
   if (s.connectionStatus === "connected") {
     return res.json({

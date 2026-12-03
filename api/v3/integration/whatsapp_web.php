@@ -269,10 +269,13 @@ function callWaGateway($customUrl, $path, $method = 'GET', $body = null)
 if ($action === 'get_devices' || $action === 'devices') {
     $configs = getWaWebConfigs($connection, $siteId, $configKeys);
 
-    // Purge accidental cross-site duplicated devices if any exist
+    // Purge accidental cross-site duplicated devices if any exist (never match empty phone/session)
     @mysqli_query($connection, "DELETE d2 FROM " . TABLE_PREFIX . "whatsapp_device d2
         INNER JOIN " . TABLE_PREFIX . "whatsapp_device d1 
-            ON (d1.device_phone = d2.device_phone OR d1.device_session_id = d2.device_session_id)
+            ON (
+                (d1.device_phone IS NOT NULL AND d1.device_phone != '' AND d1.device_phone = d2.device_phone)
+                OR (d1.device_session_id IS NOT NULL AND d1.device_session_id != '' AND d1.device_session_id = d2.device_session_id)
+            )
             AND d1.device_site_id != d2.device_site_id
             AND d1.device_id < d2.device_id
         WHERE d2.device_site_id = {$siteId}");
@@ -294,7 +297,9 @@ if ($action === 'get_devices' || $action === 'devices') {
                 if (isset($siteDeviceMap[$sess])) {
                     $prevDev = $siteDeviceMap[$sess];
                     $escSess = mysqli_real_escape_string($connection, $sess);
-                    $isConn = !empty($gDev['is_connected']) || ($gDev['connection_status'] ?? '') === 'connected';
+                    $isConn = !empty($gDev['is_connected'])
+                        || ($gDev['connection_status'] ?? '') === 'connected'
+                        || (!empty($gDev['is_linked']) && ($gDev['connection_status'] ?? '') === 'reconnecting');
                     $hasQr  = !empty($gDev['has_qr']) || ($gDev['connection_status'] ?? '') === 'qr_ready';
                     $stat   = $isConn ? 'connected' : ($hasQr ? 'qr_ready' : 'disconnected');
                     $rawPhone = $gDev['user']['phone'] ?? '';
@@ -834,7 +839,7 @@ if ($action === 'check_status' || $action === 'status') {
                 $targetDev = mysqli_fetch_assoc($adQ);
             }
             if (!$targetDev) {
-                $instDevQ = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX . "whatsapp_device WHERE (device_status = 'connected' OR (device_phone IS NOT NULL AND device_phone != '')) ORDER BY (device_status = 'connected') DESC, device_id DESC LIMIT 1");
+                $instDevQ = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} AND (device_status = 'connected' OR (device_phone IS NOT NULL AND device_phone != '')) ORDER BY (device_status = 'connected') DESC, device_id DESC LIMIT 1");
                 if ($instDevQ && mysqli_num_rows($instDevQ) > 0) {
                     $targetDev = mysqli_fetch_assoc($instDevQ);
                 }

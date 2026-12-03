@@ -1073,7 +1073,7 @@ function buildWhatsAppDisconnectionEmailPayload($connection, int $siteId, string
     $safeLoginUrl = htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8');
     $statusText = ($statusCode > 0) ? " (Code: " . (int)$statusCode . ")" : "";
 
-    $emailSubject = "[Alert] WhatsApp Disconnected: {$resolvedName} ({$displayPhone}) - {$siteName}";
+    $emailSubject = "WhatsApp Disconnected";
     $htmlContent = "
     <div style='font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;'>
         <div style='background-color: #dc2626; color: #ffffff; padding: 20px 24px; text-align: left;'>
