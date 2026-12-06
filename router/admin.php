@@ -3,11 +3,14 @@
 // Load manifest.json
 
 if (ADMIN_BASE_URL == '/manifest.json') {
-	$manifestFile = ROOT . '/app/dashboard/v' . $site_dashboard_version . '/default/desktop/manifest/' . strtolower(SITE_APP) . '.php';
+	$manifestVer = is_dir(ROOT . '/app/dashboard/v' . $site_dashboard_version . '/default/') ? $site_dashboard_version : 3;
+	$manifestFile = ROOT . '/app/dashboard/v' . $manifestVer . '/default/desktop/manifest/' . strtolower(SITE_APP) . '.php';
 	if (file_exists($manifestFile)) {
 		require_once $manifestFile;
+	} elseif (file_exists(ROOT . '/app/dashboard/v' . $manifestVer . '/default/desktop/manifest/default.php')) {
+		require_once ROOT . '/app/dashboard/v' . $manifestVer . '/default/desktop/manifest/default.php';
 	} else {
-		require_once ROOT . '/app/dashboard/v' . $site_dashboard_version . '/default/desktop/manifest/default.php';
+		require_once ROOT . '/app/dashboard/v3/default/desktop/manifest/default.php';
 	}
 	exit();
 }
@@ -88,7 +91,7 @@ if (!file_exists($dashboardFile)) {
 	}
 
 	if (!file_exists($dashboardFile)) {
-		$dashboardFile = $dashboardDirectory . '404.php';
+		$dashboardFile = file_exists($dashboardDirectory . '404.php') ? ($dashboardDirectory . '404.php') : ADMIN_ERROR_404;
 		http_response_code(404);
 	}
 }
@@ -120,14 +123,19 @@ if ($dashboardFilePath === 'billing.php') {
 
 // Call dashboard theme file header, footer and main required file as per uri
 
-if (is_dir($dashboardDirectory)) {
+if (is_dir($dashboardDirectory) && file_exists($dashboardDirectory . '/header.php')) {
 	require_once $dashboardDirectory . '/header.php';
 
 	require_once $dashboardFile;
 
 	require_once $dashboardDirectory . '/footer.php';
-} else {
+} elseif (defined('ADMIN_ERROR_USER_TYPE_NOT_FOUND') && file_exists(ADMIN_ERROR_USER_TYPE_NOT_FOUND)) {
 	require_once ADMIN_ERROR_USER_TYPE_NOT_FOUND;
+} elseif (file_exists(ROOT . '/app/dashboard/v3/default/desktop/user_type_not_found.php')) {
+	require_once ROOT . '/app/dashboard/v3/default/desktop/user_type_not_found.php';
+} else {
+	http_response_code(403);
+	require_once ERROR_403;
 }
 
 exit();

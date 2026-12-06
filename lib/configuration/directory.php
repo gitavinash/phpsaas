@@ -139,6 +139,10 @@ define('SYSTEM_VISITOR_PATH', ROOT . SYSTEM_VISITOR_DIR);
 
 $tempDashboardDir = '/app/dashboard/v' . ((isset($site_dashboard_version)) ? $site_dashboard_version : 1) . '/default/';
 
+if (!is_dir(ROOT . $tempDashboardDir) && !is_dir(ROOT . '/app/' . SITE_APP . '/administrator/') && is_dir(ROOT . '/app/dashboard/v3/default/')) {
+	$tempDashboardDir = '/app/dashboard/v3/default/';
+}
+
 if (is_dir(ROOT . $tempDashboardDir)) {
 
 	// Check site version theme is available or not
@@ -270,11 +274,15 @@ if (file_exists(USER_PATH . '500.php')) {
 	define('ERROR_500', DEFAULT_VISITOR_PATH . '500.php');
 }
 
-/* Default HTTP Error pages path of visitor */
+/* Default HTTP Error pages path of admin/dashboard */
 
-define('ADMIN_ERROR_403', ADMIN_PATH . '403.php');
-define('ADMIN_ERROR_404', ADMIN_PATH . '404.php');
-define('ADMIN_ERROR_USER_TYPE_NOT_FOUND', ADMIN_PATH . 'user_type_not_found.php');
+$v3DefaultAdminDesktop = ROOT . '/app/dashboard/v3/default/desktop/';
+$v2DefaultAdminDesktop = ROOT . '/app/dashboard/v2/default/desktop/';
+$defaultAdminErrorDir = is_dir($v3DefaultAdminDesktop) ? $v3DefaultAdminDesktop : $v2DefaultAdminDesktop;
+
+define('ADMIN_ERROR_403', file_exists(ADMIN_PATH . '403.php') ? (ADMIN_PATH . '403.php') : (file_exists($defaultAdminErrorDir . '403.php') ? ($defaultAdminErrorDir . '403.php') : ERROR_403));
+define('ADMIN_ERROR_404', file_exists(ADMIN_PATH . '404.php') ? (ADMIN_PATH . '404.php') : (file_exists($defaultAdminErrorDir . '404.php') ? ($defaultAdminErrorDir . '404.php') : ERROR_404));
+define('ADMIN_ERROR_USER_TYPE_NOT_FOUND', file_exists(ADMIN_PATH . 'user_type_not_found.php') ? (ADMIN_PATH . 'user_type_not_found.php') : (file_exists($defaultAdminErrorDir . 'user_type_not_found.php') ? ($defaultAdminErrorDir . 'user_type_not_found.php') : ADMIN_ERROR_403));
 
 /** Site Logo and Icon */
 
