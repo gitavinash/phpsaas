@@ -119,6 +119,13 @@ if ($method === 'GET') {
         $fbCount = (int)($fbRow['cnt'] ?? 0);
     }
 
+    // Check Social Video Hub reels count
+    $svhCount = 0;
+    $svhRes = @mysqli_query($connection, "SELECT COUNT(*) as cnt FROM " . TABLE_PREFIX . "social_proof WHERE sp_site_id = {$siteId} AND sp_status = 1");
+    if ($svhRes && ($svhRow = mysqli_fetch_assoc($svhRes))) {
+        $svhCount = (int)($svhRow['cnt'] ?? 0);
+    }
+
     $plugins = [
         // Lead Gen & Marketing
         [
@@ -178,6 +185,25 @@ if ($method === 'GET') {
                 'Mandatory Full Name & Mobile + customizable travel fields'
             ]
         ],
+        [
+            'id'            => 'social_video_hub',
+            'slug'          => 'social_video_hub',
+            'title'         => 'Social Video Hub',
+            'category'      => 'content',
+            'category_name' => 'Content & Media',
+            'description'   => 'Showcase shoppable Reels, YouTube Shorts, and testimonial videos linked directly to events and workshops.',
+            'icon'          => 'video',
+            'config_url'    => '/dashboard/integration/social_video_hub/',
+            'toggle_key'    => 'enable_social_video_hub',
+            'is_active'     => ($configMap['enable_social_video_hub'] ?? '0') === '1',
+            'status_label'  => $svhCount > 0 ? "{$svhCount} Published Reels" : (($configMap['enable_social_video_hub'] ?? '0') === '1' ? 'Active' : 'Available'),
+            'is_connected'  => $svhCount > 0 || ($configMap['enable_social_video_hub'] ?? '0') === '1',
+            'features'      => [
+                'Vertical video reels & event highlight showcase',
+                'Direct event & workshop tagging per video',
+                'Publish / Draft workflow with category filtering'
+            ]
+        ],
         // Messaging
 
         [
@@ -231,7 +257,7 @@ if ($method === 'GET') {
             'config_url'    => '/dashboard/integration/razorpay/',
             'toggle_key'    => 'enable_razorpay',
             'is_active'     => ($activePgFound === 'razorpay'),
-            'status_label'  => !empty($configMap['razorpay_key_id']) ? 'Live' : 'Connected',
+            'status_label'  => ($activePgFound === 'razorpay') ? (!empty($configMap['razorpay_key_id']) ? 'Live' : 'Active') : (!empty($configMap['razorpay_key_id']) ? 'Configured' : 'Disabled'),
             'is_connected'  => true,
             'features'      => [
                 'Dynamic booking payment links with expiry',
@@ -250,7 +276,7 @@ if ($method === 'GET') {
             'config_url'    => '/dashboard/integration/instamojo/',
             'toggle_key'    => 'enable_instamojo',
             'is_active'     => ($activePgFound === 'instamojo'),
-            'status_label'  => !empty($configMap['instamojo_api_key']) ? 'Live' : 'Active',
+            'status_label'  => ($activePgFound === 'instamojo') ? (!empty($configMap['instamojo_api_key']) ? 'Live' : 'Active') : (!empty($configMap['instamojo_api_key']) ? 'Configured' : 'Disabled'),
             'is_connected'  => true,
             'features'      => [
                 'Multi-channel payment link creation',
@@ -269,7 +295,7 @@ if ($method === 'GET') {
             'config_url'    => '/dashboard/integration/sabpaisa/',
             'toggle_key'    => 'enable_sabpaisa',
             'is_active'     => ($activePgFound === 'sabpaisa'),
-            'status_label'  => !empty($configMap['sabpaisa_client_code']) ? 'Live' : 'Active',
+            'status_label'  => ($activePgFound === 'sabpaisa') ? (!empty($configMap['sabpaisa_client_code']) ? 'Live' : 'Active') : (!empty($configMap['sabpaisa_client_code']) ? 'Configured' : 'Disabled'),
             'is_connected'  => true,
             'features'      => [
                 '1.4M+ physical cash collection counters',
@@ -288,7 +314,7 @@ if ($method === 'GET') {
             'config_url'    => '/dashboard/integration/phonepe/',
             'toggle_key'    => 'enable_phonepe',
             'is_active'     => ($activePgFound === 'phonepe'),
-            'status_label'  => !empty($configMap['phonepe_merchant_id']) ? 'Live' : 'Active',
+            'status_label'  => ($activePgFound === 'phonepe') ? (!empty($configMap['phonepe_merchant_id']) ? 'Live' : 'Active') : (!empty($configMap['phonepe_merchant_id']) ? 'Configured' : 'Disabled'),
             'is_connected'  => true,
             'features'      => [
                 'Seamless zero-redirect UPI Intent flow',
@@ -307,7 +333,7 @@ if ($method === 'GET') {
             'config_url'    => '/dashboard/integration/worldline/',
             'toggle_key'    => 'enable_worldline',
             'is_active'     => ($activePgFound === 'worldline'),
-            'status_label'  => !empty($configMap['worldline_merchant_code']) ? 'Live' : 'Active',
+            'status_label'  => ($activePgFound === 'worldline') ? (!empty($configMap['worldline_merchant_code']) ? 'Live' : 'Active') : (!empty($configMap['worldline_merchant_code']) ? 'Configured' : 'Disabled'),
             'is_connected'  => true,
             'features'      => [
                 'Enterprise Tier-1 multi-bank routing',
@@ -326,7 +352,7 @@ if ($method === 'GET') {
             'config_url'    => '/dashboard/integration/payu/',
             'toggle_key'    => 'enable_payu',
             'is_active'     => ($activePgFound === 'payu'),
-            'status_label'  => !empty($configMap['payu_merchant_key']) ? 'Live' : 'Active',
+            'status_label'  => ($activePgFound === 'payu') ? (!empty($configMap['payu_merchant_key']) ? 'Live' : 'Active') : (!empty($configMap['payu_merchant_key']) ? 'Configured' : 'Disabled'),
             'is_connected'  => true,
             'features'      => [
                 'Industry-leading payment success rates',
@@ -345,7 +371,7 @@ if ($method === 'GET') {
             'config_url'    => '/dashboard/integration/phi_commerce/',
             'toggle_key'    => 'enable_phi_commerce',
             'is_active'     => ($activePgFound === 'phi_commerce'),
-            'status_label'  => !empty($configMap['phi_commerce_merchant_id']) ? 'Live' : 'Active',
+            'status_label'  => ($activePgFound === 'phi_commerce') ? (!empty($configMap['phi_commerce_merchant_id']) ? 'Live' : 'Active') : (!empty($configMap['phi_commerce_merchant_id']) ? 'Configured' : 'Disabled'),
             'is_connected'  => true,
             'features'      => [
                 'Omni-channel payment link & QR dispatch',
@@ -364,7 +390,7 @@ if ($method === 'GET') {
             'config_url'    => '/dashboard/integration/cashfree/',
             'toggle_key'    => 'enable_cashfree',
             'is_active'     => ($activePgFound === 'cashfree'),
-            'status_label'  => !empty($configMap['cashfree_app_id']) ? 'Live' : 'Active',
+            'status_label'  => ($activePgFound === 'cashfree') ? (!empty($configMap['cashfree_app_id']) ? 'Live' : 'Active') : (!empty($configMap['cashfree_app_id']) ? 'Configured' : 'Disabled'),
             'is_connected'  => true,
             'features'      => [
                 'Auto-collect virtual bank account numbers',
@@ -464,6 +490,7 @@ if ($method === 'POST' || $method === 'PUT') {
             'whatsapp_web'        => 'enable_whatsapp_web_api',
             'google_ads'          => 'enable_google_ads',
             'web_forms'           => 'enable_web_forms',
+            'social_video_hub'    => 'enable_social_video_hub',
             'smtp'                => 'enable_smtp_email',
             'upi'                 => 'enable_upi',
             'webhooks'            => 'enable_webhooks',

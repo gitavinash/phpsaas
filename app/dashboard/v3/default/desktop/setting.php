@@ -90,6 +90,21 @@ $isAdmin = (isset($site_access_type) && in_array($site_access_type, ['administra
             </div>
         </a>
 
+        <!-- Card 4b: Payment Gateway Configuration -->
+        <a href="/dashboard/setting/payments/" class="v3-setting-card-link">
+            <div class="v3-card-section v3-setting-card-item">
+                <div class="v3-card-header-icon emerald v3-setting-card-icon">
+                    <i class="fi fi-rr-credit-card"></i>
+                </div>
+                <div>
+                    <h3 class="v3-setting-card-title">Payment Gateways</h3>
+                    <p class="v3-setting-card-desc">
+                        Enable and configure Razorpay, Cashfree, PhonePe, PayU, Instamojo, SabPaisa, Worldline, and UPI checkout providers.
+                    </p>
+                </div>
+            </div>
+        </a>
+
         <!-- Card 5: SEO Metadata & Search Indexing -->
         <a href="/dashboard/setting/seo/" class="v3-setting-card-link">
             <div class="v3-card-section v3-setting-card-item">

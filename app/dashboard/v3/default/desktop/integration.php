@@ -36,6 +36,7 @@ $isSmtpActive     = (!defined('ENABLE_SMTP_EMAIL') || ENABLE_SMTP_EMAIL == '1');
 $isWhActive       = (!defined('ENABLE_WEBHOOKS') || ENABLE_WEBHOOKS == '1');
 $isUpiActive      = (!defined('ENABLE_UPI') || ENABLE_UPI == '1');
 $isWorkflowsActive = (!defined('ENABLE_WORKFLOWS') || ENABLE_WORKFLOWS == '1');
+$isSvhActive      = (defined('ENABLE_SOCIAL_VIDEO_HUB') && ENABLE_SOCIAL_VIDEO_HUB == '1');
 ?>
 <div class="package-page-wrapper integration-page-wrapper" id="integrationApp">
     <!-- Sticky Top Toolbar Area (Scoped only for integration page) -->
@@ -63,10 +64,13 @@ $isWorkflowsActive = (!defined('ENABLE_WORKFLOWS') || ENABLE_WORKFLOWS == '1');
         <div class="integration-toolbar-row">
             <div class="integration-category-tabs">
                 <button type="button" class="integration-cat-tab active" data-category="all">
-                    <i class="fi fi-rr-apps"></i> All Channels <span class="tab-count" id="countAll"><?php echo ($site_access_type === 'digital_marketing' ? '9' : '18'); ?></span>
+                    <i class="fi fi-rr-apps"></i> All Channels <span class="tab-count" id="countAll"><?php echo ($site_access_type === 'digital_marketing' ? '10' : '19'); ?></span>
                 </button>
                 <button type="button" class="integration-cat-tab" data-category="leadgen">
-                    <i class="fi fi-rr-bullseye-arrow"></i> Lead Gen &amp; Ads <span class="tab-count" id="countLeadgen">4</span>
+                    <i class="fi fi-rr-bullseye-arrow"></i> Lead Gen &amp; Ads <span class="tab-count" id="countLeadgen">3</span>
+                </button>
+                <button type="button" class="integration-cat-tab" data-category="content">
+                    <i class="fi fi-rr-play-alt"></i> Content &amp; Media <span class="tab-count" id="countContent">1</span>
                 </button>
                 <button type="button" class="integration-cat-tab" data-category="messaging">
                     <i class="fi fi-rr-messages"></i> Messaging &amp; Email <span class="tab-count" id="countMessaging">3</span>
@@ -192,6 +196,43 @@ $isWorkflowsActive = (!defined('ENABLE_WORKFLOWS') || ENABLE_WORKFLOWS == '1');
                 <div class="integration-card-actions">
                     <a href="/dashboard/integration/web_forms/" class="<?php echo ($isWfActive ? 'btn-integration-primary' : 'btn-integration-outline'); ?>">
                         <span>Configure</span> <i class="fi fi-rr-arrow-small-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3b. Social Video Hub (Ref: templates/social_proof) -->
+        <div class="integration-card <?php echo ($isSvhActive ? 'is-active-card' : 'is-disabled'); ?>" data-category="content" data-slug="social_video_hub">
+            <div class="integration-card-header">
+                <div class="integration-brand-logo brand-web-forms">
+                    <i class="fi fi-rr-play-alt"></i>
+                </div>
+                <div class="integration-header-text">
+                    <h3 class="integration-title">Social Video Hub</h3>
+                    <span class="integration-card-pill">Video Reels &amp; Social Proof</span>
+                </div>
+                <div class="integration-header-toggle">
+                    <label class="v3-toggle-switch" title="Toggle Social Video Hub Plugin">
+                        <input type="checkbox" class="integration-active-toggle" data-slug="social_video_hub" data-key="enable_social_video_hub" <?php echo ($isSvhActive ? 'checked' : '') ?>>
+                        <span class="v3-toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+            <div class="integration-card-body">
+                <p class="integration-desc">Publish vertical social reels, testimonial clips, and event highlight videos tagged directly to workshops and storefront pages.</p>
+                <div class="integration-feature-chips">
+                    <span class="feature-chip"><i class="fi fi-rr-check"></i> Reels Showcase</span>
+                    <span class="feature-chip"><i class="fi fi-rr-check"></i> Event Tagging</span>
+                </div>
+            </div>
+            <div class="integration-card-footer">
+                <div class="integration-status-pill <?php echo ($isSvhActive ? 'is-active' : 'is-idle'); ?>">
+                    <span class="status-pulse-dot"></span>
+                    <span class="status-text"><?php echo ($isSvhActive ? 'Active' : 'Disabled'); ?></span>
+                </div>
+                <div class="integration-card-actions">
+                    <a href="/dashboard/integration/social_video_hub/" class="<?php echo ($isSvhActive ? 'btn-integration-primary' : 'btn-integration-outline'); ?>">
+                        <span>Open Hub</span> <i class="fi fi-rr-arrow-small-right"></i>
                     </a>
                 </div>
             </div>

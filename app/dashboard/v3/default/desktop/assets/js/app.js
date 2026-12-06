@@ -34,17 +34,31 @@ function loadExternalJS(filePath) {
   var sw2 = window.Sweetalert2 || window.Swal || window.swal || null;
 
   if (sw2) {
+    var supportsIcon =
+      typeof sw2.isValidParameter === "function"
+        ? sw2.isValidParameter("icon")
+        : parseInt(String(sw2.version || "0").split(".")[0], 10) >= 9;
+
     if (typeof sw2.argsToParams === "function") {
       var origArgsToParams = sw2.argsToParams;
       sw2.argsToParams = function (args) {
         var params = origArgsToParams.call(this, args);
         if (params && typeof params === "object") {
           var copy = Object.assign({}, params);
-          if (copy.icon && !copy.type) {
-            copy.type = copy.icon;
-          }
-          if (copy.type && !copy.icon) {
-            copy.icon = copy.type;
+          if (supportsIcon) {
+            if (copy.type && !copy.icon) {
+              copy.icon = copy.type;
+            }
+            if ("type" in copy) {
+              delete copy.type;
+            }
+          } else {
+            if (copy.icon && !copy.type) {
+              copy.type = copy.icon;
+            }
+            if ("icon" in copy) {
+              delete copy.icon;
+            }
           }
           return copy;
         }
@@ -119,19 +133,22 @@ function loadExternalJS(filePath) {
 function popUpMessage(msgPostion, msgTxt, msgType) {
   var type = (msgType === "danger" || msgType === "failed") ? "error" : (msgType || "info");
   if (typeof Swal !== "undefined" && typeof Swal.fire === "function") {
-    Swal.fire({
+    var supportsIcon =
+      typeof Swal.isValidParameter === "function"
+        ? Swal.isValidParameter("icon")
+        : parseInt(String(Swal.version || "0").split(".")[0], 10) >= 9;
+    var swalOpts = {
       position: msgPostion || "center",
-      type: type,
-      icon: type,
       title: msgTxt,
       showConfirmButton: false,
       timer: 1800,
-    });
+    };
+    swalOpts[supportsIcon ? "icon" : "type"] = type;
+    Swal.fire(swalOpts);
   } else if (typeof window.swal === "function") {
     window.swal({
       title: msgTxt,
       type: type,
-      icon: type,
       timer: 1800,
       showConfirmButton: false,
     });

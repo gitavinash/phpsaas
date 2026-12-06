@@ -18,7 +18,7 @@ $couponStatus = (($couponStatus == 'all') ? '' : "AND coupon_status='{$couponSta
 		</form>
 	</div>
 	<div class="right-box">
-
+		<a href="coupon/?type=add" class="btn">Add New Coupon</a>
 	</div>
 </div>
 <table id="table">
@@ -59,7 +59,11 @@ $couponStatus = (($couponStatus == 'all') ? '' : "AND coupon_status='{$couponSta
 					</tr>
 		<?php
 				}
-			}
+			} else { ?>
+				<tr>
+					<td colspan="8" style="text-align: center; padding: 28px; color: #64748b;">No coupons found matching your filter.</td>
+				</tr>
+			<?php }
 		}
 
 		?>

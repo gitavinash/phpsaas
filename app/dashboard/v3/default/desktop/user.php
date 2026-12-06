@@ -1,4 +1,4 @@
-<h2 class="heading"><?php echo ucwords($postType) ?> <span>Single line intro about this section</span></h2>
+<h2 class="heading"><?php echo ucwords($postType) ?> <span>View team members and onboard new workspace staff.</span></h2>
 <div class="main-menu-list">
     <div class="widget box-2-5">
         <a href="user/list/">

@@ -26,6 +26,7 @@
       this.initFacebookPagesOverview();
       this.initFacebookPageForms();
       this.initFacebookFormLeads();
+      this.initSocialVideoHub();
 
       if (!this.eventsBound) {
         this.bindGlobalEvents();
@@ -60,12 +61,14 @@
     updateTabCounts: function () {
       const countAll = $(".integration-card").length;
       const countLeadgen = $('.integration-card[data-category="leadgen"]').length;
+      const countContent = $('.integration-card[data-category="content"]').length;
       const countMessaging = $('.integration-card[data-category="messaging"]').length;
       const countPayments = $('.integration-card[data-category="payments"]').length;
       const countDeveloper = $('.integration-card[data-category="developer"]').length;
 
       if (countAll > 0) $("#countAll").text(countAll);
       if (countLeadgen > 0) $("#countLeadgen").text(countLeadgen);
+      if (countContent >= 0) $("#countContent").text(countContent);
       if (countMessaging > 0) $("#countMessaging").text(countMessaging);
       if (countPayments > 0) $("#countPayments").text(countPayments);
       if (countDeveloper > 0) $("#countDeveloper").text(countDeveloper);
@@ -140,6 +143,7 @@
         dataType: "json",
         success: function (res) {
           if (res && res.status === "success") {
+            self.updateAsidePluginState(slug, !!res.is_active, res.has_connected_device);
             self.showToast(res.msg || (isActive ? "Integration activated" : "Integration deactivated"), "success");
             if (typeof callback === "function") callback(true, res);
           } else {
@@ -2813,19 +2817,265 @@
       });
     },
 
+    // -------------------------------------------------------------
+    // 5. Social Video Hub Plugin (/dashboard/integration/social_video_hub/)
+    // -------------------------------------------------------------
+    initSocialVideoHub: function () {
+      if (!$("#svhApp").length) return;
+      this.loadSocialVideoHub();
+      this.bindSocialVideoHubEventsOnce();
+    },
+
+    bindSocialVideoHubEventsOnce: function () {
+      if (this.svhBound) return;
+      this.svhBound = true;
+      const self = this;
+
+      $(document).on("change", "#svhPluginToggle", function () {
+        const isChecked = $(this).is(":checked");
+        self.togglePlugin("social_video_hub", "enable_social_video_hub", isChecked, function (ok) {
+          if (ok) {
+            $("#svhStatState").text(isChecked ? "Active" : "Disabled");
+          } else {
+            $("#svhPluginToggle").prop("checked", !isChecked);
+          }
+        });
+      });
+
+      $(document).on("change", "#svhStatusFilter", function () {
+        self.loadSocialVideoHub();
+      });
+
+      $(document).on("input", "#svhSearchInput", function () {
+        clearTimeout(self.svhSearchTimer);
+        self.svhSearchTimer = setTimeout(function () {
+          self.loadSocialVideoHub();
+        }, 300);
+      });
+
+      $(document).on("change", "#svhFieldThumb", function () {
+        const file = this.files && this.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          $("#svhFieldRemoveImg").val("0");
+          $("#svhThumbPreviewImg").attr("src", ev.target.result);
+          $("#svhThumbPreviewWrap").removeClass("ev-hidden");
+          $("#svhThumbUploadBox").addClass("ev-hidden");
+        };
+        reader.readAsDataURL(file);
+      });
+
+      $(document).on("click", "#svhThumbRemoveBtn", function () {
+        $("#svhFieldThumb").val("");
+        $("#svhFieldExistingImg").val("");
+        $("#svhFieldRemoveImg").val("1");
+        $("#svhThumbPreviewWrap").addClass("ev-hidden");
+        $("#svhThumbUploadBox").removeClass("ev-hidden");
+      });
+
+      $(document).on("click", "#svhResetFormBtn, #svhCancelEditBtn", function () {
+        self.resetSvhForm();
+      });
+
+      $(document).on("click", ".svh-btn-edit", function () {
+        try {
+          const item = JSON.parse($(this).attr("data-item") || "{}");
+          $("#svhFieldId").val(item.id || "");
+          $("#svhFieldTitle").val(item.title || "");
+          $("#svhFieldVideoUrl").val(item.video_url || "");
+          $("#svhFieldCategory").val(item.category_id || 0);
+          $("#svhFieldRefId").val(item.ref_id || 0);
+          $("#svhFieldDesc").val(item.description || "");
+          $("#svhFieldStatus").val(item.status ?? 1);
+          $("#svhFieldRemoveImg").val("0");
+          if (item.image) {
+            $("#svhFieldExistingImg").val(item.image);
+            $("#svhThumbPreviewImg").attr("src", item.image);
+            $("#svhThumbPreviewWrap").removeClass("ev-hidden");
+            $("#svhThumbUploadBox").addClass("ev-hidden");
+          } else {
+            $("#svhFieldExistingImg").val("");
+            $("#svhThumbPreviewWrap").addClass("ev-hidden");
+            $("#svhThumbUploadBox").removeClass("ev-hidden");
+          }
+          $("#svhFormTitle").text("Edit Social Video Reel");
+          $("#svhCancelEditBtn").removeClass("ev-hidden");
+        } catch (err) {}
+      });
+
+      $(document).on("click", ".svh-btn-status", function () {
+        const id = $(this).attr("data-id");
+        const st = $(this).attr("data-status");
+        $.post("/api/v3/integration/social_video_hub/", { action: "status", id: id, status: st }, function (res) {
+          if (res && res.status === 200) {
+            self.loadSocialVideoHub();
+          } else {
+            self.showToast((res && res.message) || "Status update failed.", "error");
+          }
+        }, "json");
+      });
+
+      $(document).on("click", ".svh-btn-delete", function () {
+        const id = $(this).attr("data-id");
+        const doDel = function () {
+          $.post("/api/v3/integration/social_video_hub/", { action: "delete", id: id }, function (res) {
+            if (res && res.status === 200) {
+              self.showToast("Video reel deleted.", "success");
+              self.loadSocialVideoHub();
+            } else {
+              self.showToast((res && res.message) || "Delete failed.", "error");
+            }
+          }, "json");
+        };
+        if (typeof Swal !== "undefined" && typeof Swal.fire === "function") {
+          const opts = {
+            title: "Delete Video Reel?",
+            text: "Remove this video from Social Video Hub?",
+            showCancelButton: true,
+            confirmButtonColor: "#e11d48",
+          };
+          const isV9Plus = Swal.version && parseInt(String(Swal.version).split(".")[0], 10) >= 9;
+          opts[isV9Plus ? "icon" : "type"] = "warning";
+          Swal.fire(opts).then(function (r) {
+            if (r && (r.isConfirmed || r.value)) doDel();
+          });
+        } else if (window.confirm("Remove this video from Social Video Hub?")) {
+          doDel();
+        }
+      });
+
+      $(document).on("submit", "#svhVideoForm", function (e) {
+        e.preventDefault();
+        const fd = new FormData(this);
+        $("#svhSubmitBtn").prop("disabled", true);
+        $.ajax({
+          url: "/api/v3/integration/social_video_hub/",
+          method: "POST",
+          data: fd,
+          processData: false,
+          contentType: false,
+          dataType: "json",
+          success: function (res) {
+            $("#svhSubmitBtn").prop("disabled", false);
+            if (res && res.status === 200) {
+              self.showToast(res.message || "Video saved.", "success");
+              self.resetSvhForm();
+              self.loadSocialVideoHub();
+            } else {
+              self.showToast((res && res.message) || "Save failed.", "error");
+            }
+          },
+          error: function () {
+            $("#svhSubmitBtn").prop("disabled", false);
+            self.showToast("Server error saving video.", "error");
+          },
+        });
+      });
+    },
+
+    resetSvhForm: function () {
+      const form = document.getElementById("svhVideoForm");
+      if (form) form.reset();
+      $("#svhFieldId").val("");
+      $("#svhFieldExistingImg").val("");
+      $("#svhFieldRemoveImg").val("0");
+      $("#svhThumbPreviewWrap").addClass("ev-hidden");
+      $("#svhThumbUploadBox").removeClass("ev-hidden");
+      $("#svhFormTitle").text("Add Social Video Reel");
+      $("#svhCancelEditBtn").addClass("ev-hidden");
+    },
+
+    loadSocialVideoHub: function () {
+      const self = this;
+      const esc = function (s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      };
+      $.ajax({
+        url: "/api/v3/integration/social_video_hub/",
+        method: "GET",
+        data: {
+          status: $("#svhStatusFilter").val() || "all",
+          search: $("#svhSearchInput").val() || "",
+        },
+        dataType: "json",
+        success: function (res) {
+          if (!res || res.status !== 200 || !res.data) return;
+          const d = res.data;
+          const st = d.stats || {};
+          $("#svhStatTotal").text(st.total ?? 0);
+          $("#svhStatPublished").text(st.published ?? 0);
+          $("#svhStatDraft").text(st.draft ?? 0);
+          $("#svhStatLinked").text(st.linked ?? 0);
+          $("#svhPluginToggle").prop("checked", Boolean(d.is_active));
+          $("#svhStatState").text(d.is_active ? "Active" : "Disabled");
+
+          const catCur = $("#svhFieldCategory").val() || "0";
+          let catHtml = '<option value="0">General</option>';
+          (d.categories || []).forEach(function (c) {
+            catHtml += '<option value="' + esc(c.id) + '">' + esc(c.title) + "</option>";
+          });
+          $("#svhFieldCategory").html(catHtml).val(catCur);
+
+          const evCur = $("#svhFieldRefId").val() || "0";
+          let evHtml = '<option value="0">None</option>';
+          (d.events || []).forEach(function (e) {
+            evHtml += '<option value="' + esc(e.id) + '">' + esc(e.title) + "</option>";
+          });
+          $("#svhFieldRefId").html(evHtml).val(evCur);
+
+          const items = d.videos || [];
+          const $body = $("#svhTableBody");
+          if (!items.length) {
+            $body.html('<tr><td colspan="4" class="ev-empty-cell">No social videos added yet.</td></tr>');
+            return;
+          }
+          let html = "";
+          items.forEach(function (v) {
+            const thumb = v.image
+              ? '<img src="' + esc(v.image) + '" alt="' + esc(v.title) + '" class="ev-thumb">'
+              : '<div class="ev-thumb-placeholder"><i class="fi fi-rr-play-alt"></i></div>';
+            const badge = v.status === 1
+              ? '<span class="ev-badge ev-badge-success">Published</span>'
+              : '<span class="ev-badge ev-badge-warning">Draft</span>';
+            const nextStatus = v.status === 1 ? 0 : 1;
+            html += "<tr>" +
+              "<td><div class=\"ev-cell-event\">" + thumb + "<div><span class=\"ev-cell-title\">" + esc(v.title) + "</span><span class=\"ev-cell-sub\">" + esc(v.category) + "</span></div></div></td>" +
+              "<td><span class=\"ev-cell-title\">" + esc(v.linked_event_title || "Not linked") + "</span></td>" +
+              "<td>" + badge + "</td>" +
+              "<td class=\"ev-text-right\"><div class=\"ev-row-actions\">" +
+                "<button type=\"button\" class=\"ev-act-btn is-success svh-btn-status\" data-id=\"" + esc(v.id) + "\" data-status=\"" + nextStatus + "\" title=\"Toggle Publish\"><i class=\"fi fi-rr-power\"></i></button>" +
+                (v.video_url ? "<a href=\"" + esc(v.video_url) + "\" target=\"_blank\" class=\"ev-act-btn\" title=\"Open Video Link\"><i class=\"fi fi-rr-eye\"></i></a>" : "") +
+                "<button type=\"button\" class=\"ev-act-btn svh-btn-edit\" data-item='" + esc(JSON.stringify(v)) + "' title=\"Edit\"><i class=\"fi fi-rr-edit\"></i></button>" +
+                "<button type=\"button\" class=\"ev-act-btn is-danger svh-btn-delete\" data-id=\"" + esc(v.id) + "\" title=\"Delete\"><i class=\"fi fi-rr-trash\"></i></button>" +
+              "</div></td>" +
+              "</tr>";
+          });
+          $body.html(html);
+        },
+      });
+    },
+
     showToast: function (msg, type) {
       var iconType = (type === "danger" || type === "failed") ? "error" : (type || "success");
       if (typeof popUpMessage === "function") {
         popUpMessage("center", msg, iconType);
       } else if (typeof Swal !== "undefined" && typeof Swal.fire === "function") {
-        Swal.fire({
+        const opts = {
           toast: true,
           position: "top-end",
-          icon: (iconType === "error" || iconType === "warning" || iconType === "info") ? iconType : "success",
           title: msg,
           showConfirmButton: false,
           timer: 3000,
-        });
+        };
+        const isV9Plus = Swal.version && parseInt(String(Swal.version).split(".")[0], 10) >= 9;
+        opts[isV9Plus ? "icon" : "type"] = (iconType === "error" || iconType === "warning" || iconType === "info") ? iconType : "success";
+        Swal.fire(opts);
       } else {
         alert(msg);
       }

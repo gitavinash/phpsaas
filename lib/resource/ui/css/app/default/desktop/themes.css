@@ -574,12 +574,12 @@ body .container .theme-manager .tm-panel-title {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .theme-manager .tm-search-box {
   position: relative;
-  min-inline-size: 230px;
+  min-inline-size: 325px;
 }
 
 .theme-manager .tm-search-icon {
@@ -610,11 +610,13 @@ body .container .theme-manager .tm-panel-title {
 
 .theme-manager .tm-select {
   appearance: none;
+  inline-size: auto !important;
+  min-inline-size: 165px;
   background-image: var(--tm-svg-chevron);
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 16px 16px;
-  padding-inline-end: 2.3rem;
+  padding-inline-end: 2.3rem !important;
   cursor: pointer;
 }
 
@@ -691,7 +693,7 @@ body .container .theme-manager .tm-panel-title {
 .theme-manager .tm-card-mockup {
   inline-size: 100%;
   block-size: 100%;
-  padding: 14px;
+  padding: 40px 14px 14px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
