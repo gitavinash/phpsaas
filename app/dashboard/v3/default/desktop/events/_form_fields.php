@@ -344,10 +344,7 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
                 <a href="/dashboard/events/categories/" class="ev-link-more">+ Manage</a>
             </div>
             <div class="ev-cat-radio-box" id="evCategoryRadioList">
-                <label class="ev-cat-radio-item">
-                    <input type="radio" name="category_id" value="0" checked>
-                    <span>Uncategorized</span>
-                </label>
+                <span class="ev-cat-empty">Loading categories...</span>
             </div>
         </div>
 

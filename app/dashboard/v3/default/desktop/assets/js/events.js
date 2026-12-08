@@ -420,10 +420,17 @@
       const $box = $("#evCategoryRadioList");
       if (!$box.length) return;
       const sel = String(activeVal || 0);
-      let html = '<label class="ev-cat-radio-item"><input type="radio" name="category_id" value="0"' + (sel === "0" ? " checked" : "") + '><span>Uncategorized</span></label>';
-      list.forEach(function (item) {
+      const visible = (list || []).filter(function (item) {
+        return String(item.title || "").trim().toLowerCase() !== "uncategorized";
+      });
+      if (!visible.length) {
+        $box.html('<span class="ev-cat-empty">No categories added yet.</span>');
+        return;
+      }
+      let html = "";
+      visible.forEach(function (item) {
         const idVal = String(item.id || item.numeric_id);
-        html += '<label class="ev-cat-radio-item"><input type="radio" name="category_id" value="' + self.esc(idVal) + '"' + (sel === idVal ? " checked" : "") + '><span>' + self.esc(item.title) + '</span></label>';
+        html += '<label class="ev-cat-radio-item"><input type="radio" name="category_id" value="' + self.esc(idVal) + '"' + (sel !== "0" && sel === idVal ? " checked" : "") + '><span>' + self.esc(item.title) + '</span></label>';
       });
       $box.html(html);
     },
@@ -640,6 +647,7 @@
       $("#evFieldDescription").val(self.getDescriptionContent());
 
       const fd = new FormData(formEl);
+      if (!fd.get("category_id")) fd.set("category_id", "0");
       if (!$("#evFieldFeatured").is(":checked")) fd.set("is_featured", "0");
       if (!$("#evFieldInStock").is(":checked")) fd.set("in_stock", "0");
       if (!$("#evFieldBackorder").is(":checked")) fd.set("backorder", "0");

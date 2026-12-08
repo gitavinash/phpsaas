@@ -1229,6 +1229,11 @@ select.ev-input {
   cursor: pointer;
 }
 
+.ev-cat-empty {
+  font-size: 12px;
+  color: var(--slate-500, #64748b);
+}
+
 .ev-tags-box {
   display: flex;
   flex-direction: column;

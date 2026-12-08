@@ -134,6 +134,7 @@ $search = isset($_GET['search']) ? trim((string)$_GET['search']) : '';
 $where = [
     "c.category_site_id = {$siteId}",
     "c.category_type = 'event'",
+    "LOWER(TRIM(c.category_title)) != 'uncategorized'",
 ];
 if ($search !== '') {
     $sEsc = mysqli_real_escape_string($connection, $search);

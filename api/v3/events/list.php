@@ -308,7 +308,7 @@ if ($resL = mysqli_query($connection, $sqlList)) {
 
 // Fetch categories for filter dropdowns
 $categories = [];
-$sqlCatList = "SELECT category_id, category_title FROM {$tblPrefix}category WHERE category_site_id = {$siteId} AND category_type = 'event' AND category_status = 1 ORDER BY category_title ASC";
+$sqlCatList = "SELECT category_id, category_title FROM {$tblPrefix}category WHERE category_site_id = {$siteId} AND category_type = 'event' AND category_status = 1 AND LOWER(TRIM(category_title)) != 'uncategorized' ORDER BY category_title ASC";
 if ($resCat = mysqli_query($connection, $sqlCatList)) {
     while ($cRow = mysqli_fetch_assoc($resCat)) {
         $categories[] = [
