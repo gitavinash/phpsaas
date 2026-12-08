@@ -6234,6 +6234,28 @@ $(document).ready(function (e) {
     sessionStorage.removeItem("v3_wa_agent_assigned");
     checkAgentWhatsAppDeviceAccess();
   });
+
+  // Responsive sidebar drawer toggle (< 769px viewports)
+  $(document).off("click.v3DrawerToggle").on("click.v3DrawerToggle", "#v3MobileNavToggle", function (e) {
+    e.preventDefault();
+    $("body").toggleClass("v3-sidebar-open");
+  });
+
+  $(document).off("click.v3DrawerClose").on("click.v3DrawerClose", "#v3SidebarBackdrop, aside#sidebar a[href]", function () {
+    if (window.innerWidth <= 768) {
+      $("body").removeClass("v3-sidebar-open");
+    }
+  });
+
+  $(document).off("keydown.v3DrawerEsc").on("keydown.v3DrawerEsc", function (e) {
+    if (e.key === "Escape") {
+      $("body").removeClass("v3-sidebar-open");
+    }
+  });
+
+  $(document).on("spa:loaded.v3DrawerClose", function () {
+    $("body").removeClass("v3-sidebar-open");
+  });
 })();
 
 

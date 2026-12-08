@@ -109,7 +109,7 @@ if (isset($daterange)) {
     ?>
 </head>
 
-<body class="<?php echo $isAgent ? 'v3-agent-layout' : ''; ?>">
+<body class="<?php echo trim(($isAgent ? 'v3-agent-layout ' : '') . ((defined('SITE_VERSION') && SITE_VERSION === 'mobile') ? 'v3-ua-mobile' : '')); ?>">
     <div id="spa-loader-bar"></div>
     <header>
         <?php if ($isAgent) { ?>
@@ -142,6 +142,9 @@ if (isset($daterange)) {
 
         <div class="right-side">
             <?php if (!$isAgent) { ?>
+                <?php if (!defined('SITE_VERSION') || SITE_VERSION !== 'mobile') { ?>
+                    <button type="button" class="v3-mobile-nav-btn" id="v3MobileNavToggle" aria-label="Toggle Menu"><i class="fi fi-rr-menu-burger"></i></button>
+                <?php } ?>
                 <div class="mobileLogo"><a href="/dashboard/"><img src="<?php echo $app_image ?>" alt=""></a></div>
             <?php } ?>
             <ul>
@@ -196,6 +199,7 @@ if (isset($daterange)) {
             </nav>
 
         </aside>
+        <div class="v3-sidebar-backdrop" id="v3SidebarBackdrop" aria-hidden="true"></div>
     <?php } ?>
 
     <?php
