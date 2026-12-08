@@ -1065,7 +1065,7 @@ select.ev-input {
 /* --- 6c. CMS CREATE / EDIT EVENT LAYOUT (REF: event/add.php & edit.php) --- */
 .ev-cms-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr) 300px;
   gap: 18px;
   align-items: start;
 }

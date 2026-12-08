@@ -127,9 +127,9 @@ require_once 'header.php';
             <div class="eb-media-sticky">
                 <div id="productMainContainer" class="eb-gallery-main" role="button" tabindex="0" aria-label="Open enlarged workshop photo">
                     <img src="<?php echo htmlspecialchars((string) ($event_image ?? ''), ENT_QUOTES, 'UTF-8'); ?>"
-                         id="mainProductImage"
-                         alt="<?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?>"
-                         width="800" height="600" loading="eager" fetchpriority="high">
+                        id="mainProductImage"
+                        alt="<?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?>"
+                        width="800" height="600" loading="eager" fetchpriority="high">
                     <?php if (count($thumbnails) > 1) : ?>
                         <span id="galleryCounter" class="eb-gallery-counter">1 / <?php echo count($thumbnails); ?></span>
                     <?php endif; ?>
@@ -139,13 +139,13 @@ require_once 'header.php';
                     <div class="eb-thumb-strip" role="list" aria-label="Workshop gallery thumbnails">
                         <?php foreach ($thumbnails as $index => $thumb) : ?>
                             <button type="button"
-                                    class="thumbnail-item<?php echo $index === 0 ? ' is-active' : ''; ?>"
-                                    data-src="<?php echo htmlspecialchars($thumb['path'], ENT_QUOTES, 'UTF-8'); ?>"
-                                    data-title="<?php echo htmlspecialchars($thumb['title'] . ' photo ' . ($index + 1), ENT_QUOTES, 'UTF-8'); ?>"
-                                    aria-label="View photo <?php echo $index + 1; ?>">
+                                class="thumbnail-item<?php echo $index === 0 ? ' is-active' : ''; ?>"
+                                data-src="<?php echo htmlspecialchars($thumb['path'], ENT_QUOTES, 'UTF-8'); ?>"
+                                data-title="<?php echo htmlspecialchars($thumb['title'] . ' photo ' . ($index + 1), ENT_QUOTES, 'UTF-8'); ?>"
+                                aria-label="View photo <?php echo $index + 1; ?>">
                                 <img src="<?php echo htmlspecialchars($thumb['path'], ENT_QUOTES, 'UTF-8'); ?>"
-                                     alt="<?php echo htmlspecialchars($thumb['title'] . ' thumbnail ' . ($index + 1), ENT_QUOTES, 'UTF-8'); ?>"
-                                     width="140" height="140" loading="lazy">
+                                    alt="<?php echo htmlspecialchars($thumb['title'] . ' thumbnail ' . ($index + 1), ENT_QUOTES, 'UTF-8'); ?>"
+                                    width="140" height="140" loading="lazy">
                             </button>
                         <?php endforeach; ?>
                     </div>
@@ -168,7 +168,7 @@ require_once 'header.php';
                         <div class="eb-meta-tile-value">
                             <time<?php echo (!empty($event_start_date) && $event_start_date !== '0000-00-00') ? ' datetime="' . htmlspecialchars($event_start_date, ENT_QUOTES, 'UTF-8') . '"' : ''; ?>>
                                 <?php echo htmlspecialchars($eventDate, ENT_QUOTES, 'UTF-8'); ?>
-                            </time>
+                                </time>
                         </div>
                     </div>
 
@@ -223,7 +223,7 @@ require_once 'header.php';
                 <?php if (!$isPastEvent) : ?>
                     <div class="eb-cta-group">
                         <span id="productInfo" class="eb-hidden" data-item-type="event"
-                              value="<?php echo $eventId . '_' . $effectivePrice . '_1'; ?>"></span>
+                            value="<?php echo $eventId . '_' . $effectivePrice . '_1'; ?>"></span>
 
                         <?php if ($stockCount > 1) : ?>
                             <div class="eb-qty-control" aria-label="Number of seats">
@@ -239,8 +239,8 @@ require_once 'header.php';
                         </button>
 
                         <a href="<?php echo htmlspecialchars($whatsappUrl, ENT_QUOTES, 'UTF-8'); ?>"
-                           target="_blank" rel="noopener noreferrer"
-                           class="eb-btn eb-btn-whatsapp">
+                            target="_blank" rel="noopener noreferrer"
+                            class="eb-btn eb-btn-whatsapp">
                             <?php echo eb_icon('whatsapp', 'eb-icon-sm'); ?>
                             <span>WhatsApp</span>
                         </a>
@@ -249,8 +249,8 @@ require_once 'header.php';
                     <div class="eb-cta-group">
                         <a href="/events/" class="eb-btn eb-btn-primary">Browse Upcoming Workshops</a>
                         <a href="<?php echo htmlspecialchars($whatsappUrl, ENT_QUOTES, 'UTF-8'); ?>"
-                           target="_blank" rel="noopener noreferrer"
-                           class="eb-btn eb-btn-whatsapp">
+                            target="_blank" rel="noopener noreferrer"
+                            class="eb-btn eb-btn-whatsapp">
                             <?php echo eb_icon('whatsapp', 'eb-icon-sm'); ?>
                             <span>Request Next Batch</span>
                         </a>
@@ -282,11 +282,15 @@ require_once 'header.php';
         </div>
 
         <?php if (!empty($event_description)) : ?>
+            <?php
+            $decodedEventDesc = html_entity_decode((string) $event_description, ENT_QUOTES, 'UTF-8');
+            $hasEventHtml = preg_match('/<\s*(?:p|div|h[1-6]|ul|ol|li|blockquote|pre|table|iframe|img|video|section|br)\b/i', $decodedEventDesc) === 1;
+            ?>
             <section class="eb-section" style="padding-bottom:2rem;">
                 <div class="eb-card">
                     <h2 style="font-size:2rem;margin-bottom:1rem;">About This Workshop</h2>
                     <div class="eb-prose">
-                        <?php echo nl2br((string) $event_description); ?>
+                        <?php echo $hasEventHtml ? $decodedEventDesc : nl2br(htmlspecialchars($decodedEventDesc, ENT_QUOTES, 'UTF-8')); ?>
                     </div>
                 </div>
             </section>
