@@ -2,7 +2,7 @@
 
 <div class="main-menu-list">
     <div class="widget box-2-5">
-        <a href="pages/list/">
+        <a href="/dashboard/page/?type=list">
             <div class="widget-setting-info">
                 <div class="feature-icon">
                     <i class="fi-rr-apps-sort"></i>
@@ -15,7 +15,7 @@
         </a>
     </div>
     <div class="widget box-2-5">
-        <a href="pages/add/">
+        <a href="/dashboard/page/?type=add&amp;editor=true">
             <div class="widget-setting-info">
                 <div class="feature-icon">
                     <i class="fi-rr-add-document"></i>

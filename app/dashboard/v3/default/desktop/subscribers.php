@@ -1,69 +1,58 @@
-<h2 class="heading"><?php echo ucwords($postType) ?> <span>Manage members who have purchased a subscription
-        package.</span></h2>
-<div class="main-menu-list">
-    <div class="widget box-2-5">
-        <a href="subscribers/list/">
-            <div class="widget-setting-info">
-                <div class="feature-icon">
-                    <i class="fi-rr-apps-sort"></i>
-                </div>
-                <div class="about-feature">
-                    <h3>All Subscribers</h3>
-                    <!-- <p>this feature is used</p> -->
-                </div>
+<?php
+
+/**
+ * V3 Newsletter Hub View
+ * Path: /app/dashboard/v3/default/desktop/subscribers.php
+ * Route: /dashboard/subscribers/
+ */
+
+?>
+
+<div class="v3-sb-wrapper" id="v3SubscribersHubApp">
+    <div class="v3-sb-header-bar">
+        <div class="v3-sb-header-left">
+            <div class="v3-sb-header-icon">
+                <i class="fi fi-rr-envelope"></i>
             </div>
-        </a>
+            <div>
+                <h1>Newsletter &amp; Audience</h1>
+                <p>Track confirmed email opt-ins, verify pending subscribers, and export mailing lists</p>
+            </div>
+        </div>
+        <div class="v3-sb-header-actions">
+            <a href="/dashboard/subscribers/list/" class="ev-btn ev-btn-primary">
+                <i class="fi fi-rr-users"></i>
+                <span>Open Subscriber List</span>
+            </a>
+        </div>
     </div>
-    <div class="widget box-2-5">
-        <a href="subscribers/list/?status=1">
-            <div class="widget-setting-info">
-                <div class="feature-icon">
-                    <i class="fi-rr-check"></i>
-                </div>
-                <div class="about-feature">
-                    <h3>Confirm Subscribers</h3>
-                    <!-- <p>this feature is used</p> -->
-                </div>
+
+    <div class="v3-sb-hub-grid">
+        <a href="/dashboard/subscribers/list/" class="v3-sb-hub-card">
+            <div class="v3-sb-kpi-ico is-brand"><i class="fi fi-rr-users"></i></div>
+            <div class="v3-sb-hub-meta">
+                <h3>All Subscribers</h3>
+                <p>Browse every newsletter sign-up, filter by date, and export CSV lists</p>
             </div>
+            <strong class="v3-sb-hub-count" id="sbHubTotal">--</strong>
         </a>
-    </div>
-    <div class="widget box-2-5">
-        <a href="subscribers/list/?status=2">
-            <div class="widget-setting-info">
-                <div class="feature-icon">
-                    <i class="fi-rr-hourglass-end"></i>
-                </div>
-                <div class="about-feature">
-                    <h3>Pending Subscribers</h3>
-                    <!-- <p>this feature is used</p> -->
-                </div>
+
+        <a href="/dashboard/subscribers/list/?status=1" class="v3-sb-hub-card">
+            <div class="v3-sb-kpi-ico is-emerald"><i class="fi fi-rr-check-circle"></i></div>
+            <div class="v3-sb-hub-meta">
+                <h3>Confirmed Subscribers</h3>
+                <p>Double opt-in verified contacts ready for email campaigns</p>
             </div>
+            <strong class="v3-sb-hub-count" id="sbHubConfirmed">--</strong>
         </a>
-    </div>
-    <div class="widget box-2-5">
-        <a href="subscribers/list/?status=3">
-            <div class="widget-setting-info">
-                <div class="feature-icon">
-                    <i class="fi-rr-cross"></i>
-                </div>
-                <div class="about-feature">
-                    <h3>Cancelled Subscribers</h3>
-                    <p>Get the list of all inactive subscribers. Who has cancel our subscriptions</p>
-                </div>
+
+        <a href="/dashboard/subscribers/list/?status=2" class="v3-sb-hub-card">
+            <div class="v3-sb-kpi-ico is-amber"><i class="fi fi-rr-hourglass-end"></i></div>
+            <div class="v3-sb-hub-meta">
+                <h3>Pending Verification</h3>
+                <p>Sign-ups awaiting confirmation link click or manual approval</p>
             </div>
-        </a>
-    </div>
-    <div class="widget box-2-5">
-        <a href="subscribers/list/?status=4">
-            <div class="widget-setting-info">
-                <div class="feature-icon">
-                    <i class="fi-rr-time-delete"></i>
-                </div>
-                <div class="about-feature">
-                    <h3>Expired Subscribers</h3>
-                    <p>Get the list of subscription members. Who has not renew it's subscbscription list.</p>
-                </div>
-            </div>
+            <strong class="v3-sb-hub-count" id="sbHubPending">--</strong>
         </a>
     </div>
 </div>

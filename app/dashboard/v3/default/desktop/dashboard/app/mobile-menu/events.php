@@ -71,7 +71,7 @@ $isSocialVideoHubActive = (defined('ENABLE_SOCIAL_VIDEO_HUB') && (ENABLE_SOCIAL_
             <h4>CMS &amp; Storefront <small>Pages, Media &amp; Appearance</small></h4>
             <div class="more-row">
                 <div class="more-grid">
-                    <a href="/dashboard/pages/" class="more-item">
+                    <a href="/dashboard/page/?type=list" class="more-item">
                         <i class="fi fi-rr-document"></i><span>Pages</span>
                     </a>
                     <a href="/dashboard/media/?type=list" class="more-item">

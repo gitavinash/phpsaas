@@ -1,111 +1,112 @@
 <?php
 
+/**
+ * V3 Blog Categories Manager View
+ * Path: /app/dashboard/v3/default/desktop/blog/category.php
+ * Route: /dashboard/blog/category/
+ */
 
-if (isset($id)) {
-
-    $id = mysqli_real_escape_string($connection, ((isset($_GET['id'])) ? base64_decode($_GET['id']) : 0));
-
-    if ($categoryData = mysqli_query($connection, "SELECT category_id, category_parent_id, category_title, category_description, link_url FROM " . TABLE_PREFIX . "category, " . TABLE_PREFIX . "link, " . TABLE_PREFIX . "meta WHERE category_id=link_relation_id AND meta_relation_id=link_id AND category_id='{$id}' AND link_type='category' AND category_type='post' AND link_status=200")) {
-
-        if (mysqli_num_rows($categoryData) != 0) {
-
-            extract(mysqli_fetch_assoc($categoryData));
-        } else {
-            $category_id = '';
-            $category_title = '';
-            $category_description = '';
-            $category_parent_id = '';
-            $link_url = '';
-        }
-    }
-} else {
-
-    $category_id = '';
-    $category_title = '';
-    $category_description = '';
-    $category_parent_id = '';
-    $link_url = '';
-}
-
+$editCatId = isset($_GET['id']) ? htmlspecialchars(trim((string) $_GET['id']), ENT_QUOTES, 'UTF-8') : '';
 ?>
-<h2 class="heading"><?php echo ((isset($id)) ? 'Update category' : 'Add New category') ?><span></span>
-</h2>
-<div class="main-box">
-    <section>
-        <ul class="steps-tab">
-            <li class="step-box active" id="step_1"><span>1</span>Category details</li>
-        </ul>
-        <div class="steps-box">
-            <form action="#" id="categoryFormV2" method="POST">
-                <section class="form">
-                    <div class="step-open-box step_1_box">
-                        <div class="form-header">
-                            <h1>Enter category details</h1>
-                            <img src="<?php echo IMG_LIBRARY ?>storyset/hotel.png" alt="Add new category">
-                        </div>
-                        <div class="form-group">
-                            <input name="name" id="title" value="<?php echo $category_title ?>" type="text" />
-                            <label class="form-lable" id="Label">Title<sup>*</sup></label>
-                        </div>
-                        <div class="form-group">
-                            <input name="url" id="permalink" value="<?php echo $link_url ?>" type="text" />
-                            <label class="form-lable" id="Label">Permalink<sup>*</sup></label>
-                        </div>
-                        <div class="form-group">
-                            <p class="form-lable" id="Label">Description</p>
-                        </div>
-                        <div class="form-group">
-                            <div class="editor editor-min-500" id="editor"></div>
-                            <textarea name="description" id="editor-0"><?php echo $category_description; ?></textarea>
-                            <textarea name="description" id="editor-0"></textarea>
-                        </div>
-                        <div class="form-group">
-                            <p>Parent Category</p>
-                            <select name="category" id="parentCategory" class="selectJS2">
-                                <option value="0">Select Parent Category</option>
-                                <?php
-                                if ($categoryList = mysqli_query($connection, "SELECT category_id, category_title, link_url FROM " . TABLE_PREFIX . "category, " . TABLE_PREFIX . "link WHERE category_site_id='" . APP_SITE_ID . "' AND link_type='category' AND link_relation_id=category_id AND category_id!='{$category_id}' AND link_status=200 AND category_status=1 AND category_type='post' AND link_site_id=" . SITE_ID)) {
-                                    while ($category = mysqli_fetch_assoc($categoryList)) { ?>
-                                        <option
-                                            value="<?php echo $category['category_id'] . '_' . str_replace(SITE_DOMAIN . '/category', '', $category['link_url']); ?>"
-                                            <?php echo (($category['category_id'] == $category_parent_id) ? 'selected' : '') ?>>
-                                            <?php echo ucwords($category['category_title']); ?></option>
-                                <?php
-                                    }
-                                }
-                                ?>
-                            </select>
-                        </div>
-                        <!-- <div class="form-group">
-                            <p><strong>Feature image</strong></p>
-                            <div id="dropZone">
-                                <span class="defaultText">Drag & Drop files here or click to upload</span>
-                            </div>
-                            <input type="file" id="fileInput" name="featureImage[]" data-limit="1"
-                                accept=".jpg, .jpeg, .png" />
-                        </div> -->
-                        <div class="box-1">
-                            <input type="hidden" name="type" value="category">
-                            <input type="hidden" id="postType" name="postType" value="post">
-                            <input type="hidden" id="action" name="action"
-                                value="<?php echo (($category_id != '') ? 'update' : 'publish') ?>">
-                            <div class="form-group">
-                                <?php
 
-                                if ($category_id != '') {
-                                    echo "
-                                        <input type='hidden' id='oldUrl' name='oldURL' value='{$link_url}'>
-                                        <input type='hidden' id='categoryID' value='{$category_id}' name='id'>
-                                    ";
-                                }
+<div class="ev-dash-wrapper" id="v3BlogCategoriesApp" data-edit-cat-id="<?php echo $editCatId; ?>">
 
-                                ?> <button type="button" class='btn btn-green'
-                                    id='submitCategoryV2'><?php echo (($category_id != '') ? 'Update category' : 'Add new category') ?></button>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+    <div class="ev-header-bar">
+        <div class="ev-header-left">
+            <div class="ev-header-icon">
+                <i class="fi fi-rr-tags"></i>
+            </div>
+            <div class="ev-header-titles">
+                <h1>Blog Categories</h1>
+                <p>Organize your editorial posts by topics and hierarchical category archives</p>
+            </div>
+        </div>
+        <div class="ev-header-actions">
+            <a href="/dashboard/blog/list/" class="ev-btn ev-btn-ghost">
+                <i class="fi fi-rr-arrow-left"></i>
+                <span>Back to Blogs</span>
+            </a>
+            <a href="/dashboard/blog/add/" class="ev-btn ev-btn-primary">
+                <i class="fi fi-rr-add"></i>
+                <span>Add New Blog</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Two-Column Manager -->
+    <div class="ev-two-col-split">
+        <!-- Left Create / Edit Category Form -->
+        <div class="ev-card">
+            <div class="ev-card-head">
+                <div>
+                    <h3><i class="fi fi-rr-apps-add"></i> <span id="blogCatFormTitle">Add Category</span></h3>
+                    <p>Create or update a blog category archive</p>
+                </div>
+            </div>
+            <form id="v3BlogCatForm" class="ev-cat-form" autocomplete="off">
+                <input type="hidden" name="id" id="blogCatId" value="">
+
+                <div class="ev-field">
+                    <label for="blogCatTitle">Category Name <span class="ev-req">*</span></label>
+                    <input type="text" name="title" id="blogCatTitle" class="ev-input" placeholder="e.g. Workshop Guides" required>
+                </div>
+
+                <div class="ev-field">
+                    <label for="blogCatSlug">URL Slug</label>
+                    <input type="text" name="slug" id="blogCatSlug" class="ev-input" placeholder="auto-generated-from-name">
+                </div>
+
+                <div class="ev-field">
+                    <label for="blogCatParent">Parent Category</label>
+                    <select name="parent_id" id="blogCatParent" class="ev-input">
+                        <option value="0">None (Top Level)</option>
+                    </select>
+                </div>
+
+                <div class="ev-field">
+                    <label for="blogCatDesc">Description</label>
+                    <textarea name="description" id="blogCatDesc" class="ev-input ev-textarea-sm" rows="3" placeholder="Short summary of this editorial category..."></textarea>
+                </div>
+
+                <div class="ev-form-footer ev-form-footer-compact">
+                    <button type="button" id="blogCatCancelBtn" class="ev-btn ev-btn-ghost ev-hidden">Cancel Edit</button>
+                    <button type="submit" id="blogCatSubmitBtn" class="ev-btn ev-btn-primary">
+                        <i class="fi fi-rr-disk"></i>
+                        <span id="blogCatSubmitLabel">Save Category</span>
+                    </button>
+                </div>
             </form>
         </div>
-    </section>
+
+        <!-- Right Categories List Table -->
+        <div class="ev-card">
+            <div class="ev-card-head">
+                <div>
+                    <h3><i class="fi fi-rr-list"></i> All Blog Categories</h3>
+                    <p>Articles assigned to each editorial topic</p>
+                </div>
+                <div class="ev-search-wrap">
+                    <i class="fi fi-rr-search"></i>
+                    <input type="text" id="blogCatSearchInput" class="ev-search-input" placeholder="Search categories...">
+                </div>
+            </div>
+            <div class="ev-table-responsive">
+                <table class="ev-table">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Parent</th>
+                            <th>Posts</th>
+                            <th class="ev-text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="blogCatTableBody">
+                        <tr>
+                            <td colspan="4" class="ev-empty-cell">Loading blog categories...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>

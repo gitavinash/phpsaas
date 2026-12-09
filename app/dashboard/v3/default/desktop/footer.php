@@ -142,6 +142,10 @@
 				<script src="<?php echo ADMIN_JS ?>sliders.js?v=<?php echo time(); ?>"></script>
 				<script src="<?php echo ADMIN_JS ?>menu.js?v=<?php echo time(); ?>"></script>
 				<script src="<?php echo ADMIN_JS ?>coupons.js?v=<?php echo time(); ?>"></script>
+				<script src="<?php echo ADMIN_JS ?>subscribers.js?v=<?php echo time(); ?>"></script>
+				<script src="<?php echo ADMIN_JS ?>media-upload.js?v=<?php echo time(); ?>"></script>
+				<script src="<?php echo ADMIN_JS ?>blog.js?v=<?php echo time(); ?>"></script>
+				<script src="<?php echo ADMIN_JS ?>pages.js?v=<?php echo time(); ?>"></script>
 				<?php
 				$appJSPath = ADMIN_PATH . 'assets/js/' . SITE_APP . '.js';
 				$appJSScript = ADMIN_JS . SITE_APP . '.js';

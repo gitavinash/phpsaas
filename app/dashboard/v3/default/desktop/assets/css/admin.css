@@ -202,6 +202,8 @@ aside#sidebar {
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
+  float: none !important;
+  padding: 0 !important;
   width: 220px !important;
   height: 100vh !important;
   background: #ffffff !important;
@@ -233,8 +235,11 @@ aside#sidebar .logo img {
   object-fit: contain !important;
 }
 
-nav.side-nav {
+aside#sidebar nav.side-nav {
   flex: 1 !important;
+  float: none !important;
+  width: 100% !important;
+  margin-top: 0 !important;
   overflow-y: auto !important;
   overflow-x: visible !important;
   padding: 10px 8px 20px 8px !important;
@@ -601,24 +606,52 @@ nav.side-nav li.header-section-name p span {
   margin-top: 1px;
 }
 
-nav.side-nav ul li {
-  position: relative !important;
-  margin-bottom: 2px;
+aside#sidebar nav.side-nav > ul {
+  float: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
 }
 
-nav.side-nav ul li > a {
+aside#sidebar nav.side-nav ul li {
+  position: relative !important;
+  float: none !important;
+  width: 100% !important;
+  margin-bottom: 2px;
+  background: transparent !important;
+  z-index: auto !important;
+}
+
+aside#sidebar nav.side-nav ul li.active {
+  background: transparent !important;
+}
+
+aside#sidebar nav.side-nav ul li.active::after,
+aside#sidebar nav.side-nav ul li.active:after {
+  content: none !important;
+  display: none !important;
+  border: 0 !important;
+}
+
+aside#sidebar nav.side-nav ul li > a {
   display: flex !important;
   align-items: center !important;
   gap: 10px !important;
+  float: none !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  line-height: 1.35 !important;
   padding: 6px 10px !important;
   color: var(--slate-600) !important;
   font-size: 12.5px !important;
   font-weight: 500 !important;
   border-radius: var(--radius-sm) !important;
+  text-decoration: none !important;
   transition: all 0.12s ease !important;
 }
 
-nav.side-nav ul li > a i {
+aside#sidebar nav.side-nav ul li > a i {
   font-size: 15.5px !important;
   width: 22px !important;
   min-width: 22px !important;
@@ -632,23 +665,23 @@ nav.side-nav ul li > a i {
   transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), filter 0.15s ease, color 0.15s ease !important;
 }
 
-nav.side-nav ul li > a:hover {
+aside#sidebar nav.side-nav ul li > a:hover {
   background: var(--slate-100) !important;
   color: var(--slate-900) !important;
 }
 
-nav.side-nav ul li > a:hover i {
+aside#sidebar nav.side-nav ul li > a:hover i {
   transform: scale(1.15) !important;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1)) !important;
 }
 
-nav.side-nav ul li.active > a {
+aside#sidebar nav.side-nav ul li.active > a {
   background: var(--brand-50) !important;
   color: var(--brand-700) !important;
   font-weight: 600 !important;
 }
 
-nav.side-nav ul li.active > a i {
+aside#sidebar nav.side-nav ul li.active > a i {
   transform: scale(1.1) !important;
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.12)) !important;
 }
@@ -708,24 +741,43 @@ nav.side-nav ul li .side-menu::before {
   z-index: -1 !important;
 }
 
-nav.side-nav ul li .side-menu ul {
+aside#sidebar nav.side-nav ul li .side-menu:not(.aside-menu-plugins) ul,
+aside#sidebar nav.side-nav ul li:hover > .side-menu:not(.aside-menu-plugins) ul {
   display: flex !important;
   flex-direction: column !important;
   gap: 1px !important;
+  position: static !important;
+  left: auto !important;
+  width: 100% !important;
+  background: transparent !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
-nav.side-nav ul li .side-menu ul li a {
+aside#sidebar nav.side-nav ul li:hover > .side-menu:not(.aside-menu-plugins) ul::after,
+aside#sidebar nav.side-nav ul li:hover > .side-menu:not(.aside-menu-plugins) ul:after {
+  content: none !important;
+  display: none !important;
+}
+
+aside#sidebar nav.side-nav ul li .side-menu ul li a,
+aside#sidebar nav.side-nav ul li:hover .side-menu:not(.aside-menu-plugins) ul li a {
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
+  float: none !important;
+  width: 100% !important;
+  height: auto !important;
+  line-height: 1.35 !important;
   padding: 6px 10px !important;
   color: var(--slate-700) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   border-radius: var(--radius-sm) !important;
+  background: transparent !important;
 }
 
-nav.side-nav ul li .side-menu ul li a i {
+aside#sidebar nav.side-nav ul li .side-menu ul li a i {
   font-size: 13px !important;
   width: 16px !important;
   min-width: 16px !important;
@@ -736,12 +788,15 @@ nav.side-nav ul li .side-menu ul li a i {
   transition: transform 0.12s ease !important;
 }
 
-nav.side-nav ul li .side-menu ul li a:hover {
+aside#sidebar nav.side-nav ul li .side-menu ul li a:hover,
+aside#sidebar nav.side-nav ul li:hover .side-menu:not(.aside-menu-plugins) ul li a:hover {
   background: var(--brand-50) !important;
   color: var(--brand-700) !important;
+  height: auto !important;
+  line-height: 1.35 !important;
 }
 
-nav.side-nav ul li .side-menu ul li a:hover i {
+aside#sidebar nav.side-nav ul li .side-menu ul li a:hover i {
   transform: scale(1.18) !important;
 }
 
@@ -773,42 +828,57 @@ nav.side-nav .side-menu i.fi-rr-user { color: #0ea5e9 !important; }
 nav.side-nav .side-menu i.fi-rr-toggle-on { color: #10b981 !important; }
 nav.side-nav .side-menu i.fi-rr-employee-man-alt { color: #6366f1 !important; }
 
-nav.side-nav ul li:not(.active) .bottom-menu {
+aside#sidebar nav.side-nav ul li:not(.active) .bottom-menu {
   display: none !important;
 }
 
-nav.side-nav ul li.active .bottom-menu {
+aside#sidebar nav.side-nav ul li.active .bottom-menu,
+aside#sidebar nav.side-nav ul li.active > .bottom-menu {
   display: block !important;
   margin: 3px 0 6px 14px !important;
   padding: 3px 0 3px 8px !important;
+  background: transparent !important;
   border-left: 2px solid var(--slate-200, #e2e8f0) !important;
 }
 
-nav.side-nav ul li.active .side-menu:not(.aside-menu-plugins) {
+aside#sidebar nav.side-nav ul li.active .side-menu:not(.aside-menu-plugins),
+aside#sidebar nav.side-nav ul li.active:hover > .side-menu:not(.aside-menu-plugins) {
   display: none !important;
 }
 
-nav.side-nav ul li.active .bottom-menu ul {
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul,
+aside#sidebar nav.side-nav ul li.active > .bottom-menu ul {
   display: flex !important;
   flex-direction: column !important;
   gap: 2px !important;
   list-style: none !important;
   padding: 0 !important;
   margin: 0 !important;
+  float: none !important;
+  width: 100% !important;
+  background: transparent !important;
 }
 
-nav.side-nav ul li.active .bottom-menu ul li {
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li {
   position: relative !important;
+  float: none !important;
+  width: 100% !important;
   margin: 0 !important;
   padding: 0 !important;
+  background: transparent !important;
 }
 
-nav.side-nav ul li.active .bottom-menu ul li a {
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li a {
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
+  float: none !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  line-height: 1.35 !important;
   padding: 5px 8px !important;
   color: var(--slate-600, #475569) !important;
+  background: transparent !important;
   font-size: 11.5px !important;
   font-weight: 500 !important;
   border-radius: var(--radius-sm, 6px) !important;
@@ -816,7 +886,7 @@ nav.side-nav ul li.active .bottom-menu ul li a {
   transition: all 0.12s ease !important;
 }
 
-nav.side-nav ul li.active .bottom-menu ul li a i {
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li a i {
   font-size: 13px !important;
   width: 16px !important;
   min-width: 16px !important;
@@ -827,24 +897,25 @@ nav.side-nav ul li.active .bottom-menu ul li a i {
   transition: transform 0.12s ease !important;
 }
 
-nav.side-nav ul li.active .bottom-menu ul li a:hover {
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li a:hover {
   background: var(--slate-100, #f1f5f9) !important;
   color: var(--slate-900, #0f172a) !important;
 }
 
-nav.side-nav ul li.active .bottom-menu ul li a:hover i {
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li a:hover i {
   transform: scale(1.15) !important;
 }
 
-nav.side-nav ul li.active .bottom-menu ul li.active a,
-nav.side-nav ul li.active .bottom-menu ul li a.active {
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li.active a,
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li a.active,
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li a.active:hover {
   background: var(--brand-50, #eef2ff) !important;
   color: var(--brand-700, #4f46e5) !important;
   font-weight: 700 !important;
 }
 
-nav.side-nav ul li.active .bottom-menu ul li.active a i,
-nav.side-nav ul li.active .bottom-menu ul li a.active i {
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li.active a i,
+aside#sidebar nav.side-nav ul li.active .bottom-menu ul li a.active i {
   color: var(--brand-700, #4f46e5) !important;
   transform: scale(1.12) !important;
 }
@@ -2715,12 +2786,12 @@ input[type="text"]:not(.kanban-search-input):not(.integration-search-input):not(
     .v3-form-control
   ):not(.v3-form-input):not(.v3-tag-inner-input):not(.wf-field-ph-input):not(.editor-workflow-name-input):not(
     .ev-date-input
-  ):not(.ev-permalink-input):not(.ev-input):not(.ev-search-input):not(.tm-input):not(.v3-mn-input):not(.v3-sl-input):not(.v3-cp-input),
+  ):not(.ev-permalink-input):not(.ev-input):not(.ev-search-input):not(.tm-input):not(.v3-mn-input):not(.v3-sl-input):not(.v3-cp-input):not(.v3-sb-input),
 input[type="number"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input):not(.v3-cp-input),
-input[type="email"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
+input[type="email"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input):not(.v3-sb-input),
 input[type="tel"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
 input[type="password"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
-select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-input):not(.tm-select):not(.v3-tb-select):not(.monthselect):not(.yearselect):not(.v3-mn-select):not(.v3-sl-select),
+select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-input):not(.tm-select):not(.v3-tb-select):not(.monthselect):not(.yearselect):not(.v3-mn-select):not(.v3-sl-select):not(.v3-sb-select),
 textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input):not(.v3-sl-textarea):not(.v3-cp-textarea) {
   width: 100% !important;
   height: 36px !important;
@@ -2734,7 +2805,7 @@ textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input):not(.v3-sl-
   transition: all 0.12s ease !important;
 }
 
-select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-input):not(.tm-select):not(.v3-tb-select):not(.monthselect):not(.yearselect):not(.v3-mn-select):not(.v3-sl-select) {
+select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-input):not(.tm-select):not(.v3-tb-select):not(.monthselect):not(.yearselect):not(.v3-mn-select):not(.v3-sl-select):not(.v3-sb-select) {
   padding-right: 30px !important;
 }
 

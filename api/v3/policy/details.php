@@ -6,60 +6,29 @@
  * Params: id (encoded or numeric page_id)
  */
 
-header("Content-type: application/json; charset=utf-8");
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
-if (!isset($connection)) {
-    $docRoot = !empty($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : dirname(__DIR__, 3);
-    if (file_exists($docRoot . '/config.php')) {
-        require_once $docRoot . '/config.php';
-    }
-    if (file_exists($docRoot . '/lib/modules/connection.php')) {
-        require_once $docRoot . '/lib/modules/connection.php';
-    }
+require_once __DIR__ . '/../events/_common.php';
+require_once LOGIN_CHECK;
+
+$ctx       = evGetContext($connection);
+$tblPrefix = $ctx['tblPrefix'];
+$siteId    = $ctx['siteId'];
+
+if ($siteId <= 0) {
+    evJsonResponse(['status' => 'error', 'msg' => 'Invalid site context.'], 403);
 }
 
-$tblPrefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
-$siteId    = defined('SITE_ID') && (int)SITE_ID > 0 ? (int)SITE_ID : (isset($_SESSION['site_id']) ? (int)$_SESSION['site_id'] : 0);
-if ($siteId <= 0 && isset($_COOKIE['user_site_id'])) {
-    $siteId = (int)base64_decode($_COOKIE['user_site_id']);
-}
-if ($siteId <= 0 && isset($connection)) {
-    $host = $_SERVER['HTTP_HOST'] ?? '';
-    $host = preg_replace('/:\d+$/', '', $host);
-    if (!empty($host)) {
-        $escapedHost = mysqli_real_escape_string($connection, $host);
-        $sQuery = mysqli_query($connection, "SELECT site_id FROM {$tblPrefix}site WHERE site_domain = '{$escapedHost}' OR site_url LIKE '%{$escapedHost}%' LIMIT 1");
-        if ($sQuery && $sRow = mysqli_fetch_assoc($sQuery)) {
-            $siteId = (int)$sRow['site_id'];
-        }
-    }
-}
-
-$rawId = $_GET['id'] ?? ($_GET['page_id'] ?? '');
-$pageId = 0;
-
-if (is_numeric($rawId) && (int)$rawId > 0) {
-    $pageId = (int)$rawId;
-} elseif (!empty($rawId)) {
-    $decoded = base64_decode($rawId, true);
-    if ($decoded && is_numeric($decoded)) {
-        $pageId = (int)$decoded;
-    }
-}
+$rawId  = $_GET['id'] ?? ($_GET['page_id'] ?? '');
+$pageId = evDecodeId($rawId);
 
 if ($pageId <= 0) {
-    http_response_code(400);
-    echo json_encode([
-        'status' => 'error',
-        'msg' => 'A valid policy ID is required.'
-    ]);
-    exit;
+    evJsonResponse(['status' => 'error', 'msg' => 'A valid policy ID is required.'], 400);
 }
 
-$siteFilter = $siteId > 0 ? "AND l.link_site_id = {$siteId}" : "";
-
 $query = "
-    SELECT 
+    SELECT
         p.page_id,
         p.page_title,
         p.page_description,
@@ -74,58 +43,71 @@ $query = "
         l.link_creation,
         m.meta_title,
         m.meta_description,
-        m.meta_keyword
-    FROM {$tblPrefix}page p
-    INNER JOIN {$tblPrefix}link l ON l.link_relation_id = p.page_id
-    LEFT JOIN {$tblPrefix}meta m ON m.meta_relation_id = l.link_id AND m.meta_type = 'page'
-    WHERE p.page_id = {$pageId} AND p.page_type = 'policy' AND l.link_type = 'page' {$siteFilter}
+        m.meta_keyword,
+        m.meta_canonical,
+        m.meta_robots,
+        m.fb_img,
+        m.fb_title,
+        m.fb_desc,
+        m.tw_img,
+        m.tw_title,
+        m.tw_desc
+    FROM `{$tblPrefix}page` p
+    INNER JOIN `{$tblPrefix}link` l ON l.link_relation_id = p.page_id AND l.link_type = 'page' AND l.link_status = 200 AND l.link_site_id = {$siteId}
+    LEFT JOIN `{$tblPrefix}meta` m ON m.meta_relation_id = l.link_id AND m.meta_type = 'page' AND m.meta_site_id = {$siteId}
+    WHERE p.page_id = {$pageId} AND p.page_type = 'policy' AND p.page_site_id = {$siteId}
     LIMIT 1
 ";
 
-$res = mysqli_query($connection, $query);
+$res = @mysqli_query($connection, $query);
 
 if (!$res || mysqli_num_rows($res) === 0) {
-    http_response_code(404);
-    echo json_encode([
-        'status' => 'error',
-        'msg' => 'Policy record not found.'
-    ]);
-    exit;
+    evJsonResponse(['status' => 'error', 'msg' => 'Policy record not found.'], 404);
 }
 
 $row = mysqli_fetch_assoc($res);
 
-// Format Image URL
-$imageUrl = '';
-if (!empty($row['page_image'])) {
-    if (filter_var($row['page_image'], FILTER_VALIDATE_URL)) {
-        $imageUrl = $row['page_image'];
-    } elseif (strpos($row['page_image'], '/') === 0) {
-        $imageUrl = $row['page_image'];
-    } else {
-        $imageUrl = '/' . $row['page_image'];
+$normalizeMedia = static function ($path) {
+    $path = trim((string) $path);
+    if ($path === '') {
+        return '';
     }
-}
+    if (filter_var($path, FILTER_VALIDATE_URL) || strpos($path, '/') === 0) {
+        return $path;
+    }
+    return '/' . $path;
+};
 
-$cleanSlug = trim($row['link_url'] ?? '', '/');
+$imageUrl  = $normalizeMedia($row['page_image'] ?? '');
+$fbImgUrl  = $normalizeMedia($row['fb_img'] ?? '');
+$twImgUrl  = $normalizeMedia($row['tw_img'] ?? '');
+$cleanSlug = trim((string) ($row['link_url'] ?? ''), '/');
 
-echo json_encode([
+evJsonResponse([
     'status' => 'success',
     'policy' => [
-        'id' => (int)$row['page_id'],
-        'encoded_id' => base64_encode($row['page_id']),
-        'title' => stripslashes($row['page_title'] ?? ''),
-        'slug' => $cleanSlug,
-        'full_slug' => '/' . $cleanSlug . '/',
-        'description' => stripslashes($row['page_description'] ?? ''),
-        'status' => (string)($row['page_status'] ?? '1'),
-        'image' => $row['page_image'] ?? '',
-        'image_url' => $imageUrl,
-        'thumbnail' => $row['page_thumbnail'] ?? '',
-        'meta_title' => stripslashes($row['meta_title'] ?? ''),
-        'meta_description' => stripslashes($row['meta_description'] ?? ''),
-        'meta_keywords' => stripslashes($row['meta_keyword'] ?? ''),
-        'published_at' => $row['link_published'] ?? '',
-        'created_at' => $row['link_creation'] ?? ''
-    ]
+        'id'               => (int) $row['page_id'],
+        'encoded_id'       => base64_encode((string) $row['page_id']),
+        'title'            => stripslashes((string) ($row['page_title'] ?? '')),
+        'slug'             => $cleanSlug,
+        'full_slug'        => $cleanSlug !== '' ? '/' . $cleanSlug . '/' : '/',
+        'description'      => stripslashes((string) ($row['page_description'] ?? '')),
+        'status'           => (string) ($row['page_status'] ?? '1'),
+        'image'            => (string) ($row['page_image'] ?? ''),
+        'image_url'        => $imageUrl,
+        'thumbnail'        => (string) ($row['page_thumbnail'] ?? ''),
+        'meta_title'       => stripslashes((string) ($row['meta_title'] ?? '')),
+        'meta_description' => stripslashes((string) ($row['meta_description'] ?? '')),
+        'meta_keywords'    => stripslashes((string) ($row['meta_keyword'] ?? '')),
+        'meta_canonical'   => stripslashes((string) ($row['meta_canonical'] ?? '')),
+        'meta_robots'      => (string) ($row['meta_robots'] ?? 'index, follow'),
+        'fb_img'           => $fbImgUrl,
+        'fb_title'         => stripslashes((string) ($row['fb_title'] ?? '')),
+        'fb_desc'          => stripslashes((string) ($row['fb_desc'] ?? '')),
+        'tw_img'           => $twImgUrl,
+        'tw_title'         => stripslashes((string) ($row['tw_title'] ?? '')),
+        'tw_desc'          => stripslashes((string) ($row['tw_desc'] ?? '')),
+        'published_at'     => (string) ($row['link_published'] ?? ''),
+        'created_at'       => (string) ($row['link_creation'] ?? ''),
+    ],
 ]);

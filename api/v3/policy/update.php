@@ -5,220 +5,231 @@
  * Method: POST (multipart/form-data or json)
  */
 
-header("Content-type: application/json; charset=utf-8");
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
-if (!isset($connection)) {
-    $docRoot = !empty($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : dirname(__DIR__, 3);
-    if (file_exists($docRoot . '/config.php')) {
-        require_once $docRoot . '/config.php';
-    }
-    if (file_exists($docRoot . '/lib/modules/connection.php')) {
-        require_once $docRoot . '/lib/modules/connection.php';
-    }
+require_once __DIR__ . '/../events/_common.php';
+require_once LOGIN_CHECK;
+
+$ctx       = evGetContext($connection);
+$tblPrefix = $ctx['tblPrefix'];
+$siteId    = $ctx['siteId'];
+
+if ($siteId <= 0) {
+    evJsonResponse(['status' => 'error', 'msg' => 'Invalid site context.'], 403);
 }
 
-$tblPrefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
-$siteId    = defined('SITE_ID') && (int)SITE_ID > 0 ? (int)SITE_ID : (isset($_SESSION['site_id']) ? (int)$_SESSION['site_id'] : 0);
-if ($siteId <= 0 && isset($_COOKIE['user_site_id'])) {
-    $siteId = (int)base64_decode($_COOKIE['user_site_id']);
-}
-if ($siteId <= 0 && isset($connection)) {
-    $host = $_SERVER['HTTP_HOST'] ?? '';
-    $host = preg_replace('/:\d+$/', '', $host);
-    if (!empty($host)) {
-        $escapedHost = mysqli_real_escape_string($connection, $host);
-        $sQuery = mysqli_query($connection, "SELECT site_id FROM {$tblPrefix}site WHERE site_domain = '{$escapedHost}' OR site_url LIKE '%{$escapedHost}%' LIMIT 1");
-        if ($sQuery && $sRow = mysqli_fetch_assoc($sQuery)) {
-            $siteId = (int)$sRow['site_id'];
-        }
-    }
-}
-
-$currentUserId = defined('USER_ID') ? (int)USER_ID : (int)($_SESSION['user_id'] ?? 0);
-if ($currentUserId <= 0 && isset($_COOKIE['user_id'])) {
-    $currentUserId = (int)base64_decode($_COOKIE['user_id']);
-}
-
-$rawInput = file_get_contents('php://input');
-$jsonData = json_decode($rawInput, true) ?: [];
-
-// Get ID
-$rawId = $_POST['id'] ?? ($_POST['policy_id'] ?? ($_REQUEST['id'] ?? ($jsonData['id'] ?? ($jsonData['policy_id'] ?? ''))));
-$pageId = 0;
-if (is_numeric($rawId) && (int)$rawId > 0) {
-    $pageId = (int)$rawId;
-} elseif (!empty($rawId)) {
-    $decoded = base64_decode($rawId, true);
-    if ($decoded && is_numeric($decoded)) {
-        $pageId = (int)$decoded;
-    }
-}
+$in    = evGetRequestInput();
+$rawId = $in['id'] ?? ($in['policy_id'] ?? ($_GET['id'] ?? ''));
+$pageId = evDecodeId($rawId);
 
 if ($pageId <= 0) {
-    http_response_code(400);
-    echo json_encode(['status' => 'error', 'msg' => 'A valid policy ID is required.']);
-    exit;
+    evJsonResponse(['status' => 'error', 'msg' => 'A valid policy ID is required.'], 400);
 }
 
-// Fetch existing record
-$siteFilter = $siteId > 0 ? "AND l.link_site_id = {$siteId}" : "";
-$checkQuery = mysqli_query($connection, "
-    SELECT p.*, l.link_id, l.link_url
-    FROM {$tblPrefix}page p
-    INNER JOIN {$tblPrefix}link l ON l.link_relation_id = p.page_id
-    WHERE p.page_id = {$pageId} AND p.page_type = 'policy' AND l.link_type = 'page' {$siteFilter}
-    LIMIT 1
-");
+$checkQuery = @mysqli_query(
+    $connection,
+    "SELECT p.*, l.link_id, l.link_url, m.meta_id, m.fb_img, m.tw_img
+     FROM `{$tblPrefix}page` p
+     INNER JOIN `{$tblPrefix}link` l ON l.link_relation_id = p.page_id AND l.link_type = 'page' AND l.link_status = 200 AND l.link_site_id = {$siteId}
+     LEFT JOIN `{$tblPrefix}meta` m ON m.meta_relation_id = l.link_id AND m.meta_type = 'page' AND m.meta_site_id = {$siteId}
+     WHERE p.page_id = {$pageId} AND p.page_type = 'policy' AND p.page_site_id = {$siteId}
+     LIMIT 1"
+);
 
 if (!$checkQuery || mysqli_num_rows($checkQuery) === 0) {
-    http_response_code(404);
-    echo json_encode(['status' => 'error', 'msg' => 'Policy record not found.']);
-    exit;
+    evJsonResponse(['status' => 'error', 'msg' => 'Policy record not found or access denied.'], 404);
 }
 
 $existing = mysqli_fetch_assoc($checkQuery);
-$linkId   = (int)$existing['link_id'];
+$linkId   = (int) ($existing['link_id'] ?? 0);
 
-// Inputs
-$title           = trim($_POST['title'] ?? ($_REQUEST['title'] ?? ($jsonData['title'] ?? '')));
-$slug            = trim($_POST['slug'] ?? ($_REQUEST['slug'] ?? ($jsonData['slug'] ?? '')));
-$description     = trim($_POST['description'] ?? ($_REQUEST['description'] ?? ($jsonData['description'] ?? '')));
-$status          = trim($_POST['status'] ?? ($_REQUEST['status'] ?? ($jsonData['status'] ?? $existing['page_status'])));
-$metaTitle       = trim($_POST['meta_title'] ?? ($_REQUEST['meta_title'] ?? ($jsonData['meta_title'] ?? '')));
-$metaDescription = trim($_POST['meta_description'] ?? ($_REQUEST['meta_description'] ?? ($jsonData['meta_description'] ?? '')));
-$metaKeywords    = trim($_POST['meta_keywords'] ?? ($_REQUEST['meta_keywords'] ?? ($jsonData['meta_keywords'] ?? '')));
+$title           = trim((string) ($in['title'] ?? ''));
+$slug            = trim((string) ($in['slug'] ?? ''));
+$description     = trim((string) ($in['description'] ?? ''));
+$statusRaw       = trim((string) ($in['status'] ?? ($existing['page_status'] ?? '1')));
+$status          = ($statusRaw === '0' || strtolower($statusRaw) === 'draft') ? '0' : '1';
+$metaTitle       = trim((string) ($in['meta_title'] ?? ''));
+$metaDescription = trim((string) ($in['meta_description'] ?? ($in['meta_desc'] ?? '')));
+$metaKeywords    = trim((string) ($in['meta_keywords'] ?? ($in['meta_key'] ?? '')));
+$metaCanonical   = trim((string) ($in['meta_canonical'] ?? ''));
+$metaRobots      = trim((string) ($in['meta_robots'] ?? 'index, follow'));
+$fbTitle         = trim((string) ($in['fb_title'] ?? ''));
+$fbDesc          = trim((string) ($in['fb_desc'] ?? ''));
+$twTitle         = trim((string) ($in['tw_title'] ?? ''));
+$twDesc          = trim((string) ($in['tw_desc'] ?? ''));
 
-if (empty($title)) {
-    http_response_code(422);
-    echo json_encode(['status' => 'error', 'msg' => 'Policy title is required.', 'field' => 'title']);
-    exit;
+if ($title === '') {
+    evJsonResponse(['status' => 'error', 'msg' => 'Policy title is required.', 'field' => 'title'], 422);
 }
 
-if (empty($description)) {
-    http_response_code(422);
-    echo json_encode(['status' => 'error', 'msg' => 'Policy description content is required.', 'field' => 'description']);
-    exit;
+$plainDesc = trim(strip_tags($description));
+if ($description === '' || ($plainDesc === '' && stripos($description, '<img') === false && stripos($description, '<table') === false)) {
+    evJsonResponse(['status' => 'error', 'msg' => 'Policy description content is required.', 'field' => 'description'], 422);
 }
 
-// Handle URL slug
-if (!empty($slug)) {
-    $cleanSlug = strtolower(preg_replace('~[^\p{M}\w-]+~u', '-', $slug));
-    $cleanSlug = trim(preg_replace('/-+/', '-', $cleanSlug), '-');
-    $url = '/' . $cleanSlug . '/';
+if ($slug !== '') {
+    $cleanSlug = evSlugify($slug);
+    $url       = '/' . $cleanSlug . '/';
 } else {
-    $url = $existing['link_url'];
+    $url = (string) ($existing['link_url'] ?? '/' . evSlugify($title) . '/');
 }
 
-// Image Upload via imageUploader.php if present
-$featureImage   = $existing['page_image'] ?? '';
-$thumbnailImage = $existing['page_thumbnail'] ?? '';
-
-if (!empty($_FILES['featureImage']['tmp_name']) && is_uploaded_file($_FILES['featureImage']['tmp_name'])) {
-    $docRoot = !empty($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : dirname(__DIR__, 3);
-
-    if (!defined('ROOT')) define('ROOT', $docRoot);
-    if (!defined('MODULES')) define('MODULES', $docRoot . '/lib/modules/');
-    if (!defined('LOGIN_CHECK')) define('LOGIN_CHECK', $docRoot . '/lib/modules/isLogin.php');
-    if (!defined('PNG_IMAGE')) define('PNG_IMAGE', 'image/png');
-    if (!defined('JPEG_IMAGE')) define('JPEG_IMAGE', 'image/jpeg');
-    if (!defined('JPG_IMAGE')) define('JPG_IMAGE', 'image/jpg');
-    if (!defined('GIF_IMAGE')) define('GIF_IMAGE', 'image/gif');
-    if (!defined('IMAGE_COMPRESSION_QUALITY')) define('IMAGE_COMPRESSION_QUALITY', 80);
-    if (!defined('IMAGE_THUMBNAIL_WIDTH')) define('IMAGE_THUMBNAIL_WIDTH', 400);
-    if (!defined('IMAGE_THUMBNAIL_HEIGHT')) define('IMAGE_THUMBNAIL_HEIGHT', 250);
-    if (!defined('SITE_ID')) define('SITE_ID', $siteId);
-    if (!defined('SITE_DOMAIN')) {
-        $siteDomain = !empty($_SERVER['HTTP_HOST']) ? preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST']) : 'default';
-        define('SITE_DOMAIN', $siteDomain);
-    }
-
-    if (file_exists(MODULES . 'imageUploader.php')) {
-        require_once MODULES . 'imageUploader.php';
-        if (!empty($image['featureImage'])) {
-            $featureImage = $image['featureImage'];
-        }
-        if (!empty($image['thumbnailImage'])) {
-            $thumbnailImage = $image['thumbnailImage'];
-        }
-    }
+$escUrl = mysqli_real_escape_string($connection, $url);
+$urlChk = @mysqli_query(
+    $connection,
+    "SELECT link_relation_id FROM `{$tblPrefix}link`
+     WHERE link_url = '{$escUrl}' AND link_site_id = {$siteId} AND link_status = 200
+       AND NOT (link_type = 'page' AND link_relation_id = {$pageId})
+     LIMIT 1"
+);
+if ($urlChk && mysqli_num_rows($urlChk) > 0) {
+    $url    = '/' . evSlugify($slug !== '' ? $slug : $title) . '-' . rand(100, 999) . '/';
+    $escUrl = mysqli_real_escape_string($connection, $url);
 }
 
-// Escapes
-$escTitle        = mysqli_real_escape_string($connection, $title);
-$escDesc         = mysqli_real_escape_string($connection, $description);
-$escStatus       = mysqli_real_escape_string($connection, $status);
-$escImage        = mysqli_real_escape_string($connection, $featureImage);
-$escThumb        = mysqli_real_escape_string($connection, $thumbnailImage);
-$escUrl          = mysqli_real_escape_string($connection, $url);
-$escMetaTitle    = mysqli_real_escape_string($connection, !empty($metaTitle) ? $metaTitle : $title);
-$escMetaDesc     = mysqli_real_escape_string($connection, !empty($metaDescription) ? $metaDescription : mb_substr(strip_tags($description), 0, 160));
-$escMetaKeys     = mysqli_real_escape_string($connection, $metaKeywords);
+$featureImage = empty($in['remove_feature_img']) ? (string) ($existing['page_image'] ?? '') : '';
+$upFeature = evUploadEventImage('image', $siteId);
+if ($upFeature === '' && !empty($_FILES['featureImage'])) {
+    $upFeature = evUploadEventImage('featureImage', $siteId);
+}
+if ($upFeature !== '') {
+    $featureImage = $upFeature;
+}
+$thumbnailImage = empty($in['remove_feature_img']) ? ($upFeature !== '' ? $upFeature : (string) ($existing['page_thumbnail'] ?? $featureImage)) : '';
 
-mysqli_begin_transaction($connection);
+$fbImg = empty($in['remove_fb_img']) ? (string) ($existing['fb_img'] ?? '') : '';
+$upFb  = evUploadEventImage('fb_image', $siteId);
+if ($upFb !== '') {
+    $fbImg = $upFb;
+}
+if ($fbImg === '') {
+    $fbImg = $featureImage;
+}
+
+$twImg = empty($in['remove_tw_img']) ? (string) ($existing['tw_img'] ?? '') : '';
+$upTw  = evUploadEventImage('tw_image', $siteId);
+if ($upTw !== '') {
+    $twImg = $upTw;
+}
+if ($twImg === '') {
+    $twImg = $featureImage;
+}
+
+if ($metaTitle === '') {
+    $metaTitle = $title;
+}
+if ($metaDescription === '') {
+    $metaDescription = mb_substr($plainDesc !== '' ? $plainDesc : $title, 0, 160);
+}
+if ($fbTitle === '') {
+    $fbTitle = $title;
+}
+if ($fbDesc === '') {
+    $fbDesc = $metaDescription;
+}
+if ($twTitle === '') {
+    $twTitle = $title;
+}
+if ($twDesc === '') {
+    $twDesc = $metaDescription;
+}
+if ($metaRobots === '') {
+    $metaRobots = 'index, follow';
+}
+
+$escTitle     = mysqli_real_escape_string($connection, $title);
+$escDesc      = mysqli_real_escape_string($connection, $description);
+$escStatus    = mysqli_real_escape_string($connection, $status);
+$escImage     = mysqli_real_escape_string($connection, $featureImage);
+$escThumb     = mysqli_real_escape_string($connection, $thumbnailImage);
+$escMetaTitle = mysqli_real_escape_string($connection, $metaTitle);
+$escMetaDesc  = mysqli_real_escape_string($connection, $metaDescription);
+$escMetaKeys  = mysqli_real_escape_string($connection, $metaKeywords);
+$escMetaCan   = mysqli_real_escape_string($connection, $metaCanonical);
+$escMetaRob   = mysqli_real_escape_string($connection, $metaRobots);
+$escFbImg     = mysqli_real_escape_string($connection, $fbImg);
+$escFbTitle   = mysqli_real_escape_string($connection, $fbTitle);
+$escFbDesc    = mysqli_real_escape_string($connection, $fbDesc);
+$escTwImg     = mysqli_real_escape_string($connection, $twImg);
+$escTwTitle   = mysqli_real_escape_string($connection, $twTitle);
+$escTwDesc    = mysqli_real_escape_string($connection, $twDesc);
+
+@mysqli_query($connection, 'START TRANSACTION');
 
 try {
-    // 1. Update isw_page
     $updatePage = "
-        UPDATE {$tblPrefix}page SET
+        UPDATE `{$tblPrefix}page` SET
             page_title = '{$escTitle}',
             page_description = '{$escDesc}',
             page_image = '{$escImage}',
             page_thumbnail = '{$escThumb}',
             page_status = '{$escStatus}'
-        WHERE page_id = {$pageId}
+        WHERE page_id = {$pageId} AND page_site_id = {$siteId}
     ";
     if (!mysqli_query($connection, $updatePage)) {
-        throw new Exception("Error updating policy page: " . mysqli_error($connection));
+        throw new Exception('Unable to update policy page.');
     }
 
-    // 2. Update isw_link
     $updateLink = "
-        UPDATE {$tblPrefix}link SET
+        UPDATE `{$tblPrefix}link` SET
             link_url = '{$escUrl}',
+            link_modified = NOW(),
             link_published = NOW()
-        WHERE link_id = {$linkId}
+        WHERE link_id = {$linkId} AND link_site_id = {$siteId}
     ";
     mysqli_query($connection, $updateLink);
 
-    // 3. Update or Insert isw_meta
-    $metaCheck = mysqli_query($connection, "SELECT meta_id FROM {$tblPrefix}meta WHERE meta_relation_id = {$linkId} AND meta_type = 'page' LIMIT 1");
-    if ($metaCheck && mysqli_num_rows($metaCheck) > 0) {
-        $metaRow = mysqli_fetch_assoc($metaCheck);
+    $metaId = (int) ($existing['meta_id'] ?? 0);
+    if ($metaId > 0) {
         $updateMeta = "
-            UPDATE {$tblPrefix}meta SET
+            UPDATE `{$tblPrefix}meta` SET
                 meta_title = '{$escMetaTitle}',
                 meta_description = '{$escMetaDesc}',
-                meta_keyword = '{$escMetaKeys}'
-            WHERE meta_id = {$metaRow['meta_id']}
+                meta_keyword = '{$escMetaKeys}',
+                meta_canonical = '{$escMetaCan}',
+                meta_robots = '{$escMetaRob}',
+                fb_img = '{$escFbImg}',
+                fb_title = '{$escFbTitle}',
+                fb_desc = '{$escFbDesc}',
+                tw_img = '{$escTwImg}',
+                tw_title = '{$escTwTitle}',
+                tw_desc = '{$escTwDesc}'
+            WHERE meta_id = {$metaId} AND meta_site_id = {$siteId}
         ";
         mysqli_query($connection, $updateMeta);
     } else {
         $insertMeta = "
-            INSERT INTO {$tblPrefix}meta (
+            INSERT INTO `{$tblPrefix}meta` (
                 meta_relation_id, meta_site_id, meta_title, meta_description,
-                meta_keyword, meta_type
+                meta_keyword, meta_canonical, meta_robots,
+                fb_img, fb_title, fb_desc,
+                tw_img, tw_title, tw_desc,
+                meta_type
             ) VALUES (
                 {$linkId}, {$siteId}, '{$escMetaTitle}', '{$escMetaDesc}',
-                '{$escMetaKeys}', 'page'
+                '{$escMetaKeys}', '{$escMetaCan}', '{$escMetaRob}',
+                '{$escFbImg}', '{$escFbTitle}', '{$escFbDesc}',
+                '{$escTwImg}', '{$escTwTitle}', '{$escTwDesc}',
+                'page'
             )
         ";
         mysqli_query($connection, $insertMeta);
     }
 
-    mysqli_commit($connection);
+    @mysqli_query($connection, 'COMMIT');
 
-    echo json_encode([
-        'status' => 'success',
-        'msg' => 'Policy updated successfully!',
-        'policy_id' => $pageId,
-        'encoded_id' => base64_encode($pageId),
-        'url' => $url
+    evJsonResponse([
+        'status'     => 'success',
+        'msg'        => $status === '1' ? 'Policy updated and published successfully!' : 'Policy updated and saved as draft!',
+        'policy_id'  => $pageId,
+        'encoded_id' => base64_encode((string) $pageId),
+        'url'        => $url,
     ]);
 } catch (Exception $e) {
-    mysqli_rollback($connection);
-    http_response_code(500);
-    echo json_encode([
+    @mysqli_query($connection, 'ROLLBACK');
+    evJsonResponse([
         'status' => 'error',
-        'msg' => $e->getMessage()
-    ]);
+        'msg'    => $e->getMessage(),
+    ], 500);
 }

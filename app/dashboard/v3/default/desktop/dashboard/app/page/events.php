@@ -106,7 +106,7 @@
         <a href="/dashboard/events/" class="ev-quick-pill"><i class="fi fi-rr-apps-sort"></i> Manage Events Catalog</a>
         <a href="/dashboard/events/categories/" class="ev-quick-pill"><i class="fi fi-rr-tags"></i> Event Categories</a>
         <a href="/dashboard/events/bookings/" class="ev-quick-pill"><i class="fi fi-rr-list-check"></i> Attendee Check-In &amp; Bookings</a>
-        <a href="/dashboard/website-setup/" class="ev-quick-pill"><i class="fi fi-rr-browser"></i> Storefront Appearance</a>
+        <a href="/dashboard/appearance/?type=themes" class="ev-quick-pill"><i class="fi fi-rr-browser"></i> Storefront Appearance</a>
         <a href="/dashboard/setting/payments/" class="ev-quick-pill"><i class="fi fi-rr-credit-card"></i> Payment Gateways</a>
     </div>
 

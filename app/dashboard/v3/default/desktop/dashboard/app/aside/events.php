@@ -22,7 +22,7 @@ $isBookingsAny  = (strpos($currentUrl, '/events/bookings') !== false || strpos($
 $isCouponAny    = (strpos($currentUrl, '/coupon') !== false);
 $isLeadsAny     = (strpos($currentUrl, '/leads') !== false);
 $isSubsAny      = (strpos($currentUrl, '/subscribers') !== false);
-$isPagesAny     = (strpos($currentUrl, '/pages') !== false);
+$isPagesAny     = (strpos($currentUrl, '/page') !== false);
 $isMediaAny     = (strpos($currentUrl, '/media') !== false);
 $isBlogAny      = (strpos($currentUrl, '/blog') !== false);
 $isSvhAny       = (strpos($currentUrl, '/social_proof') !== false || strpos($currentUrl, '/integration/social_video_hub') !== false);
@@ -152,11 +152,11 @@ if (!function_exists('evRenderDualSubmenu')) {
 </li>
 
 <li <?php echo ($isPagesAny ? 'class="active"' : ''); ?> data-aside-nav="pages">
-    <a href="/dashboard/pages/"><i class="fi fi-rr-document"></i> Pages</a>
+    <a href="/dashboard/page/?type=list"><i class="fi fi-rr-document"></i> Pages</a>
     <?php
     echo evRenderDualSubmenu([
-        ['href' => '/dashboard/pages/list/', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'All Pages', 'active' => (strpos($currentUrl, '/pages/list') !== false)],
-        ['href' => '/dashboard/pages/add/', 'icon' => 'fi fi-rr-add-document', 'label' => 'Add New Page', 'active' => (strpos($currentUrl, '/pages/add') !== false)],
+        ['href' => '/dashboard/page/?type=list', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'All Pages', 'active' => ($isPagesAny && ($typeParam === 'list' || $typeParam === ''))],
+        ['href' => '/dashboard/page/?type=add&editor=true', 'icon' => 'fi fi-rr-add-document', 'label' => 'Add New Page', 'active' => ($isPagesAny && $typeParam === 'add')],
     ]);
     ?>
 </li>
