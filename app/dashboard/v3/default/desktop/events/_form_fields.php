@@ -40,7 +40,7 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
         <!-- Full Description (Rich Text Editor via v3-editor.js) -->
         <div class="ev-cms-card">
             <div class="ev-cms-card-header">
-                <h3>Full Description</h3>
+                <h3><i class="fi fi-rr-edit"></i> Full Description</h3>
                 <span class="ev-cms-hint">Format agenda, highlights, and participant notes</span>
             </div>
             <div class="ev-field ev-rte-host">
@@ -51,12 +51,12 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
         <!-- Event Details Section Tabs: General | Inventory | Gallery -->
         <div class="ev-cms-card">
             <div class="ev-cms-card-header">
-                <h3>Event Details</h3>
+                <h3><i class="fi fi-rr-info"></i> Event Details</h3>
             </div>
             <ul class="ev-cms-tabs" data-tab-group="details">
-                <li class="active" data-tab-target="evTabGeneral"><button type="button">General</button></li>
-                <li data-tab-target="evTabInventory"><button type="button">Inventory &amp; Tickets</button></li>
-                <li data-tab-target="evTabGallery"><button type="button">Gallery</button></li>
+                <li class="active" data-tab-target="evTabGeneral"><button type="button"><i class="fi fi-rr-settings-sliders"></i> General</button></li>
+                <li data-tab-target="evTabInventory"><button type="button"><i class="fi fi-rr-ticket"></i> Inventory &amp; Tickets</button></li>
+                <li data-tab-target="evTabGallery"><button type="button"><i class="fi fi-rr-images"></i> Gallery</button></li>
             </ul>
 
             <!-- Tab 1: General -->
@@ -138,12 +138,12 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
         <!-- Advance Options for Digital Marketing: SEO | Facebook | Twitter | Common Share -->
         <div class="ev-cms-card">
             <div class="ev-cms-card-header">
-                <h3>Advance Options for Digital Marketing</h3>
+                <h3><i class="fi fi-rr-megaphone"></i> Advance Options for Digital Marketing</h3>
             </div>
             <ul class="ev-cms-tabs" data-tab-group="seo">
-                <li class="active" data-tab-target="evTabSeo"><button type="button">Search Engine Optimization</button></li>
-                <li data-tab-target="evTabFb"><button type="button">Facebook</button></li>
-                <li data-tab-target="evTabTw"><button type="button">Twitter</button></li>
+                <li class="active" data-tab-target="evTabSeo"><button type="button"><i class="fi fi-rr-search"></i> Search Engine Optimization</button></li>
+                <li data-tab-target="evTabFb"><button type="button"><i class="fi fi-brands-facebook"></i> Facebook</button></li>
+                <li data-tab-target="evTabTw"><button type="button"><i class="fi fi-brands-twitter-alt"></i> Twitter</button></li>
                 <li data-tab-target="evTabShare"><button type="button"><i class="fi fi-rr-share"></i> Common Share</button></li>
             </ul>
 
@@ -228,16 +228,21 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
             <div class="ev-tab-panel ev-hidden" id="evTabShare" data-site-origin="<?php echo htmlspecialchars((defined('SITE_URL') ? rtrim(SITE_URL, '/') : ('http://' . $evSiteDomain)), ENT_QUOTES, 'UTF-8'); ?>">
                 <!-- Live Share Card Preview -->
                 <div class="ev-share-preview-card">
-                    <div class="ev-share-preview-media ev-hidden" id="evSharePreviewImgWrap">
-                        <img src="" alt="Event Share Cover" id="evSharePreviewImg">
+                    <div class="ev-share-preview-media" id="evSharePreviewMediaBox">
+                        <img src="" alt="Event Share Cover" id="evSharePreviewImg" class="ev-hidden">
+                        <div class="ev-share-preview-fallback" id="evSharePreviewFallback">
+                            <i class="fi fi-rr-calendar"></i>
+                        </div>
                     </div>
                     <div class="ev-share-preview-body">
-                        <span class="ev-share-domain"><?php echo htmlspecialchars($evSiteDomain, ENT_QUOTES, 'UTF-8'); ?></span>
+                        <div class="ev-share-preview-top">
+                            <span class="ev-share-domain"><?php echo htmlspecialchars($evSiteDomain, ENT_QUOTES, 'UTF-8'); ?></span>
+                            <span class="ev-share-preview-when" id="evSharePreviewWhen">Date &amp; Venue TBA</span>
+                        </div>
                         <h4 id="evSharePreviewTitle">Your Event Title</h4>
                         <p id="evSharePreviewDesc">Event highlights and invitation summary will appear here when shared.</p>
                         <div class="ev-share-preview-meta">
-                            <span class="ev-badge ev-badge-info" id="evSharePreviewCta">Reserve Your Spot</span>
-                            <span class="ev-share-preview-when" id="evSharePreviewWhen">Date &amp; Venue TBA</span>
+                            <span class="ev-share-cta-tag" id="evSharePreviewCta">Reserve Your Spot <i class="fi fi-rr-arrow-small-right"></i></span>
                         </div>
                     </div>
                 </div>
@@ -249,12 +254,15 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
                         <input type="text" id="evShareUrlInput" class="ev-input" readonly value="">
                         <button type="button" id="evShareCopyLinkBtn" class="ev-btn ev-btn-ghost">
                             <i class="fi fi-rr-copy"></i>
-                            <span>Copy Invite Link</span>
+                            <span>Copy Link</span>
                         </button>
+                        <a href="#" target="_blank" rel="noopener" id="evShareOpenLinkBtn" class="ev-btn ev-btn-ghost ev-btn-icon-sq" title="Open Invite Link">
+                            <i class="ri-external-link-line"></i>
+                        </a>
                     </div>
                 </div>
 
-                <!-- High-Converting CTA Selector -->
+                <!-- High-Converting CTA Selector + Custom CTA -->
                 <div class="ev-field">
                     <label>Call-to-Action (CTA)</label>
                     <div class="ev-cta-pills" id="evShareCtaPills">
@@ -263,12 +271,20 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
                         <button type="button" class="ev-cta-pill" data-cta="Claim Early Bird Pass">Claim Early Bird Pass</button>
                         <button type="button" class="ev-cta-pill" data-cta="Join This Workshop">Join This Workshop</button>
                         <button type="button" class="ev-cta-pill" data-cta="Register — Limited Seats">Register — Limited Seats</button>
+                        <button type="button" class="ev-cta-pill ev-cta-pill-custom" id="evShareCustomCtaToggle" data-cta="__custom__">+ Custom CTA</button>
+                    </div>
+                    <div class="ev-custom-cta-row ev-hidden" id="evShareCustomCtaWrap">
+                        <input type="text" id="evShareCustomCtaInput" class="ev-input" maxlength="60" placeholder="Enter your custom CTA (e.g. Grab Free Pass, RSVP Before Friday)...">
+                        <button type="button" id="evShareAddCustomCtaBtn" class="ev-btn ev-btn-primary">Apply CTA</button>
                     </div>
                 </div>
 
                 <!-- Invitation Message Copy -->
                 <div class="ev-field">
-                    <label for="evShareMessageInput">Share Invitation Copy</label>
+                    <div class="ev-field-label-bar">
+                        <label for="evShareMessageInput">Share Invitation Copy</label>
+                        <button type="button" id="evShareResetCopyBtn" class="ev-link-btn">Reset to Auto Copy</button>
+                    </div>
                     <textarea id="evShareMessageInput" class="ev-input ev-textarea-sm" rows="3" placeholder="Customize your invitation message..."></textarea>
                 </div>
 
@@ -307,9 +323,6 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
     <div class="ev-cms-right">
         <!-- Publish Action Box -->
         <div class="ev-cms-card ev-publish-card">
-            <div class="ev-cms-card-header">
-                <h3>Publish</h3>
-            </div>
             <div class="ev-publish-actions">
                 <button type="submit" class="ev-btn ev-btn-primary ev-btn-block" id="evPublishSubmitBtn">
                     <i class="fi fi-rr-check"></i>
@@ -329,7 +342,7 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
         <!-- Featured Card -->
         <div class="ev-cms-card">
             <div class="ev-cms-card-header">
-                <h3>Featured</h3>
+                <h3><i class="fi fi-rr-star"></i> Featured</h3>
             </div>
             <label class="ev-checkbox-label">
                 <input type="checkbox" name="is_featured" id="evFieldFeatured" value="1">
@@ -340,7 +353,7 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
         <!-- Categories Radio List Card -->
         <div class="ev-cms-card">
             <div class="ev-cms-card-header">
-                <h3>Categories</h3>
+                <h3><i class="fi fi-rr-apps"></i> Categories</h3>
                 <a href="/dashboard/events/categories/" class="ev-link-more">+ Manage</a>
             </div>
             <div class="ev-cat-radio-box" id="evCategoryRadioList">
@@ -351,7 +364,7 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
         <!-- Tags Card -->
         <div class="ev-cms-card">
             <div class="ev-cms-card-header">
-                <h3>Tags</h3>
+                <h3><i class="fi fi-rr-tags"></i> Tags</h3>
             </div>
             <div class="ev-tags-box">
                 <div class="ev-tag-chips" id="evTagChips"></div>
@@ -362,21 +375,32 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
         <!-- Schedule & Location Card -->
         <div class="ev-cms-card">
             <div class="ev-cms-card-header">
-                <h3>Date, Time &amp; Venue</h3>
+                <h3><i class="fi fi-rr-calendar"></i> Date, Time &amp; Venue</h3>
             </div>
             <div class="ev-side-fields">
                 <div class="ev-field">
                     <label for="evFieldDate">Date <span class="ev-req">*</span></label>
-                    <input type="date" name="start_date" id="evFieldDate" class="ev-input" required>
+                    <div class="ev-picker-wrap">
+                        <i class="fi fi-rr-calendar ev-picker-ico" aria-hidden="true"></i>
+                        <input type="text" name="start_date" id="evFieldDate" class="ev-input ev-picker-input ev-date-picker-input" placeholder="Select event date" readonly required autocomplete="off">
+                    </div>
                 </div>
                 <div class="ev-field-row">
                     <div class="ev-field">
                         <label for="evFieldStartTime">Start Time</label>
-                        <input type="time" name="start_time" id="evFieldStartTime" class="ev-input">
+                        <div class="ev-picker-wrap">
+                            <i class="fi fi-rr-clock ev-picker-ico" aria-hidden="true"></i>
+                            <input type="text" name="start_time" id="evFieldStartTime" class="ev-input ev-picker-input ev-time-picker-input" placeholder="Start time" readonly autocomplete="off">
+                            <button type="button" class="ev-picker-clear ev-hidden" data-clear-for="#evFieldStartTime" title="Clear start time">&times;</button>
+                        </div>
                     </div>
                     <div class="ev-field">
                         <label for="evFieldEndTime">End Time</label>
-                        <input type="time" name="end_time" id="evFieldEndTime" class="ev-input">
+                        <div class="ev-picker-wrap">
+                            <i class="fi fi-rr-clock ev-picker-ico" aria-hidden="true"></i>
+                            <input type="text" name="end_time" id="evFieldEndTime" class="ev-input ev-picker-input ev-time-picker-input" placeholder="End time" readonly autocomplete="off">
+                            <button type="button" class="ev-picker-clear ev-hidden" data-clear-for="#evFieldEndTime" title="Clear end time">&times;</button>
+                        </div>
                     </div>
                 </div>
                 <div class="ev-field">
@@ -427,7 +451,11 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
                             </div>
                             <div class="ev-field">
                                 <label for="evFieldRepeatUntil">Repeat Until</label>
-                                <input type="date" name="repeat_until" id="evFieldRepeatUntil" class="ev-input">
+                                <div class="ev-picker-wrap">
+                                    <i class="fi fi-rr-calendar ev-picker-ico" aria-hidden="true"></i>
+                                    <input type="text" name="repeat_until" id="evFieldRepeatUntil" class="ev-input ev-picker-input ev-date-picker-input" placeholder="Optional end date" readonly autocomplete="off">
+                                    <button type="button" class="ev-picker-clear ev-hidden" data-clear-for="#evFieldRepeatUntil" title="Clear end date">&times;</button>
+                                </div>
                             </div>
                         </div>
 
@@ -445,7 +473,7 @@ $evSiteDomain = defined('SITE_DOMAIN') ? SITE_DOMAIN : ($_SERVER['HTTP_HOST'] ??
         <!-- Feature Image Upload Card (File Upload Only - No Image Link Option) -->
         <div class="ev-cms-card">
             <div class="ev-cms-card-header">
-                <h3>Feature Image</h3>
+                <h3><i class="fi fi-rr-picture"></i> Feature Image</h3>
             </div>
             <div class="ev-media-box">
                 <div class="ev-media-preview ev-hidden" id="evCoverPreviewWrap">

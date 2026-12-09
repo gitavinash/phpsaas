@@ -4,8 +4,8 @@
 
 /* --- 1. DESIGN TOKENS & VARIABLE SETUP --- */
 :root {
-  /* Brand Color Tokens (Dynamically mixed from --brand-700) */
-  --brand-700: #4f46e5;
+  /* Brand Color Tokens (Dynamically mixed from --brand-700 / --theme-color) */
+  --brand-700: var(--theme-color, #4f46e5);
   --brand-50: color-mix(in srgb, var(--brand-700) 6%, white);
   --brand-100: color-mix(in srgb, var(--brand-700) 12%, white);
   --brand-200: color-mix(in srgb, var(--brand-700) 24%, white);
@@ -2715,13 +2715,13 @@ input[type="text"]:not(.kanban-search-input):not(.integration-search-input):not(
     .v3-form-control
   ):not(.v3-form-input):not(.v3-tag-inner-input):not(.wf-field-ph-input):not(.editor-workflow-name-input):not(
     .ev-date-input
-  ):not(.ev-permalink-input):not(.ev-input):not(.tm-input),
+  ):not(.ev-permalink-input):not(.ev-input):not(.ev-search-input):not(.tm-input):not(.v3-mn-input):not(.v3-sl-input),
 input[type="number"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
 input[type="email"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
 input[type="tel"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
 input[type="password"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
-select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-input):not(.tm-select):not(.v3-tb-select),
-textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input) {
+select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-input):not(.tm-select):not(.v3-tb-select):not(.monthselect):not(.yearselect):not(.v3-mn-select):not(.v3-sl-select),
+textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input):not(.v3-sl-textarea) {
   width: 100% !important;
   height: 36px !important;
   background: #ffffff;
@@ -2734,11 +2734,11 @@ textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input) {
   transition: all 0.12s ease !important;
 }
 
-select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-input):not(.tm-select):not(.v3-tb-select) {
+select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-input):not(.tm-select):not(.v3-tb-select):not(.monthselect):not(.yearselect):not(.v3-mn-select):not(.v3-sl-select) {
   padding-right: 30px !important;
 }
 
-textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input) {
+textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input):not(.v3-sl-textarea) {
   height: auto !important;
   min-height: 80px !important;
   padding: 8px 10px !important;
@@ -24817,9 +24817,9 @@ tr:hover .vehicle-table-thumb {
 .v3-btn-primary {
   padding: 8px 20px !important;
   border-radius: 8px !important;
-  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%) !important;
+  background: var(--brand-gradient, linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)) !important;
   color: #ffffff !important;
-  border: 1px solid #2563eb !important;
+  border: 1px solid var(--brand-700, #4f46e5) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   cursor: pointer !important;
@@ -24828,13 +24828,14 @@ tr:hover .vehicle-table-thumb {
   justify-content: center !important;
   gap: 8px !important;
   text-decoration: none !important;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
+  box-shadow: var(--brand-soft-glow, 0 2px 6px rgba(79, 70, 229, 0.25)) !important;
   transition: all 0.15s ease !important;
 }
 
 .v3-btn-primary:hover {
-  background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 100%) !important;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35) !important;
+  background: var(--brand-800, #3730a3) !important;
+  border-color: var(--brand-800, #3730a3) !important;
+  box-shadow: var(--brand-soft-glow, 0 4px 12px rgba(79, 70, 229, 0.35)) !important;
   transform: translateY(-1px) !important;
 }
 
@@ -27399,9 +27400,9 @@ tr:hover .vehicle-table-thumb {
 .daterangepicker.single[style*="display: block"],
 .daterangepicker.single[style*="display:block"] {
   display: block !important;
-  width: 275px !important;
-  min-width: 275px !important;
-  max-width: 285px !important;
+  width: 304px !important;
+  min-width: 304px !important;
+  max-width: calc(100vw - 24px) !important;
   padding: 12px !important;
   z-index: 9999999 !important;
 }
@@ -27430,33 +27431,37 @@ tr:hover .vehicle-table-thumb {
 .daterangepicker select.monthselect,
 .daterangepicker select.yearselect {
   display: inline-block !important;
+  width: auto !important;
+  height: 28px !important;
   font-size: 12px !important;
   font-family: inherit !important;
   font-weight: 600 !important;
-  padding: 2px 4px !important;
-  height: 28px !important;
-  margin: 0 2px !important;
+  padding: 0 20px 0 8px !important;
+  margin: 0 3px !important;
   border: 1px solid #cbd5e1 !important;
   border-radius: 6px !important;
   color: #0f172a !important;
-  background: #ffffff !important;
+  background-color: #ffffff !important;
   cursor: pointer !important;
   outline: none !important;
   box-sizing: border-box !important;
+  vertical-align: middle !important;
 }
 
 .daterangepicker select.monthselect {
-  width: 76px !important;
+  min-width: 68px !important;
+  max-width: 88px !important;
 }
 
 .daterangepicker select.yearselect {
-  width: 68px !important;
+  min-width: 70px !important;
+  max-width: 82px !important;
 }
 
 .daterangepicker select.monthselect:focus,
 .daterangepicker select.yearselect:focus {
-  border-color: #0284c7 !important;
-  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15) !important;
+  border-color: #4f46e5 !important;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16) !important;
 }
 
 /* Expanded Dual-Calendar Mode: When user clicks Custom Range */
@@ -27535,55 +27540,67 @@ tr:hover .vehicle-table-thumb {
   width: 100% !important;
   margin: 0 auto !important;
   border: none !important;
-  table-layout: fixed !important;
+}
+
+.daterangepicker .calendar-table thead th {
+  background: transparent !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  padding: 4px 0 !important;
+  vertical-align: middle !important;
 }
 
 /* Month & Year Navigation Header */
-.daterangepicker th.month {
+.daterangepicker .calendar-table thead th.month {
   font-size: 12.5px !important;
   font-weight: 700 !important;
   color: #0f172a !important;
   text-align: center !important;
-  padding: 4px 0 8px 0 !important;
+  padding: 2px 4px 8px 4px !important;
   letter-spacing: 0.02em !important;
+  white-space: nowrap !important;
 }
 
-.daterangepicker .prev,
-.daterangepicker .next {
-  width: 26px !important;
-  height: 26px !important;
+.daterangepicker .calendar-table thead th.prev,
+.daterangepicker .calendar-table thead th.next {
+  display: table-cell !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
   border-radius: 6px !important;
   background: #f8fafc !important;
   border: 1px solid #e2e8f0 !important;
   cursor: pointer !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  text-align: center !important;
+  vertical-align: middle !important;
   transition: all 0.15s ease !important;
   padding: 0 !important;
 }
 
-.daterangepicker .prev:hover,
-.daterangepicker .next:hover {
-  background: #f0f9ff !important;
-  border-color: #0284c7 !important;
-  color: #0284c7 !important;
+.daterangepicker .calendar-table thead th.prev:hover,
+.daterangepicker .calendar-table thead th.next:hover {
+  background: #eef2ff !important;
+  border-color: #6366f1 !important;
+  color: #4f46e5 !important;
 }
 
 .daterangepicker .prev span,
 .daterangepicker .next span {
   border-color: #64748b !important;
+  margin: 0 !important;
 }
 
 /* Weekday header row */
-.daterangepicker thead tr:last-child th {
-  font-size: 10px !important;
+.daterangepicker .calendar-table thead tr:last-child th {
+  font-size: 10.5px !important;
   font-weight: 700 !important;
   color: #94a3b8 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.04em !important;
-  padding-bottom: 4px !important;
+  padding: 6px 0 4px 0 !important;
   text-align: center !important;
+  background: transparent !important;
+  border-bottom: 1px solid #f1f5f9 !important;
 }
 
 /* Days / Cells */
@@ -27607,8 +27624,8 @@ tr:hover .vehicle-table-thumb {
 }
 
 .daterangepicker td.available:hover {
-  background-color: #e0f2fe !important;
-  color: #0284c7 !important;
+  background-color: var(--brand-50, #eef2ff) !important;
+  color: var(--brand-700, #4f46e5) !important;
 }
 
 .daterangepicker td.off,
@@ -27621,18 +27638,18 @@ tr:hover .vehicle-table-thumb {
 }
 
 .daterangepicker td.in-range {
-  background-color: #eff6ff !important;
-  color: #0284c7 !important;
+  background-color: var(--brand-50, #eef2ff) !important;
+  color: var(--brand-700, #4f46e5) !important;
   border-radius: 0 !important;
 }
 
 .daterangepicker td.active,
 .daterangepicker td.active:hover {
-  background-color: #0284c7 !important;
+  background-color: var(--brand-700, #4f46e5) !important;
   color: #ffffff !important;
   font-weight: 700 !important;
   border-radius: 5px !important;
-  box-shadow: 0 1px 3px rgba(2, 132, 199, 0.4) !important;
+  box-shadow: var(--brand-soft-glow, 0 1px 3px rgba(79, 70, 229, 0.35)) !important;
 }
 
 .daterangepicker td.start-date {
@@ -27678,14 +27695,14 @@ tr:hover .vehicle-table-thumb {
 }
 
 .daterangepicker .drp-buttons .applyBtn {
-  background-color: #0284c7 !important;
-  border-color: #0284c7 !important;
+  background-color: var(--brand-700, #4f46e5) !important;
+  border-color: var(--brand-700, #4f46e5) !important;
   color: #ffffff !important;
 }
 
 .daterangepicker .drp-buttons .applyBtn:hover {
-  background-color: #0369a1 !important;
-  border-color: #0369a1 !important;
+  background-color: var(--brand-800, #3730a3) !important;
+  border-color: var(--brand-800, #3730a3) !important;
 }
 
 .daterangepicker .drp-buttons .cancelBtn {
@@ -31241,22 +31258,22 @@ tr:hover .vehicle-table-thumb {
   justify-content: center !important;
   gap: 8px !important;
   padding: 10px 22px !important;
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+  background: var(--brand-gradient, linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)) !important;
   color: #ffffff !important;
   font-size: 13.5px !important;
   font-weight: 600 !important;
   border-radius: 8px !important;
   border: none !important;
   cursor: pointer !important;
-  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.28) !important;
+  box-shadow: var(--brand-soft-glow, 0 2px 8px rgba(79, 70, 229, 0.28)) !important;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
   text-decoration: none !important;
   line-height: 1.2 !important;
 }
 
 .v3-btn-primary:hover {
-  background: linear-gradient(135deg, #0369a1 0%, #075985 100%) !important;
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.38) !important;
+  background: var(--brand-800, #3730a3) !important;
+  box-shadow: var(--brand-soft-glow, 0 4px 14px rgba(79, 70, 229, 0.38)) !important;
   transform: translateY(-1px) !important;
   color: #ffffff !important;
 }
@@ -31539,8 +31556,8 @@ tr:hover .vehicle-table-thumb {
 }
 
 .v3-wysiwyg-wrapper:focus-within {
-  border-color: #6366f1 !important;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12) !important;
+  border-color: var(--brand-500, #6366f1) !important;
+  box-shadow: 0 0 0 3px var(--brand-100, rgba(99, 102, 241, 0.14)) !important;
 }
 
 .v3-editor-toolbar {
@@ -31613,13 +31630,13 @@ tr:hover .vehicle-table-thumb {
 
 .v3-tb-btn.active,
 .v3-tb-btn:active {
-  background: #eef2ff !important;
-  color: #4f46e5 !important;
-  border-color: #c7d2fe !important;
+  background: var(--brand-50, #eef2ff) !important;
+  color: var(--brand-700, #4f46e5) !important;
+  border-color: var(--brand-200, #c7d2fe) !important;
 }
 
 .v3-tb-btn.active i {
-  color: #4f46e5 !important;
+  color: var(--brand-700, #4f46e5) !important;
 }
 
 .v3-tb-select {
@@ -31646,7 +31663,7 @@ tr:hover .vehicle-table-thumb {
 }
 
 .v3-tb-select:focus {
-  border-color: #c7d2fe !important;
+  border-color: var(--brand-200, #c7d2fe) !important;
   background-color: #ffffff !important;
 }
 
@@ -31794,7 +31811,7 @@ tr:hover .vehicle-table-thumb {
 .v3-editor-content blockquote {
   margin: 12px 0 !important;
   padding: 10px 16px !important;
-  border-left: 4px solid #6366f1 !important;
+  border-left: 4px solid var(--brand-500, #6366f1) !important;
   background: #f8fafc !important;
   border-radius: 0 6px 6px 0 !important;
   color: #475569 !important;
@@ -32015,8 +32032,8 @@ body.v3-editor-fs-locked {
 }
 
 .v3-media-tab.is-active {
-  background: #4f46e5 !important;
-  border-color: #4f46e5 !important;
+  background: var(--brand-700, #4f46e5) !important;
+  border-color: var(--brand-700, #4f46e5) !important;
   color: #ffffff !important;
 }
 
@@ -32039,7 +32056,7 @@ body.v3-editor-fs-locked {
 
 .v3-media-dropzone i {
   font-size: 22px !important;
-  color: #4f46e5 !important;
+  color: var(--brand-700, #4f46e5) !important;
 }
 
 .v3-media-grid-picker {
@@ -32062,8 +32079,8 @@ body.v3-editor-fs-locked {
 }
 
 .v3-media-tile.is-selected {
-  border-color: #4f46e5 !important;
-  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.22) !important;
+  border-color: var(--brand-700, #4f46e5) !important;
+  box-shadow: 0 0 0 2px var(--brand-200, rgba(79, 70, 229, 0.22)) !important;
 }
 
 .v3-media-tile img {

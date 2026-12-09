@@ -35,7 +35,7 @@
         <div class="ev-card">
             <div class="ev-card-head">
                 <div>
-                    <h3 id="evCatFormTitle">Add Category</h3>
+                    <h3><i class="fi fi-rr-apps-add"></i> <span id="evCatFormTitle">Add Category</span></h3>
                     <p>Create or update an event category archive</p>
                 </div>
             </div>
@@ -80,7 +80,7 @@
         <div class="ev-card">
             <div class="ev-card-head">
                 <div>
-                    <h3>All Event Categories</h3>
+                    <h3><i class="fi fi-rr-list"></i> All Event Categories</h3>
                     <p>Events assigned to each track</p>
                 </div>
                 <div class="ev-search-wrap">

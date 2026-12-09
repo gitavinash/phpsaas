@@ -338,6 +338,10 @@
           $btn.prop("disabled", false).html(origHtml);
 
           if (res && res.status === "success") {
+            if (/^#[0-9a-fA-F]{3,8}$/.test(siteTheme)) {
+              document.documentElement.style.setProperty("--theme-color", siteTheme);
+              document.documentElement.style.setProperty("--brand-700", siteTheme);
+            }
             if (res.site_logo) {
               self.currentSiteLogo = res.site_logo;
               self.displayLogo(res.site_logo);

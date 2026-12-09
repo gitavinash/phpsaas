@@ -59,12 +59,32 @@
         .replace(/'/g, "&#39;");
     },
 
+    getBrandColor: function () {
+      const val = window.getComputedStyle(document.documentElement).getPropertyValue("--brand-700").trim();
+      return /^#[0-9a-fA-F]{3,8}$/.test(val) ? val : "#4f46e5";
+    },
+
+    hexToRgba: function (hex, alpha) {
+      const clean = String(hex || "").replace("#", "").trim();
+      let full = clean;
+      if (clean.length === 3) {
+        full = clean.split("").map(function (ch) { return ch + ch; }).join("");
+      }
+      if (!/^[0-9a-fA-F]{6}$/.test(full)) {
+        return "rgba(79, 70, 229, " + alpha + ")";
+      }
+      const r = parseInt(full.slice(0, 2), 16);
+      const g = parseInt(full.slice(2, 4), 16);
+      const b = parseInt(full.slice(4, 6), 16);
+      return "rgba(" + r + ", " + g + ", " + b + ", " + alpha + ")";
+    },
+
     notify: function (title, text, icon) {
       if (typeof Swal !== "undefined" && typeof Swal.fire === "function") {
         const opts = {
           title: title,
           text: text,
-          confirmButtonColor: "#4f46e5",
+          confirmButtonColor: this.getBrandColor(),
           timer: icon === "success" ? 2200 : undefined,
         };
         const isV9Plus = Swal.version && parseInt(String(Swal.version).split(".")[0], 10) >= 9;
@@ -165,6 +185,7 @@
         if (self.trendChart) {
           self.trendChart.destroy();
         }
+        const brandHex = self.getBrandColor();
         self.trendChart = new Chart(trendEl.getContext("2d"), {
           type: "bar",
           data: {
@@ -173,7 +194,7 @@
               {
                 label: "Registrations",
                 data: charts.trend.bookings || [],
-                backgroundColor: "rgba(79, 70, 229, 0.78)",
+                backgroundColor: self.hexToRgba(brandHex, 0.78),
                 borderRadius: 6,
                 yAxisID: "y",
               },
@@ -214,7 +235,7 @@
           self.categoryChart.destroy();
         }
         const cats = charts.categories && charts.categories.length ? charts.categories : [{ title: "No Events Yet", count: 1 }];
-        const palette = ["#4f46e5", "#2563eb", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4", "#64748b"];
+        const palette = [self.getBrandColor(), "#2563eb", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4", "#64748b"];
         self.categoryChart = new Chart(catEl.getContext("2d"), {
           type: "doughnut",
           data: {
@@ -556,14 +577,14 @@
               const yyyy = base.getFullYear();
               const mm = String(base.getMonth() + 1).padStart(2, "0");
               const dd = String(base.getDate()).padStart(2, "0");
-              $("#evFieldDate").val(yyyy + "-" + mm + "-" + dd);
+              self.setSingleDateValue("#evFieldDate", yyyy + "-" + mm + "-" + dd);
             }
           } else {
-            $("#evFieldDate").val(ev.start_date);
+            self.setSingleDateValue("#evFieldDate", ev.start_date);
           }
 
-          $("#evFieldStartTime").val(ev.start_time);
-          $("#evFieldEndTime").val(ev.end_time);
+          self.setTimePickerValue("#evFieldStartTime", ev.start_time);
+          self.setTimePickerValue("#evFieldEndTime", ev.end_time);
           $("#evFieldLocation").val(ev.location);
           $("#evFieldMap").val(ev.map_embed);
           $("#evFieldMetaTitle").val(ev.meta_title || ev.title || "");
@@ -600,7 +621,7 @@
           $("#evFieldRepeatable").prop("checked", repChecked);
           if (rec.frequency) $("#evFieldRepeatFreq").val(rec.frequency);
           if (rec.count) $("#evFieldRepeatCount").val(rec.count);
-          if (rec.until) $("#evFieldRepeatUntil").val(rec.until);
+          if (rec.until) self.setSingleDateValue("#evFieldRepeatUntil", rec.until);
           $(".ev-weekday-pill input").prop("checked", false);
           if (Array.isArray(rec.days)) {
             rec.days.forEach(function (d) {
@@ -644,6 +665,12 @@
 
     saveEventForm: function (formEl) {
       const self = this;
+      if (!String($("#evFieldDate").val() || "").trim()) {
+        self.notify("Date Required", "Please select the event date.", "warning");
+        const drp = $("#evFieldDate").data("daterangepicker");
+        if (drp) drp.show();
+        return;
+      }
       $("#evFieldDescription").val(self.getDescriptionContent());
 
       const fd = new FormData(formEl);
@@ -690,10 +717,15 @@
       const repeatFromId = params.get("repeat_from") || "";
 
       self.initDescriptionEditor();
+      self.initDateTimePickers();
       self.resetMediaState();
       self.renderTagChips("");
       self.syncRepeatUi();
       $("#evFieldMetaTitle, #evFieldFbTitle, #evFieldTwTitle, #evFieldSlug, #evShareMessageInput").removeData("manual");
+      $('#evShareCtaPills .ev-cta-pill[data-custom-saved="1"]').remove();
+      $("#evShareCtaPills .ev-cta-pill").removeClass("active").first().addClass("active");
+      $("#evShareCustomCtaWrap").addClass("ev-hidden");
+      $("#evShareCustomCtaInput").val("");
       self.updateSharePreview();
 
       $.ajax({
@@ -735,37 +767,51 @@
       return origin + "/events/" + slug + "/";
     },
 
+    getActiveShareCta: function () {
+      const $active = $("#evShareCtaPills .ev-cta-pill.active");
+      const dataCta = $active.attr("data-cta") || "";
+      if (dataCta === "__custom__") {
+        return String($("#evShareCustomCtaInput").val() || "").trim() || "Reserve Your Spot";
+      }
+      return dataCta || "Reserve Your Spot";
+    },
+
     updateSharePreview: function () {
       const $panel = $("#evTabShare");
       if (!$panel.length) return;
       const title = String($("#evFieldTitle").val() || "").trim() || "Upcoming Event";
       const desc = String($("#evFieldHighlight").val() || $("#evFieldMetaDesc").val() || "").trim() || "Join us for an unforgettable workshop experience.";
       const dateStr = String($("#evFieldDate").val() || "").trim();
+      const timeStr = String($("#evFieldStartTime").val() || "").trim();
       const locStr = String($("#evFieldLocation").val() || "").trim();
       const whenParts = [];
       if (dateStr) whenParts.push(dateStr);
+      if (timeStr) whenParts.push(timeStr);
       if (locStr) whenParts.push(locStr);
       const whenText = whenParts.length ? whenParts.join(" • ") : "Date & Venue TBA";
-      const activeCta = $("#evShareCtaPills .ev-cta-pill.active").attr("data-cta") || "Reserve Your Spot";
+      const activeCta = this.getActiveShareCta();
       const shareUrl = this.getShareUrl();
 
       $("#evSharePreviewTitle").text(title);
       $("#evSharePreviewDesc").text(desc);
       $("#evSharePreviewWhen").text(whenText);
-      $("#evSharePreviewCta").text(activeCta);
+      $("#evSharePreviewCta").html(this.esc(activeCta) + ' <i class="fi fi-rr-arrow-small-right"></i>');
       $("#evShareUrlInput").val(shareUrl);
+      $("#evShareOpenLinkBtn").attr("href", shareUrl);
 
       const coverSrc = $("#evCoverPreviewWrap").hasClass("ev-hidden") ? "" : ($("#evCoverPreviewImg").attr("src") || "");
       if (coverSrc) {
-        $("#evSharePreviewImg").attr("src", coverSrc);
-        $("#evSharePreviewImgWrap").removeClass("ev-hidden");
+        $("#evSharePreviewImg").attr("src", coverSrc).removeClass("ev-hidden");
+        $("#evSharePreviewFallback").addClass("ev-hidden");
       } else {
-        $("#evSharePreviewImgWrap").addClass("ev-hidden");
+        $("#evSharePreviewImg").attr("src", "").addClass("ev-hidden");
+        $("#evSharePreviewFallback").removeClass("ev-hidden");
       }
 
       const $msg = $("#evShareMessageInput");
       if (!$msg.data("manual")) {
-        const inviteCopy = title + (whenParts.length ? " (" + whenParts.join(", ") + ")" : "") + " — " + activeCta + ":";
+        const metaLine = whenParts.length ? " (" + whenParts.join(" • ") + ")" : "";
+        const inviteCopy = "You're invited to " + title + metaLine + ".\n" + activeCta + ":";
         $msg.val(inviteCopy);
       }
     },
@@ -1062,6 +1108,287 @@
       });
     },
 
+    /* ------------------------------------------------------------
+     * Click-to-open Single Calendar & Visual Time Pickers
+     * ------------------------------------------------------------ */
+    initDateTimePickers: function () {
+      this.initSingleDatePicker("#evFieldDate");
+      this.initSingleDatePicker("#evFieldRepeatUntil");
+      this.ensureTimePickerPopover();
+      this.syncClearButtons();
+    },
+
+    initSingleDatePicker: function (selector) {
+      const self = this;
+      const $el = $(selector);
+      if (!$el.length || typeof $.fn.daterangepicker === "undefined" || typeof moment === "undefined") return;
+      if ($el.data("daterangepicker")) $el.data("daterangepicker").remove();
+
+      $el.daterangepicker({
+        singleDatePicker: true,
+        showDropdowns: true,
+        autoUpdateInput: false,
+        autoApply: true,
+        opens: "left",
+        drops: "auto",
+        locale: { format: "YYYY-MM-DD" },
+      });
+
+      $el.off("apply.daterangepicker.evSingle click.evSingle");
+      $el.on("apply.daterangepicker.evSingle", function (ev, picker) {
+        const val = picker.startDate.format("YYYY-MM-DD");
+        self.setSingleDateValue(selector, val);
+        self.updateSharePreview();
+        self.updateRepeatPreview();
+      });
+
+      $el.closest(".ev-picker-wrap").off("click.evWrapCal").on("click.evWrapCal", function (e) {
+        if (e.target === $el[0] || $(e.target).closest(".ev-picker-clear").length) return;
+        $("#evTimePickerPopover").addClass("ev-hidden");
+        const drp = $el.data("daterangepicker");
+        if (drp) {
+          drp.show();
+        }
+      });
+    },
+
+    setSingleDateValue: function (selector, dateStr) {
+      const $el = $(selector);
+      if (!$el.length) return;
+      const clean = String(dateStr || "").trim();
+      $el.val(clean).trigger("change");
+      const drp = $el.data("daterangepicker");
+      if (drp && clean && typeof moment !== "undefined") {
+        const m = moment(clean, "YYYY-MM-DD", true);
+        if (m.isValid()) {
+          drp.setStartDate(m);
+          drp.setEndDate(m);
+        }
+      }
+      this.syncClearButtons();
+    },
+
+    parseTimeValue: function (raw) {
+      const str = String(raw || "").trim();
+      if (!str) return null;
+      const m12 = str.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+      if (m12) {
+        let h = parseInt(m12[1], 10);
+        const min = parseInt(m12[2], 10);
+        const per = m12[3].toUpperCase();
+        if (h < 1 || h > 12) h = 10;
+        return { hour12: h, minute: min, period: per };
+      }
+      const m24 = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (m24) {
+        let h24 = parseInt(m24[1], 10);
+        const min = parseInt(m24[2], 10);
+        const per = h24 >= 12 ? "PM" : "AM";
+        let h12 = h24 % 12;
+        if (h12 === 0) h12 = 12;
+        return { hour12: h12, minute: min, period: per };
+      }
+      return null;
+    },
+
+    formatTimeDisplay: function (hour12, minute, period) {
+      const hh = String(hour12).padStart(2, "0");
+      const mm = String(minute).padStart(2, "0");
+      return hh + ":" + mm + " " + period;
+    },
+
+    toMinutesSinceMidnight: function (parsed) {
+      if (!parsed) return null;
+      let h = parsed.hour12 % 12;
+      if (parsed.period === "PM") h += 12;
+      return h * 60 + parsed.minute;
+    },
+
+    setTimePickerValue: function (selector, raw) {
+      const $el = $(selector);
+      if (!$el.length) return;
+      const parsed = this.parseTimeValue(raw);
+      $el.val(parsed ? this.formatTimeDisplay(parsed.hour12, parsed.minute, parsed.period) : "").trigger("change");
+      this.syncClearButtons();
+    },
+
+    syncClearButtons: function () {
+      $(".ev-picker-clear").each(function () {
+        const target = $(this).attr("data-clear-for");
+        const hasVal = target && String($(target).val() || "").trim() !== "";
+        $(this).toggleClass("ev-hidden", !hasVal);
+      });
+    },
+
+    ensureTimePickerPopover: function () {
+      const self = this;
+      if ($("#evTimePickerPopover").length) return;
+
+      const hoursHtml = [1,2,3,4,5,6,7,8,9,10,11,12].map(function (h) {
+        const lbl = String(h).padStart(2, "0");
+        return '<button type="button" class="ev-tp-chip" data-tp-hour="' + h + '">' + lbl + "</button>";
+      }).join("");
+
+      const minsHtml = [0,5,10,15,20,25,30,35,40,45,50,55].map(function (m) {
+        const lbl = String(m).padStart(2, "0");
+        return '<button type="button" class="ev-tp-chip" data-tp-min="' + m + '">:' + lbl + "</button>";
+      }).join("");
+
+      const $pop = $(`
+        <div id="evTimePickerPopover" class="ev-time-popover ev-hidden" role="dialog" aria-label="Choose time">
+          <div class="ev-tp-head">
+            <span id="evTpTitle">Select Time</span>
+            <strong id="evTpPreview">10:00 AM</strong>
+          </div>
+          <div class="ev-tp-presets" id="evTpPresets"></div>
+          <div class="ev-tp-grid-wrap">
+            <div class="ev-tp-col">
+              <div class="ev-tp-col-label">Hour</div>
+              <div class="ev-tp-chips-grid">${hoursHtml}</div>
+            </div>
+            <div class="ev-tp-col">
+              <div class="ev-tp-col-label">Min</div>
+              <div class="ev-tp-chips-grid">${minsHtml}</div>
+            </div>
+            <div class="ev-tp-col ev-tp-col-period">
+              <div class="ev-tp-col-label">AM/PM</div>
+              <button type="button" class="ev-tp-period-btn" data-tp-period="AM">AM</button>
+              <button type="button" class="ev-tp-period-btn" data-tp-period="PM">PM</button>
+            </div>
+          </div>
+          <div class="ev-tp-foot">
+            <button type="button" class="ev-btn ev-btn-ghost ev-tp-btn-sm" id="evTpClearBtn">Clear</button>
+            <button type="button" class="ev-btn ev-btn-primary ev-tp-btn-sm" id="evTpDoneBtn">Done</button>
+          </div>
+        </div>
+      `);
+
+      $("body").append($pop);
+
+      $pop.on("click", "[data-tp-hour]", function () {
+        self.activeTpState.hour12 = parseInt($(this).attr("data-tp-hour"), 10) || 10;
+        self.applyActiveTimeState();
+      });
+
+      $pop.on("click", "[data-tp-min]", function () {
+        self.activeTpState.minute = parseInt($(this).attr("data-tp-min"), 10) || 0;
+        self.applyActiveTimeState();
+      });
+
+      $pop.on("click", "[data-tp-period]", function () {
+        self.activeTpState.period = $(this).attr("data-tp-period") || "AM";
+        self.applyActiveTimeState();
+      });
+
+      $pop.on("click", "[data-tp-preset]", function () {
+        const val = $(this).attr("data-tp-preset") || "";
+        const parsed = self.parseTimeValue(val);
+        if (parsed) {
+          self.activeTpState = parsed;
+          self.applyActiveTimeState();
+          $pop.addClass("ev-hidden");
+        }
+      });
+
+      $pop.on("click", "#evTpClearBtn", function () {
+        if (self.activeTpInput) {
+          self.activeTpInput.val("").trigger("change");
+          self.syncClearButtons();
+        }
+        $pop.addClass("ev-hidden");
+      });
+
+      $pop.on("click", "#evTpDoneBtn", function () {
+        self.applyActiveTimeState();
+        $pop.addClass("ev-hidden");
+      });
+
+      $(document).off("click.evTimePopClose").on("click.evTimePopClose", function (e) {
+        if (!$(e.target).closest("#evTimePickerPopover, .ev-time-picker-input").length && !$(e.target).closest(".ev-picker-wrap").find(".ev-time-picker-input").length) {
+          $("#evTimePickerPopover").addClass("ev-hidden");
+        }
+      });
+    },
+
+    applyActiveTimeState: function () {
+      const s = this.activeTpState;
+      const formatted = this.formatTimeDisplay(s.hour12, s.minute, s.period);
+      $("#evTpPreview").text(formatted);
+      const $pop = $("#evTimePickerPopover");
+      $pop.find("[data-tp-hour]").removeClass("is-active");
+      $pop.find(`[data-tp-hour="${s.hour12}"]`).addClass("is-active");
+      $pop.find("[data-tp-min]").removeClass("is-active");
+      $pop.find(`[data-tp-min="${s.minute}"]`).addClass("is-active");
+      $pop.find("[data-tp-period]").removeClass("is-active");
+      $pop.find(`[data-tp-period="${s.period}"]`).addClass("is-active");
+
+      if (this.activeTpInput) {
+        this.activeTpInput.val(formatted).trigger("change");
+        this.syncClearButtons();
+      }
+    },
+
+    openTimePickerFor: function ($input) {
+      const self = this;
+      $(".daterangepicker:visible").hide();
+      self.ensureTimePickerPopover();
+      self.activeTpInput = $input;
+
+      const isEnd = $input.attr("id") === "evFieldEndTime";
+      $("#evTpTitle").text(isEnd ? "End Time" : "Start Time");
+
+      const currentParsed = self.parseTimeValue($input.val());
+      const startParsed = isEnd ? self.parseTimeValue($("#evFieldStartTime").val()) : null;
+
+      if (currentParsed) {
+        self.activeTpState = currentParsed;
+      } else if (startParsed) {
+        const endTotal = (self.toMinutesSinceMidnight(startParsed) + 120) % 1440;
+        const h24 = Math.floor(endTotal / 60);
+        const per = h24 >= 12 ? "PM" : "AM";
+        let h12 = h24 % 12;
+        if (h12 === 0) h12 = 12;
+        self.activeTpState = { hour12: h12, minute: endTotal % 60, period: per };
+      } else {
+        self.activeTpState = { hour12: 10, minute: 0, period: "AM" };
+      }
+
+      // Build Quick Presets (Smart durations if End Time + Start Time exists)
+      const $presets = $("#evTpPresets").empty();
+      if (isEnd && startParsed) {
+        const startMins = self.toMinutesSinceMidnight(startParsed);
+        [60, 90, 120, 180].forEach(function (addMins) {
+          const total = (startMins + addMins) % 1440;
+          const h24 = Math.floor(total / 60);
+          const m = total % 60;
+          const per = h24 >= 12 ? "PM" : "AM";
+          let h12 = h24 % 12;
+          if (h12 === 0) h12 = 12;
+          const tStr = self.formatTimeDisplay(h12, m, per);
+          const durLbl = addMins === 60 ? "+1 hr" : (addMins === 90 ? "+1.5 hrs" : (addMins === 120 ? "+2 hrs" : "+3 hrs"));
+          $presets.append('<button type="button" class="ev-tp-preset-btn" data-tp-preset="' + tStr + '">' + durLbl + " (" + tStr + ")</button>");
+        });
+      } else {
+        ["09:00 AM", "10:00 AM", "11:00 AM", "02:00 PM", "04:00 PM", "06:00 PM"].forEach(function (tStr) {
+          $presets.append('<button type="button" class="ev-tp-preset-btn" data-tp-preset="' + tStr + '">' + tStr + "</button>");
+        });
+      }
+
+      self.applyActiveTimeState();
+
+      const $pop = $("#evTimePickerPopover");
+      $pop.removeClass("ev-hidden");
+
+      const rect = $input[0].getBoundingClientRect();
+      const popW = $pop.outerWidth() || 310;
+      const popH = $pop.outerHeight() || 290;
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - popW - 12));
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const top = spaceBelow >= popH + 10 ? (rect.bottom + window.scrollY + 6) : Math.max(12, rect.top + window.scrollY - popH - 6);
+
+      $pop.css({ left: left + window.scrollX + "px", top: top + "px" });
+    },
+
     bindEventsOnce: function () {
       if (this.delegatedBound) return;
       this.delegatedBound = true;
@@ -1119,6 +1446,35 @@
         self.updateRepeatPreview();
       });
 
+      // Open visual Time Picker on click anywhere inside time picker box
+      $(document).on("click", ".ev-time-picker-input", function (e) {
+        e.stopPropagation();
+        self.openTimePickerFor($(this));
+      });
+
+      $(document).on("click", ".ev-picker-wrap", function (e) {
+        if ($(e.target).closest(".ev-picker-clear").length) return;
+        const $timeIn = $(this).find(".ev-time-picker-input");
+        if ($timeIn.length && e.target !== $timeIn[0]) {
+          e.stopPropagation();
+          self.openTimePickerFor($timeIn);
+        }
+      });
+
+      $(document).on("click", ".ev-picker-clear", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const sel = $(this).attr("data-clear-for");
+        if (!sel) return;
+        if (sel === "#evFieldRepeatUntil") {
+          self.setSingleDateValue(sel, "");
+          self.updateRepeatPreview();
+        } else {
+          $(sel).val("").trigger("change");
+          self.syncClearButtons();
+        }
+      });
+
       // Auto-sync Capacity -> Seats Left when adding new
       $(document).on("input", "#evFieldCapacity", function () {
         if (!$("#evFieldId").val()) {
@@ -1164,7 +1520,7 @@
         self.updateSharePreview();
       });
 
-      $(document).on("input change", "#evFieldHighlight, #evFieldMetaDesc, #evFieldDate, #evFieldLocation", function () {
+      $(document).on("input change", "#evFieldHighlight, #evFieldMetaDesc, #evFieldDate, #evFieldStartTime, #evFieldLocation", function () {
         self.updateSharePreview();
       });
 
@@ -1173,15 +1529,75 @@
         $(this).data("manual", String($(this).val() || "").trim() !== "");
       });
 
-      $(document).on("click", "#evShareCtaPills .ev-cta-pill", function () {
-        $("#evShareCtaPills .ev-cta-pill").removeClass("active");
-        $(this).addClass("active");
+      $(document).on("click", "#evShareResetCopyBtn", function () {
         $("#evShareMessageInput").removeData("manual");
         self.updateSharePreview();
       });
 
+      $(document).on("click", "#evShareCtaPills .ev-cta-pill", function () {
+        $("#evShareCtaPills .ev-cta-pill").removeClass("active");
+        $(this).addClass("active");
+        const ctaVal = $(this).attr("data-cta") || "";
+        if (ctaVal === "__custom__") {
+          $("#evShareCustomCtaWrap").removeClass("ev-hidden");
+          $("#evShareCustomCtaInput").focus();
+        } else {
+          $("#evShareCustomCtaWrap").addClass("ev-hidden");
+        }
+        $("#evShareMessageInput").removeData("manual");
+        self.updateSharePreview();
+      });
+
+      $(document).on("input", "#evShareCustomCtaInput", function () {
+        if ($("#evShareCtaPills .ev-cta-pill.active").attr("data-cta") !== "__custom__") {
+          $("#evShareCtaPills .ev-cta-pill").removeClass("active");
+          $("#evShareCustomCtaToggle").addClass("active");
+        }
+        $("#evShareMessageInput").removeData("manual");
+        self.updateSharePreview();
+      });
+
+      function applyCustomCtaPill() {
+        const val = String($("#evShareCustomCtaInput").val() || "").trim();
+        if (!val) {
+          self.notify("CTA Required", "Please type a custom CTA first.", "warning");
+          $("#evShareCustomCtaInput").focus();
+          return;
+        }
+        let $customSaved = $('#evShareCtaPills .ev-cta-pill[data-custom-saved="1"]');
+        if ($customSaved.length) {
+          $customSaved.attr("data-cta", val).text(val);
+        } else {
+          $customSaved = $('<button type="button" class="ev-cta-pill" data-custom-saved="1"></button>')
+            .attr("data-cta", val)
+            .text(val);
+          $("#evShareCustomCtaToggle").before($customSaved);
+        }
+        $("#evShareCtaPills .ev-cta-pill").removeClass("active");
+        $customSaved.addClass("active");
+        $("#evShareCustomCtaWrap").addClass("ev-hidden");
+        $("#evShareMessageInput").removeData("manual");
+        self.updateSharePreview();
+      }
+
+      $(document).on("click", "#evShareAddCustomCtaBtn", function () {
+        applyCustomCtaPill();
+      });
+
+      $(document).on("keydown", "#evShareCustomCtaInput", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          applyCustomCtaPill();
+        }
+      });
+
       $(document).on("click", "#evShareCopyLinkBtn", function () {
+        const $btn = $(this);
         self.copyTextToClipboard(self.getShareUrl(), "Event invitation link copied to clipboard.");
+        $btn.find("span").text("Copied!");
+        setTimeout(function () {
+          $btn.find("span").text("Copy Link");
+        }, 1800);
       });
 
       $(document).on("click", "#evShareCopyInviteBtn", function () {

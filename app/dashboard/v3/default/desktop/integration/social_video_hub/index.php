@@ -81,7 +81,7 @@ $isSvhActive = (defined('ENABLE_SOCIAL_VIDEO_HUB') && (ENABLE_SOCIAL_VIDEO_HUB =
         <div class="ev-card">
             <div class="ev-card-head">
                 <div>
-                    <h3 id="svhFormTitle">Add Social Video Reel</h3>
+                    <h3><i class="fi fi-rr-video-camera-alt"></i> <span id="svhFormTitle">Add Social Video Reel</span></h3>
                     <p>Tag an event/workshop and attach a vertical video link</p>
                 </div>
             </div>
@@ -157,7 +157,7 @@ $isSvhActive = (defined('ENABLE_SOCIAL_VIDEO_HUB') && (ENABLE_SOCIAL_VIDEO_HUB =
         <div class="ev-card">
             <div class="ev-card-head">
                 <div>
-                    <h3>Video Reels Library</h3>
+                    <h3><i class="fi fi-rr-play-alt"></i> Video Reels Library</h3>
                     <p>Published and draft social proof videos</p>
                 </div>
                 <div class="ev-filter-controls">

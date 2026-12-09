@@ -202,8 +202,9 @@ if (!in_array($currentUserType, ['administrator', 'operator'])) {
                     <div class="v3-card-body">
                         <div class="v3-theme-color-wrap">
                             <div class="v3-theme-picker-group">
-                                <input type="color" id="configThemeColorPicker" value="#4f46e5" class="v3-color-picker-input">
-                                <input type="text" id="configThemeColorInput" name="site_theme_color" value="#4f46e5" class="v3-form-input v3-color-hex-input">
+                                <?php $currentSiteTheme = defined('SITE_THEME_COLOUR') && trim((string)SITE_THEME_COLOUR) !== '' ? trim((string)SITE_THEME_COLOUR) : '#4f46e5'; ?>
+                                <input type="color" id="configThemeColorPicker" value="<?php echo htmlspecialchars($currentSiteTheme); ?>" class="v3-color-picker-input">
+                                <input type="text" id="configThemeColorInput" name="site_theme_color" value="<?php echo htmlspecialchars($currentSiteTheme); ?>" class="v3-form-input v3-color-hex-input">
                             </div>
 
                             <!-- Color Presets -->

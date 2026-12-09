@@ -210,7 +210,6 @@ if (!function_exists('evRenderDualSubmenu')) {
         ['href' => '/dashboard/appearance/?type=themes', 'icon' => 'fi fi-rr-palette', 'label' => 'Themes', 'active' => ($isAppearAny && ($typeParam === 'themes' || $typeParam === ''))],
         ['href' => '/dashboard/appearance/?type=menu', 'icon' => 'fi fi-rr-list', 'label' => 'Menus', 'active' => ($isAppearAny && $typeParam === 'menu')],
         ['href' => '/dashboard/appearance/?type=sliders', 'icon' => 'fi fi-rr-images', 'label' => 'Sliders & Banners', 'active' => ($isAppearAny && $typeParam === 'sliders')],
-        ['href' => '/dashboard/website-setup/', 'icon' => 'fi fi-rr-sparkles', 'label' => 'Website Setup', 'active' => (strpos($currentUrl, '/website-setup') !== false)],
     ]);
     ?>
 </li>

@@ -115,7 +115,7 @@
         <div class="ev-card ev-chart-wide">
             <div class="ev-card-head">
                 <div>
-                    <h3>Registrations &amp; Revenue Trend</h3>
+                    <h3><i class="fi fi-rr-chart-histogram"></i> Registrations &amp; Revenue Trend</h3>
                     <p>Ticket volume and confirmed collections over the selected timeframe</p>
                 </div>
             </div>
@@ -127,7 +127,7 @@
         <div class="ev-card ev-chart-side">
             <div class="ev-card-head">
                 <div>
-                    <h3>Events by Category</h3>
+                    <h3><i class="fi fi-rr-chart-pie-alt"></i> Events by Category</h3>
                     <p>Distribution across scheduled &amp; published tracks</p>
                 </div>
             </div>
@@ -143,7 +143,7 @@
         <div class="ev-card">
             <div class="ev-card-head">
                 <div>
-                    <h3>Upcoming &amp; Featured Events</h3>
+                    <h3><i class="fi fi-rr-calendar-star"></i> Upcoming &amp; Featured Events</h3>
                     <p>Next scheduled gatherings and live seat inventory</p>
                 </div>
                 <a href="/dashboard/events/" class="ev-link-more">View All <i class="fi fi-rr-angle-small-right"></i></a>
@@ -172,7 +172,7 @@
         <div class="ev-card">
             <div class="ev-card-head">
                 <div>
-                    <h3>Recent Ticket Bookings</h3>
+                    <h3><i class="fi fi-rr-ticket"></i> Recent Ticket Bookings</h3>
                     <p>Latest registrations and payment states</p>
                 </div>
                 <a href="/dashboard/events/bookings/" class="ev-link-more">View All <i class="fi fi-rr-angle-small-right"></i></a>
