@@ -2715,13 +2715,13 @@ input[type="text"]:not(.kanban-search-input):not(.integration-search-input):not(
     .v3-form-control
   ):not(.v3-form-input):not(.v3-tag-inner-input):not(.wf-field-ph-input):not(.editor-workflow-name-input):not(
     .ev-date-input
-  ):not(.ev-permalink-input):not(.ev-input):not(.ev-search-input):not(.tm-input):not(.v3-mn-input):not(.v3-sl-input),
-input[type="number"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
+  ):not(.ev-permalink-input):not(.ev-input):not(.ev-search-input):not(.tm-input):not(.v3-mn-input):not(.v3-sl-input):not(.v3-cp-input),
+input[type="number"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input):not(.v3-cp-input),
 input[type="email"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
 input[type="tel"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
 input[type="password"]:not(.v3-form-control):not(.v3-form-input):not(.ev-input),
 select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-input):not(.tm-select):not(.v3-tb-select):not(.monthselect):not(.yearselect):not(.v3-mn-select):not(.v3-sl-select),
-textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input):not(.v3-sl-textarea) {
+textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input):not(.v3-sl-textarea):not(.v3-cp-textarea) {
   width: 100% !important;
   height: 36px !important;
   background: #ffffff;
@@ -2738,7 +2738,7 @@ select:not(.v3-form-control):not(.v3-form-select):not(.ev-select-sm):not(.ev-inp
   padding-right: 30px !important;
 }
 
-textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input):not(.v3-sl-textarea) {
+textarea:not(.v3-form-control):not(.v3-form-textarea):not(.ev-input):not(.v3-sl-textarea):not(.v3-cp-textarea) {
   height: auto !important;
   min-height: 80px !important;
   padding: 8px 10px !important;
