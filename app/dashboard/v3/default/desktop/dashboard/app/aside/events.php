@@ -222,46 +222,25 @@ if (file_exists($waAsideFile)) {
 }
 ?>
 
-<?php if ($isAdmin) { ?>
+<?php if ($isAdmin || $userRole === 'digital_marketing') { ?>
     <!-- 4. SYSTEM & SETTINGS -->
     <li class="header-section-name">
         <p>System &amp; Settings<span>Team, Integrations &amp; Config</span></p>
     </li>
 
-    <li <?php echo ($isUsersAny ? 'class="active"' : ''); ?> data-aside-nav="users">
-        <a href="/dashboard/users/"><i class="fi fi-rr-user"></i> Team &amp; Users</a>
-        <?php
-        echo evRenderDualSubmenu([
-            ['href' => '/dashboard/users/', 'icon' => 'fi fi-rr-users', 'label' => 'Staff Directory', 'active' => $isUsersAny],
-        ]);
-        ?>
-    </li>
+    <?php if ($isAdmin) { ?>
+        <li <?php echo ($isUsersAny ? 'class="active"' : ''); ?> data-aside-nav="users">
+            <a href="/dashboard/users/"><i class="fi fi-rr-user"></i> Team &amp; Users</a>
+            <?php
+            echo evRenderDualSubmenu([
+                ['href' => '/dashboard/users/', 'icon' => 'fi fi-rr-users', 'label' => 'Staff Directory', 'active' => $isUsersAny],
+            ]);
+            ?>
+        </li>
+    <?php } ?>
 
-    <li <?php echo (($isIntegrAny && !$isSvhAny) ? 'class="active"' : ''); ?> data-aside-nav="integrations">
-        <a href="/dashboard/integration/"><i class="fi fi-rr-plug-alt"></i> Integrations</a>
-        <?php
-        echo evRenderDualSubmenu([
-            ['href' => '/dashboard/integration/', 'icon' => 'fi fi-rr-apps-add', 'label' => 'All Plugins & Channels', 'active' => (strpos($currentUrl, '/integration') !== false && strpos($currentUrl, '/workflows') === false && !$isSvhAny && !$isSettingAny)],
-            ['href' => '/dashboard/integration/social_video_hub/', 'icon' => 'fi fi-rr-play-alt', 'label' => 'Social Video Hub', 'active' => (strpos($currentUrl, '/integration/social_video_hub') !== false)],
-            ['href' => '/dashboard/workflows/', 'icon' => 'fi fi-rr-code-branch', 'label' => 'Automation Workflows', 'active' => (strpos($currentUrl, '/workflows') !== false)],
-            ['href' => '/dashboard/integration/webhooks/', 'icon' => 'fi fi-rr-plug-connection', 'label' => 'CRM Webhooks', 'active' => (strpos($currentUrl, '/integration/webhooks') !== false)],
-        ]);
-        ?>
-    </li>
-
-    <li <?php echo ($isSettingAny ? 'class="active"' : ''); ?> data-aside-nav="settings">
-        <a href="/dashboard/setting/"><i class="fi fi-rr-settings"></i> Settings</a>
-        <?php
-        echo evRenderDualSubmenu([
-            ['href' => '/dashboard/setting/', 'icon' => 'fi fi-rr-settings-sliders', 'label' => 'Brand & General', 'active' => (strpos($currentUrl, '/setting') !== false && strpos($currentUrl, '/payments') === false && strpos($currentUrl, '/banking') === false)],
-            ['href' => '/dashboard/setting/payments/', 'icon' => 'fi fi-rr-credit-card', 'label' => 'Payment Gateways', 'active' => (strpos($currentUrl, '/setting/payments') !== false)],
-            ['href' => '/dashboard/setting/banking/', 'icon' => 'fi fi-rr-bank', 'label' => 'Bank Accounts & UPI', 'active' => (strpos($currentUrl, '/setting/banking') !== false)],
-            ['href' => '/dashboard/integration/razorpay/', 'icon' => 'fi fi-rr-key', 'label' => 'Razorpay Config', 'active' => (strpos($currentUrl, '/integration/razorpay') !== false)],
-            ['href' => '/dashboard/integration/cashfree/', 'icon' => 'fi fi-rr-shield-check', 'label' => 'Cashfree Config', 'active' => (strpos($currentUrl, '/integration/cashfree') !== false)],
-            ['href' => '/dashboard/integration/phonepe/', 'icon' => 'fi fi-rr-mobile-notch', 'label' => 'PhonePe Config', 'active' => (strpos($currentUrl, '/integration/phonepe') !== false)],
-            ['href' => '/dashboard/integration/payu/', 'icon' => 'fi fi-rr-receipt', 'label' => 'PayU / Instamojo / More', 'active' => (strpos($currentUrl, '/integration/payu') !== false)],
-            ['href' => '/dashboard/domains/', 'icon' => 'fi fi-rr-globe', 'label' => 'Custom Domains', 'active' => (strpos($currentUrl, '/domains') !== false)],
-        ]);
-        ?>
-    </li>
+    <?php
+    $v3SystemSkipHeader = true;
+    require_once __DIR__ . '/system_section.php';
+    ?>
 <?php } ?>

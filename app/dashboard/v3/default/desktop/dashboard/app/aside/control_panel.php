@@ -153,7 +153,8 @@ if (isset($connection) && $connection && $siteId > 0) {
     <a href="/dashboard/configurations/"><i class="fi fi-rr-settings-sliders"></i> Configurations</a>
 </li>
 
-<li <?php echo ($isSettingsActive ? 'class="active"' : ''); ?>>
-    <a href="/dashboard/setting/"><i class="fi fi-rr-settings"></i> System Settings</a>
-</li>
+<?php
+$v3SystemSkipHeader = true;
+require_once __DIR__ . '/system_section.php';
+?>
 <?php } ?>

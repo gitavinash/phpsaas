@@ -18,10 +18,26 @@
   window.V3Integration = {
     activeCategory: "all",
     searchQuery: "",
+    installedStatus: "all",
+    installedCategory: "all",
+    installedQuery: "",
+    marketplaceCategory: "all",
+    marketplaceQuery: "",
+    pluginsCatalog: [],
     eventsBound: false,
 
+    esc: function (str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    },
+
     init: function () {
-      this.initHub();
+      this.initInstalledHub();
+      this.initMarketplaceHub();
       this.initPluginForms();
       this.initFacebookPagesOverview();
       this.initFacebookPageForms();
@@ -34,98 +50,281 @@
       }
     },
 
+    getBrandBoxClass: function (slug) {
+      const map = {
+        facebook: "brand-facebook",
+        google_ads: "brand-google",
+        web_forms: "brand-web-forms",
+        social_video_hub: "brand-web-forms",
+        whatsapp_web: "brand-whatsapp",
+        smtp: "brand-smtp",
+        razorpay: "brand-razorpay",
+        phonepe: "brand-phonepe",
+        cashfree: "brand-cashfree",
+        payu: "brand-payu",
+        instamojo: "brand-instamojo",
+        sabpaisa: "brand-sabpaisa",
+        worldline: "brand-worldline",
+        phi_commerce: "brand-phicommerce",
+        upi: "brand-upi",
+        webhooks: "brand-webhooks",
+        workflows: "brand-workflows",
+      };
+      return map[slug] || "brand-web-forms";
+    },
+
+    renderBrandInner: function (plugin) {
+      const slug = plugin.slug || "";
+      const wideSlugs = ["cashfree", "payu", "instamojo", "sabpaisa", "worldline", "phi_commerce"];
+      if (plugin.icon_url) {
+        const cls = wideSlugs.includes(slug) ? ' class="brand-logo-wide"' : "";
+        return '<img src="' + this.esc(plugin.icon_url) + '" alt="' + this.esc(plugin.title) + '"' + cls + ">";
+      }
+      if (slug === "social_video_hub") {
+        return '<i class="fi fi-rr-play-alt"></i>';
+      }
+      if (slug === "workflows") {
+        return '<i class="fi fi-rr-workflow"></i>';
+      }
+      return '<i class="fi fi-rr-plug-connection"></i>';
+    },
+
     // -------------------------------------------------------------
-    // 1. Integration Hub Main Listing Page
+    // 1A. Default Overview — Installed Plugins List (/dashboard/integration/)
     // -------------------------------------------------------------
-    initHub: function () {
-      const $app = $("#integrationApp");
+    initInstalledHub: function () {
+      const $app = $("#integrationInstalledApp");
       if (!$app.length) return;
 
-      this.activeCategory = "all";
-      this.searchQuery = "";
-      $("#integrationSearchInput").val("");
-      this.updateTabCounts();
-      this.filterCards();
-      
-      // Initialize card action visibility based on initial checkbox states
+      this.installedStatus = "all";
+      this.installedCategory = "all";
+      this.installedQuery = "";
+      $("#installedSearchInput").val("");
+      $("#installedCategoryFilter").val("all");
+      $("#installedStatusTabs .ev-tab-btn").removeClass("active").filter('[data-status="all"]').addClass("active");
+
+      this.fetchPluginsCatalog();
+    },
+
+    // -------------------------------------------------------------
+    // 1B. Marketplace — Add New Plugins (/dashboard/integration/add/)
+    // -------------------------------------------------------------
+    initMarketplaceHub: function () {
+      const $app = $("#integrationMarketplaceApp");
+      if (!$app.length) return;
+
+      this.marketplaceCategory = "all";
+      this.marketplaceQuery = "";
+      $("#marketplaceSearchInput").val("");
+      $("#marketplaceCategoryTabs .integration-cat-tab").removeClass("active").filter('[data-category="all"]').addClass("active");
+
+      this.fetchPluginsCatalog();
+    },
+
+    fetchPluginsCatalog: function () {
       const self = this;
-      $(".integration-card").each(function () {
-        const $card = $(this);
-        const isChecked = $card.find(".integration-active-toggle").is(":checked");
-        self.updateCardActionState($card, isChecked);
+      $.ajax({
+        url: "/api/v3/integration/",
+        method: "GET",
+        dataType: "json",
+        success: function (res) {
+          if (res && res.status === "success" && Array.isArray(res.plugins)) {
+            self.pluginsCatalog = res.plugins;
+            self.syncAllAsidePluginStates(res.plugins);
+            self.renderInstalledList();
+            self.renderMarketplaceGrid();
+          }
+        },
+        error: function () {
+          if ($("#installedPluginsList").length) {
+            $("#installedPluginsList").html(
+              '<div class="integration-list-loading"><i class="fi fi-rr-exclamation"></i><h4>Unable to load plugins</h4><p>Please refresh to try again.</p></div>'
+            );
+          }
+          if ($("#marketplacePluginsGrid").length) {
+            $("#marketplacePluginsGrid").html(
+              '<div class="integration-list-loading integration-grid-loading"><i class="fi fi-rr-exclamation"></i><h4>Unable to load Marketplace</h4><p>Please refresh to try again.</p></div>'
+            );
+          }
+        },
+      });
+    },
+
+    renderInstalledList: function () {
+      const $list = $("#installedPluginsList");
+      if (!$list.length) return;
+
+      const self = this;
+      const installed = (this.pluginsCatalog || []).filter(function (p) {
+        return !!p.is_installed;
       });
 
-      this.loadHubStatus();
-    },
+      const filtered = installed.filter(function (p) {
+        if (self.installedStatus === "active" && !p.is_active) return false;
+        if (self.installedStatus === "inactive" && p.is_active) return false;
+        if (self.installedCategory !== "all" && p.category !== self.installedCategory) return false;
+        if (self.installedQuery) {
+          const hay = [p.title, p.description, p.category_name, (p.features || []).join(" ")].join(" ").toLowerCase();
+          if (!hay.includes(self.installedQuery)) return false;
+        }
+        return true;
+      });
 
-    updateTabCounts: function () {
-      const countAll = $(".integration-card").length;
-      const countLeadgen = $('.integration-card[data-category="leadgen"]').length;
-      const countContent = $('.integration-card[data-category="content"]').length;
-      const countMessaging = $('.integration-card[data-category="messaging"]').length;
-      const countPayments = $('.integration-card[data-category="payments"]').length;
-      const countDeveloper = $('.integration-card[data-category="developer"]').length;
-
-      if (countAll > 0) $("#countAll").text(countAll);
-      if (countLeadgen > 0) $("#countLeadgen").text(countLeadgen);
-      if (countContent >= 0) $("#countContent").text(countContent);
-      if (countMessaging > 0) $("#countMessaging").text(countMessaging);
-      if (countPayments > 0) $("#countPayments").text(countPayments);
-      if (countDeveloper > 0) $("#countDeveloper").text(countDeveloper);
-    },
-
-    updateCardActionState: function ($card, isActive) {
-      const $status = $card.find(".integration-status-pill");
-      const $btn = $card.find(".btn-integration-primary, .btn-integration-outline");
-      if (isActive) {
-        $card.removeClass("is-disabled").addClass("is-active-card");
-        $status.removeClass("is-idle").addClass("is-active");
-        $status.find(".status-text").text("Active");
-        $btn.removeClass("btn-integration-outline").addClass("btn-integration-primary");
-      } else {
-        $card.removeClass("is-active-card").addClass("is-disabled");
-        $status.removeClass("is-active").addClass("is-idle");
-        $status.find(".status-text").text("Disabled");
-        $btn.removeClass("btn-integration-primary").addClass("btn-integration-outline");
+      if (!filtered.length) {
+        const isFiltered = self.installedStatus !== "all" || self.installedCategory !== "all" || self.installedQuery !== "";
+        const msg = isFiltered
+          ? "No installed plugins match your current filter or search."
+          : "No plugins are currently active or configured on this workspace.";
+        $list.html(
+          '<div class="integration-list-loading">' +
+            '<i class="fi fi-rr-plug-connection"></i>' +
+            "<h4>No Matching Installed Plugins</h4>" +
+            "<p>" + self.esc(msg) + "</p>" +
+            '<a href="/dashboard/integration/add/" class="btn-integration-primary"><i class="fi fi-rr-add"></i><span>Browse Marketplace</span></a>' +
+          "</div>"
+        );
+        return;
       }
+
+      const rowsHtml = filtered
+        .map(function (p) {
+          const isActive = !!p.is_active;
+          const statusCls = isActive ? "is-active" : "is-idle";
+          const statusWord = isActive ? "Active" : "Inactive";
+          const subStatus = isActive ? (p.status_label || "Connected") : (p.is_configured ? "Configured · Paused" : "Paused");
+
+          const toggleBtn = isActive
+            ? '<button type="button" class="btn-int-toggle is-deactivate" data-slug="' + self.esc(p.slug) + '" data-key="' + self.esc(p.toggle_key) + '" data-next="0">Deactivate</button>'
+            : '<button type="button" class="btn-int-toggle is-activate" data-slug="' + self.esc(p.slug) + '" data-key="' + self.esc(p.toggle_key) + '" data-next="1">Activate</button>';
+
+          return (
+            '<div class="integration-list-row ' + (isActive ? "is-active-row" : "is-disabled") + '" data-slug="' + self.esc(p.slug) + '">' +
+              '<div class="integration-list-plugin">' +
+                '<div class="integration-brand-logo ' + self.getBrandBoxClass(p.slug) + '">' + self.renderBrandInner(p) + "</div>" +
+                '<div class="integration-list-info">' +
+                  '<div class="integration-list-title-row">' +
+                    '<h3 class="integration-list-title">' + self.esc(p.title) + "</h3>" +
+                    '<span class="integration-min-cat">' + self.esc(p.category_name || p.category) + "</span>" +
+                  "</div>" +
+                  '<p class="integration-list-desc">' + self.esc(p.description) + "</p>" +
+                "</div>" +
+              "</div>" +
+              '<div class="integration-list-status-col">' +
+                '<span class="integration-min-status ' + statusCls + '"><span class="integration-min-dot"></span>' + statusWord + "</span>" +
+                '<span class="integration-list-substatus">' + self.esc(subStatus) + "</span>" +
+              "</div>" +
+              '<div class="integration-list-actions">' +
+                '<a href="' + self.esc(p.config_url) + '" class="ev-btn ev-btn-ghost btn-int-mini">Configure</a>' +
+                toggleBtn +
+              "</div>" +
+            "</div>"
+          );
+        })
+        .join("");
+
+      $list.html(rowsHtml);
+    },
+
+    renderMarketplaceGrid: function () {
+      const $grid = $("#marketplacePluginsGrid");
+      if (!$grid.length) return;
+
+      const self = this;
+      const filtered = (this.pluginsCatalog || []).filter(function (p) {
+        if (self.marketplaceCategory !== "all" && p.category !== self.marketplaceCategory) return false;
+        if (self.marketplaceQuery) {
+          const hay = [p.title, p.description, p.category_name, (p.features || []).join(" ")].join(" ").toLowerCase();
+          if (!hay.includes(self.marketplaceQuery)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        $grid.html(
+          '<div class="integration-list-loading integration-grid-loading">' +
+            '<i class="fi fi-rr-search"></i>' +
+            "<h4>No Plugins Found</h4>" +
+            "<p>Try another keyword or clear your category filter to explore all plugins.</p>" +
+          "</div>"
+        );
+        return;
+      }
+
+      const cardsHtml = filtered
+        .map(function (p) {
+          const isActive = !!p.is_active;
+          const isInstalled = !!p.is_installed;
+          const statePillCls = isActive ? "is-active" : (isInstalled ? "is-installed" : "is-available");
+          const statePillText = isActive ? "Active" : (isInstalled ? "Installed" : "Available");
+
+          const chips = (p.features || []).slice(0, 3)
+            .map(function (f) {
+              return '<span class="feature-chip"><i class="fi fi-rr-check"></i> ' + self.esc(f) + "</span>";
+            })
+            .join("");
+
+          const actionHtml = isActive
+            ? '<a href="' + self.esc(p.config_url) + '" class="btn-integration-primary"><span>Configure</span><i class="fi fi-rr-arrow-small-right"></i></a>'
+            : '<button type="button" class="btn-int-toggle is-activate" data-slug="' + self.esc(p.slug) + '" data-key="' + self.esc(p.toggle_key) + '" data-next="1">' +
+                '<i class="fi fi-rr-add"></i><span>' + (p.is_payment_gateway ? "Switch &amp; Activate" : (isInstalled ? "Activate" : "Install &amp; Activate")) + "</span>" +
+              "</button>";
+
+          return (
+            '<div class="integration-card ' + (isActive ? "is-active-card" : "is-disabled") + '" data-category="' + self.esc(p.category) + '" data-slug="' + self.esc(p.slug) + '">' +
+              '<div class="integration-card-header">' +
+                '<div class="integration-brand-logo ' + self.getBrandBoxClass(p.slug) + '">' + self.renderBrandInner(p) + "</div>" +
+                '<div class="integration-header-text">' +
+                  '<h3 class="integration-title">' + self.esc(p.title) + "</h3>" +
+                  '<span class="integration-card-pill">' + self.esc(p.category_name || p.category) + "</span>" +
+                "</div>" +
+                '<span class="integration-market-state-pill ' + statePillCls + '">' + statePillText + "</span>" +
+              "</div>" +
+              '<div class="integration-card-body">' +
+                '<p class="integration-desc">' + self.esc(p.description) + "</p>" +
+                (chips ? '<div class="integration-feature-chips">' + chips + "</div>" : "") +
+              "</div>" +
+              '<div class="integration-card-footer">' +
+                '<div class="integration-status-pill ' + (isActive ? "is-active" : "is-idle") + '">' +
+                  '<span class="status-pulse-dot"></span>' +
+                  '<span class="status-text">' + self.esc(isActive ? (p.status_label || "Active") : "Not Active") + "</span>" +
+                "</div>" +
+                '<div class="integration-card-actions">' + actionHtml + "</div>" +
+              "</div>" +
+            "</div>"
+          );
+        })
+        .join("");
+
+      $grid.html(cardsHtml);
+    },
+
+    syncAllAsidePluginStates: function (plugins) {
+      const self = this;
+      (plugins || []).forEach(function (plugin) {
+        self.updateAsidePluginState(plugin.slug, !!plugin.is_active, plugin.has_connected_device);
+      });
     },
 
     updateAsidePluginState: function (slug, isActive, hasConnected) {
-      if (slug === "whatsapp_web") {
-        let isDeviceConnected = hasConnected;
-        if (isDeviceConnected === undefined) {
-          const $waCard = $('.integration-card[data-slug="whatsapp_web"]');
-          if ($waCard.length) {
-            isDeviceConnected = $waCard.attr("data-connected") === "1" || $waCard.data("connected") === true;
-          }
-        }
-        if (isActive && isDeviceConnected === false) {
-          isActive = false;
-        }
-      }
-
       const $asideItems = $('[data-aside-plugin="' + slug + '"]');
-      const $asideAvailable = $('[data-aside-plugin="' + slug + '_available"]');
       if (isActive) {
-        $asideItems.removeClass("plugin-item-disabled is-hidden").addClass("plugin-item-active").show();
-        $asideItems.find(".aside-plugin-status-pill").removeClass("is-idle").addClass("is-active").text("Active");
-        $asideAvailable.addClass("is-hidden").hide();
+        if (slug === "whatsapp_web" && hasConnected === false) {
+          $asideItems.filter(".aside-setting-plugin").removeClass("plugin-item-disabled is-hidden").addClass("plugin-item-active");
+        } else {
+          $asideItems.removeClass("plugin-item-disabled is-hidden").addClass("plugin-item-active");
+        }
       } else {
-        $asideItems.removeClass("plugin-item-active").addClass("plugin-item-disabled is-hidden").hide();
-        $asideAvailable.removeClass("is-hidden").show();
+        $asideItems.removeClass("plugin-item-active").addClass("plugin-item-disabled is-hidden");
       }
 
-      // Live update counts
-      const activeCount = $("#asidePluginsActivePanel .aside-plugin-item.plugin-item-active:not(.is-hidden)").length;
-      const availCount = $("#asidePluginsAvailablePanel .aside-plugin-item:not(.is-hidden)").length;
-      if ($("#asideActivePluginBadge").length) {
-        $("#asideActivePluginBadge").text(activeCount + " Active");
-      }
-      if ($("#asideTabActiveCount").length) {
-        $("#asideTabActiveCount").text(activeCount);
-      }
-      if ($("#asideTabAvailableCount").length) {
-        $("#asideTabAvailableCount").text(availCount);
+      const activeSettingCount = $('.aside-setting-plugin.plugin-item-active:not(.is-hidden)').length;
+      const $dividers = $('[data-aside-plugins-divider]');
+      if ($dividers.length) {
+        if (activeSettingCount > 0) {
+          $dividers.removeClass("is-hidden");
+        } else {
+          $dividers.addClass("is-hidden");
+        }
       }
     },
 
@@ -144,6 +343,11 @@
         success: function (res) {
           if (res && res.status === "success") {
             self.updateAsidePluginState(slug, !!res.is_active, res.has_connected_device);
+            if (Array.isArray(res.deactivated_slugs)) {
+              res.deactivated_slugs.forEach(function (deactSlug) {
+                self.updateAsidePluginState(deactSlug, false);
+              });
+            }
             self.showToast(res.msg || (isActive ? "Integration activated" : "Integration deactivated"), "success");
             if (typeof callback === "function") callback(true, res);
           } else {
@@ -158,162 +362,57 @@
       });
     },
 
-    loadHubStatus: function () {
-      const self = this;
-      $.ajax({
-        url: "/api/v3/integration/",
-        method: "GET",
-        dataType: "json",
-        success: function (res) {
-          if (res && res.status === "success" && Array.isArray(res.plugins)) {
-            res.plugins.forEach(function (plugin) {
-              const $card = $('.integration-card[data-slug="' + plugin.slug + '"]');
-              const isActive = !!plugin.is_active;
-              if ($card.length) {
-                const $toggle = $card.find(".integration-active-toggle");
-                if ($toggle.length) {
-                  $toggle.prop("checked", isActive);
-                }
-                self.updateCardActionState($card, isActive);
-              }
-              self.updateAsidePluginState(plugin.slug, isActive);
-            });
-          }
-        },
-      });
-    },
-
     bindGlobalEvents: function () {
       const self = this;
 
-      // Category Tabs Switching
-      $(document).on("click", ".integration-cat-tab", function () {
-        $(".integration-cat-tab").removeClass("active");
+      // Installed Plugins — Status Tabs
+      $(document).on("click", "#installedStatusTabs .ev-tab-btn", function () {
+        $("#installedStatusTabs .ev-tab-btn").removeClass("active");
         $(this).addClass("active");
-        self.activeCategory = $(this).data("category") || "all";
-        self.filterCards();
+        self.installedStatus = $(this).attr("data-status") || "all";
+        self.renderInstalledList();
       });
 
-      // Interactive Real-Time Search
-      $(document).on("input keyup", "#integrationSearchInput", function () {
-        self.searchQuery = $(this).val().toLowerCase().trim();
-        self.filterCards();
+      // Installed Plugins — Category Select & Live Search
+      $(document).on("change", "#installedCategoryFilter", function () {
+        self.installedCategory = $(this).val() || "all";
+        self.renderInstalledList();
       });
 
-      const paymentGateways = [
-        "razorpay",
-        "instamojo",
-        "sabpaisa",
-        "phonepe",
-        "worldline",
-        "payu",
-        "phi_commerce",
-        "cashfree"
-      ];
+      $(document).on("input keyup", "#installedSearchInput", function () {
+        self.installedQuery = ($(this).val() || "").toLowerCase().trim();
+        self.renderInstalledList();
+      });
 
-      // Instant Active/Inactive Toggle Switch
-      $(document).on("change", ".integration-active-toggle", function () {
-        const $toggle = $(this);
-        const $card = $toggle.closest(".integration-card");
-        const slug = $toggle.data("slug");
-        const key = $toggle.data("key");
-        const isChecked = $toggle.is(":checked");
-        const isPg = paymentGateways.includes(slug);
+      // Marketplace — Category Tabs & Live Search
+      $(document).on("click", "#marketplaceCategoryTabs .integration-cat-tab", function () {
+        $("#marketplaceCategoryTabs .integration-cat-tab").removeClass("active");
+        $(this).addClass("active");
+        self.marketplaceCategory = $(this).attr("data-category") || "all";
+        self.renderMarketplaceGrid();
+      });
 
-        // Optimistic UI updates
-        self.updateCardActionState($card, isChecked);
-        if (slug === "whatsapp_web") {
-          const isCardConn = $card.attr("data-connected") === "1" || $card.data("connected") === true;
-          self.updateAsidePluginState(slug, isChecked, isCardConn);
-        } else {
-          self.updateAsidePluginState(slug, isChecked);
-        }
+      $(document).on("input keyup", "#marketplaceSearchInput", function () {
+        self.marketplaceQuery = ($(this).val() || "").toLowerCase().trim();
+        self.renderMarketplaceGrid();
+      });
 
-        // If activating a payment gateway, deactivate all other payment gateways
-        if (isChecked && isPg) {
-          paymentGateways.forEach(function (otherSlug) {
-            if (otherSlug !== slug) {
-              const $otherCard = $('.integration-card[data-slug="' + otherSlug + '"]');
-              if ($otherCard.length) {
-                $otherCard.find(".integration-active-toggle").prop("checked", false);
-                self.updateCardActionState($otherCard, false);
-              }
-              self.updateAsidePluginState(otherSlug, false);
-            }
-          });
-        }
+      // Activate / Deactivate / Install CTA Button (Installed List & Marketplace)
+      $(document).on("click", ".btn-int-toggle", function (e) {
+        e.preventDefault();
+        const $btn = $(this);
+        const slug = $btn.attr("data-slug") || "";
+        const key = $btn.attr("data-key") || "";
+        const nextActive = $btn.attr("data-next") === "1";
+        if (!slug) return;
 
-        $toggle.prop("disabled", true);
-
-        $.ajax({
-          url: "/api/v3/integration/",
-          method: "POST",
-          data: JSON.stringify({
-            plugin_slug: slug,
-            toggle_key: key,
-            is_active: isChecked ? 1 : 0,
-          }),
-          contentType: "application/json",
-          dataType: "json",
-          success: function (res) {
-            $toggle.prop("disabled", false);
-            if (res && res.status === "success") {
-              if (slug === "whatsapp_web" && res.has_connected_device !== undefined) {
-                $card.attr("data-connected", res.has_connected_device ? "1" : "0");
-                self.updateAsidePluginState(slug, isChecked, !!res.has_connected_device);
-              }
-              // Ensure any deactivated slugs returned by API are synced
-              if (Array.isArray(res.deactivated_slugs)) {
-                res.deactivated_slugs.forEach(function (deactSlug) {
-                  const $deactCard = $('.integration-card[data-slug="' + deactSlug + '"]');
-                  if ($deactCard.length) {
-                    $deactCard.find(".integration-active-toggle").prop("checked", false);
-                    self.updateCardActionState($deactCard, false);
-                  }
-                  self.updateAsidePluginState(deactSlug, false);
-                });
-              }
-              self.showToast(res.msg || (isChecked ? "Integration activated" : "Integration deactivated"), "success");
-            } else {
-              // Rollback
-              $toggle.prop("checked", !isChecked);
-              self.updateCardActionState($card, !isChecked);
-              self.updateAsidePluginState(slug, !isChecked);
-              self.showToast(res.msg || "Failed to update integration state", "error");
-            }
-          },
-          error: function () {
-            // Rollback
-            $toggle.prop("disabled", false);
-            $toggle.prop("checked", !isChecked);
-            self.updateCardActionState($card, !isChecked);
-            self.updateAsidePluginState(slug, !isChecked);
-            self.showToast("Network error communicating with integrations API", "error");
-          },
+        $btn.prop("disabled", true);
+        self.togglePlugin(slug, key, nextActive, function (ok) {
+          $btn.prop("disabled", false);
+          if (ok) {
+            self.fetchPluginsCatalog();
+          }
         });
-      });
-    },
-
-    filterCards: function () {
-      const self = this;
-      let visibleCount = 0;
-
-      $(".integration-card").each(function () {
-        const $card = $(this);
-        const cardCat = $card.data("category") || "";
-        const title = $card.find(".integration-title, .integration-meta h3").text().toLowerCase();
-        const desc = $card.find(".integration-desc").text().toLowerCase();
-        const tag = $card.find(".integration-tag, .integration-card-pill, .integration-feature-chips").text().toLowerCase();
-
-        const matchesCat = self.activeCategory === "all" || cardCat === self.activeCategory;
-        const matchesSearch = !self.searchQuery || title.includes(self.searchQuery) || desc.includes(self.searchQuery) || tag.includes(self.searchQuery);
-
-        if (matchesCat && matchesSearch) {
-          $card.show();
-          visibleCount++;
-        } else {
-          $card.hide();
-        }
       });
     },
 

@@ -126,6 +126,38 @@ if ($method === 'GET') {
         $svhCount = (int)($svhRow['cnt'] ?? 0);
     }
 
+    // Check API/Credential configuration map per plugin
+    $pgConfiguredMap = [
+        'razorpay'     => !empty($configMap['razorpay_key_id']),
+        'instamojo'    => !empty($configMap['instamojo_api_key']),
+        'sabpaisa'     => !empty($configMap['sabpaisa_client_code']),
+        'phonepe'      => !empty($configMap['phonepe_merchant_id']),
+        'worldline'    => !empty($configMap['worldline_merchant_code']),
+        'payu'         => !empty($configMap['payu_merchant_key']),
+        'phi_commerce' => !empty($configMap['phi_commerce_merchant_id']),
+        'cashfree'     => !empty($configMap['cashfree_app_id']),
+    ];
+
+    $iconUrlMap = [
+        'facebook'         => '/app/dashboard/v3/default/desktop/assets/images/integration/facebook.svg',
+        'google_ads'       => '/app/dashboard/v3/default/desktop/assets/images/integration/google_ads.svg',
+        'web_forms'        => '/app/dashboard/v3/default/desktop/assets/images/integration/web_forms.svg',
+        'whatsapp_web'     => '/app/dashboard/v3/default/desktop/assets/images/integration/whatsapp.svg',
+        'smtp'             => '/app/dashboard/v3/default/desktop/assets/images/integration/smtp.svg',
+        'razorpay'         => '/app/dashboard/v3/default/desktop/assets/images/integration/razorpay.svg',
+        'instamojo'        => '/app/dashboard/v3/default/desktop/assets/images/integration/instamojo.png',
+        'sabpaisa'         => '/app/dashboard/v3/default/desktop/assets/images/integration/sabpaisa.png',
+        'phonepe'          => '/app/dashboard/v3/default/desktop/assets/images/integration/phonepe.svg',
+        'worldline'        => '/app/dashboard/v3/default/desktop/assets/images/integration/worldline.svg',
+        'payu'             => '/app/dashboard/v3/default/desktop/assets/images/integration/payu.svg',
+        'phi_commerce'     => '/app/dashboard/v3/default/desktop/assets/images/integration/phicommerce.png',
+        'cashfree'         => '/app/dashboard/v3/default/desktop/assets/images/integration/cashfree.svg',
+        'upi'              => '/app/dashboard/v3/default/desktop/assets/images/integration/upi.svg',
+        'webhooks'         => '/app/dashboard/v3/default/desktop/assets/images/integration/webhooks.svg',
+        'social_video_hub' => '',
+        'workflows'        => '',
+    ];
+
     $plugins = [
         // Lead Gen & Marketing
         [
@@ -141,6 +173,7 @@ if ($method === 'GET') {
             'is_active'     => ($configMap['enable_facebook_lead_ads'] ?? '1') === '1',
             'status_label'  => $fbCount > 0 ? "Connected ({$fbCount} Pages)" : 'Ready to Connect',
             'is_connected'  => $fbCount > 0,
+            'is_configured' => $fbCount > 0 || !empty($configMap['fb_access_token']),
             'features'      => [
                 'Instant real-time lead ingestion into CRM',
                 'Automated page & form webhook subscription',
@@ -153,13 +186,14 @@ if ($method === 'GET') {
             'title'         => 'Google Ads & Lead Forms',
             'category'      => 'leadgen',
             'category_name' => 'Lead Generation & Ads',
-            'description'   => 'Track offline conversion milestones, ingest Google Search lead extension forms, and calculate tour campaign ROI.',
+            'description'   => 'Track offline conversion milestones, ingest Google Search lead extension forms, and calculate campaign ROI.',
             'icon'          => 'google',
             'config_url'    => '/dashboard/integration/google_ads/',
             'toggle_key'    => 'enable_google_ads',
             'is_active'     => ($configMap['enable_google_ads'] ?? '0') === '1',
             'status_label'  => !empty($configMap['google_ads_customer_id']) ? 'Connected' : 'Available',
             'is_connected'  => !empty($configMap['google_ads_customer_id']),
+            'is_configured' => !empty($configMap['google_ads_customer_id']),
             'features'      => [
                 'GCLID conversion tracking & offline sync',
                 'Performance Max form webhook receiver',
@@ -177,12 +211,13 @@ if ($method === 'GET') {
             'config_url'    => '/dashboard/integration/web_forms/',
             'toggle_key'    => 'enable_web_forms',
             'is_active'     => ($configMap['enable_web_forms'] ?? '1') === '1',
-            'status_label'  => 'Available',
+            'status_label'  => 'Ready to Use',
             'is_connected'  => true,
+            'is_configured' => true,
             'features'      => [
                 'Unique public URL & 1-click iframe embed snippet',
                 'Built-in Google reCAPTCHA v3 spam protection',
-                'Mandatory Full Name & Mobile + customizable travel fields'
+                'Customizable lead capture fields'
             ]
         ],
         [
@@ -191,39 +226,40 @@ if ($method === 'GET') {
             'title'         => 'Social Video Hub',
             'category'      => 'content',
             'category_name' => 'Content & Media',
-            'description'   => 'Showcase shoppable Reels, YouTube Shorts, and testimonial videos linked directly to events and workshops.',
+            'description'   => 'Showcase shoppable Reels, YouTube Shorts, and testimonial videos linked directly to your pages and offers.',
             'icon'          => 'video',
             'config_url'    => '/dashboard/integration/social_video_hub/',
             'toggle_key'    => 'enable_social_video_hub',
             'is_active'     => ($configMap['enable_social_video_hub'] ?? '0') === '1',
-            'status_label'  => $svhCount > 0 ? "{$svhCount} Published Reels" : (($configMap['enable_social_video_hub'] ?? '0') === '1' ? 'Active' : 'Available'),
+            'status_label'  => $svhCount > 0 ? 'Configured' : (($configMap['enable_social_video_hub'] ?? '0') === '1' ? 'Active' : 'Available'),
             'is_connected'  => $svhCount > 0 || ($configMap['enable_social_video_hub'] ?? '0') === '1',
+            'is_configured' => $svhCount > 0,
             'features'      => [
-                'Vertical video reels & event highlight showcase',
-                'Direct event & workshop tagging per video',
+                'Vertical video reels showcase',
+                'Direct catalog tagging per video',
                 'Publish / Draft workflow with category filtering'
             ]
         ],
         // Messaging
-
         [
             'id'            => 'whatsapp_web',
             'slug'          => 'whatsapp_web',
             'title'         => 'WhatsApp Web API',
             'category'      => 'messaging',
             'category_name' => 'Messaging & Chat',
-            'description'   => 'Connect your existing WhatsApp by scanning a QR code. Sync incoming traveler messages directly into the CRM and send replies from your dashboard.',
+            'description'   => 'Connect your existing WhatsApp by scanning a QR code. Sync incoming customer messages directly into CRM.',
             'icon'          => 'whatsapp',
             'config_url'    => '/dashboard/integration/whatsapp_web/',
             'toggle_key'    => 'enable_whatsapp_web_api',
             'is_active'     => ($configMap['enable_whatsapp_web_api'] ?? '0') === '1',
             'status_label'  => !empty($configMap['whatsapp_web_phone']) ? 'Connected (' . $configMap['whatsapp_web_phone'] . ')' : (($configMap['enable_whatsapp_web_api'] ?? '0') === '1' ? 'Ready to Scan' : 'Available'),
             'is_connected'  => $hasConnectedWaDevice || !empty($configMap['whatsapp_web_phone']),
+            'is_configured' => $hasConnectedWaDevice || !empty($configMap['whatsapp_web_phone']),
             'has_connected_device' => $hasConnectedWaDevice,
             'features'      => [
-                'Scan QR code with existing personal or business WhatsApp',
-                'Real-time incoming message synchronization to CRM',
-                'Live interactive two-way WhatsApp chat inbox in CRM'
+                'Scan QR code with existing WhatsApp',
+                'Real-time incoming message sync to CRM',
+                'Live two-way WhatsApp chat inbox'
             ]
         ],
         [
@@ -232,13 +268,14 @@ if ($method === 'GET') {
             'title'         => 'SMTP Email Server',
             'category'      => 'messaging',
             'category_name' => 'Messaging & Email',
-            'description'   => 'Route outgoing notifications, quotation PDFs, payment receipts, and team alerts through your custom authenticated SMTP mail server.',
+            'description'   => 'Route outgoing notifications, invoices, receipts, and team alerts through your authenticated SMTP mail server.',
             'icon'          => 'smtp',
             'config_url'    => '/dashboard/integration/smtp/',
             'toggle_key'    => 'enable_smtp_email',
             'is_active'     => ($configMap['enable_smtp_email'] ?? '1') === '1',
-            'status_label'  => !empty($configMap['email_smtp_host']) ? 'Configured' : 'Available',
+            'status_label'  => !empty($configMap['email_smtp_host']) ? 'Configured' : 'Default Active',
             'is_connected'  => !empty($configMap['email_smtp_host']),
+            'is_configured' => !empty($configMap['email_smtp_host']),
             'features'      => [
                 'Custom outgoing mail host & TLS/SSL encryption',
                 'SPF/DKIM compatible sender identity & reply-to',
@@ -464,6 +501,32 @@ if ($method === 'GET') {
             return ($p['category'] ?? '') !== 'payments';
         }));
     }
+
+    foreach ($plugins as &$pluginItem) {
+        $slug      = (string) ($pluginItem['slug'] ?? '');
+        $tKey      = (string) ($pluginItem['toggle_key'] ?? '');
+        $isAct     = !empty($pluginItem['is_active']);
+        $isPg      = isset($paymentGateways[$slug]);
+        $isCfg     = $isPg
+            ? !empty($pgConfiguredMap[$slug])
+            : (isset($pluginItem['is_configured']) ? (bool) $pluginItem['is_configured'] : !empty($pluginItem['is_connected']));
+
+        if ($slug === 'upi') {
+            $isCfg = !empty($configMap['upi_details']);
+        } elseif ($slug === 'webhooks') {
+            $isCfg = (!empty($configMap['webhook_lead_created_url']) || !empty($configMap['webhook_payment_received_url']) || !empty($configMap['webhook_tour_booked_url']));
+        } elseif ($slug === 'workflows') {
+            $isCfg = $isAct;
+        }
+
+        $pluginItem['is_payment_gateway'] = $isPg;
+        $pluginItem['is_configured']      = $isCfg;
+        $pluginItem['is_installed']       = $isPg
+            ? ($isAct || $isCfg)
+            : ($isAct || $isCfg || ($tKey !== '' && array_key_exists($tKey, $configMap)));
+        $pluginItem['icon_url']           = $iconUrlMap[$slug] ?? '';
+    }
+    unset($pluginItem);
 
     echo json_encode([
         'status'  => 'success',
