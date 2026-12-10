@@ -625,7 +625,7 @@
 
     updatePauseIcon();
     scheduleReducedMotionFallback();
-    precacheMobilePublicCard();
+    precacheMobileCard();
   }
 
   function goToSlide(index) {
@@ -822,21 +822,35 @@
     return Boolean(document.body && document.body.hasAttribute("data-yr-public"));
   }
 
-  function isMobileViewport() {
-    return Boolean(
-      window.matchMedia && window.matchMedia("(max-width: 720px)").matches
-    );
+  function isMobileDevice() {
+    const ua = (navigator.userAgent || "").toLowerCase();
+    const isMobileUa =
+      /android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(
+        ua
+      );
+    const hasTouch =
+      (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+      (typeof navigator.maxTouchPoints === "number" &&
+        navigator.maxTouchPoints > 1 &&
+        window.innerWidth <= 1024);
+    const narrowViewport =
+      window.matchMedia && window.matchMedia("(max-width: 768px)").matches;
+    return Boolean(isMobileUa || hasTouch || narrowViewport);
   }
 
-  function precacheMobilePublicCard() {
-    if (!isPublicUrlView() || !isMobileViewport()) return;
+  function precacheMobileCard() {
+    if (!isMobileDevice()) return;
     if (!navigator.share || typeof navigator.canShare !== "function") return;
     const targetIdx = state.activeIndex;
+    const targetScope = resolveDefaultShareScope("");
     const d = state.data || {};
-    const fileName = `${(d.site_name || "recap")
+    const slug = (d.site_name || "recap")
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")}-${state.year}-card-${targetIdx + 1}.png`;
-    renderStoryCardCanvas("card")
+      .replace(/[^a-z0-9]+/g, "-");
+    const fileName = `${slug}-${state.year}-${
+      targetScope === "story" ? "story" : `card-${targetIdx + 1}`
+    }.png`;
+    renderStoryCardCanvas(targetScope)
       .then((blob) => {
         if (state.activeIndex === targetIdx) {
           state.cachedCardIndex = targetIdx;
@@ -895,12 +909,8 @@
     const scope = resolveDefaultShareScope(explicitScope);
     state.shareScope = scope;
 
-    // On mobile public URL, trigger native Android / iOS share sheet directly
-    if (
-      isPublicUrlView() &&
-      isMobileViewport() &&
-      typeof navigator.share === "function"
-    ) {
+    // On mobile devices (both internal dashboards and public URLs), trigger native Android / iOS share sheet
+    if (isMobileDevice() && typeof navigator.share === "function") {
       const d = state.data || {};
       const shareUrl = getShareUrl(scope);
       const shareText = buildShareDescription(scope);
@@ -913,7 +923,6 @@
         url: shareUrl,
       };
       if (
-        scope === "card" &&
         state.cachedCardIndex === state.activeIndex &&
         state.cachedCardFile &&
         typeof navigator.canShare === "function" &&
