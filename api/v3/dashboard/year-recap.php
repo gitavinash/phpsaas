@@ -59,10 +59,42 @@ $prevYearStart = sprintf('%04d-01-01 00:00:00', $prevYear);
 $prevYearEnd   = sprintf('%04d-12-31 23:59:59', $prevYear);
 
 // Role flags & permissions
-$isAgent            = ($accessType === 'agent');
-$isDigitalMarketing = ($accessType === 'digital_marketing');
-$isAdmin            = in_array($accessType, ['administrator', 'admin', 'superadmin'], true);
-$canViewRevenue     = !$isDigitalMarketing && !$isAgent;
+$isAdmin              = in_array($accessType, ['administrator', 'admin', 'superadmin'], true);
+$isOperations         = in_array($accessType, ['operations', 'operator'], true);
+$canViewMoney         = ($isAdmin || $isOperations);
+$isDigitalMarketing   = ($accessType === 'digital_marketing');
+$isEmployeeRecap      = !$canViewMoney;
+$isPersonalAgentScope = $isEmployeeRecap && !$isDigitalMarketing && ($userId > 0);
+$isAgent              = $isPersonalAgentScope;
+$canViewRevenue       = $canViewMoney;
+
+$employeeName = '';
+$employeeJoinedRaw = null;
+if ($isPersonalAgentScope) {
+    $empSql = "SELECT COALESCE(
+                          NULLIF(TRIM(p.profile_display_name), ''),
+                          NULLIF(TRIM(CONCAT(COALESCE(p.profile_first_name, ''), ' ', COALESCE(p.profile_last_name, ''))), ''),
+                          NULLIF(TRIM(u.user_username), '')
+                      ) AS emp_name,
+                      u.user_reg_time AS emp_joined
+               FROM `{$tblPrefix}user` u
+               LEFT JOIN `{$tblPrefix}profile` p ON p.profile_user_id = u.user_id
+               WHERE u.user_id = {$userId}
+               LIMIT 1";
+    if ($resEmp = @mysqli_query($connection, $empSql)) {
+        if ($rowEmp = mysqli_fetch_assoc($resEmp)) {
+            if (!empty($rowEmp['emp_name'])) {
+                $employeeName = html_entity_decode((string) $rowEmp['emp_name'], ENT_QUOTES, 'UTF-8');
+            }
+            if (!empty($rowEmp['emp_joined']) && substr((string) $rowEmp['emp_joined'], 0, 4) !== '0000') {
+                $employeeJoinedRaw = (string) $rowEmp['emp_joined'];
+            }
+        }
+    }
+    if ($employeeName === '' && defined('PROFILE_DISPLAY_NAME') && trim((string) PROFILE_DISPLAY_NAME) !== '') {
+        $employeeName = html_entity_decode(trim((string) PROFILE_DISPLAY_NAME), ENT_QUOTES, 'UTF-8');
+    }
+}
 
 // Resolve site & app metadata cleanly
 $siteName = defined('SITE_NAME') ? (string) SITE_NAME : 'Workspace';
@@ -99,6 +131,10 @@ if ($resMeta = @mysqli_query($connection, $siteMetaSql)) {
     }
 }
 
+if ($isPersonalAgentScope && $employeeJoinedRaw !== null) {
+    $joinedRaw = $employeeJoinedRaw;
+}
+
 $clientInfo = [
     'joined_at'     => null,
     'joined_label'  => 'N/A',
@@ -127,7 +163,7 @@ if ($joinedRaw !== null) {
             'joined_short' => $joinedShort,
             'tenure_days'  => $daysSince,
             'tenure_label' => $tenureLabel,
-            'tenure_badge' => "🎂 Joined {$joinedShort} • {$tenureLabel}",
+            'tenure_badge' => ($isPersonalAgentScope ? '🎂 With Team since ' : '🎂 Joined ') . "{$joinedShort} • {$tenureLabel}",
         ];
     }
 }
@@ -457,24 +493,45 @@ if ($enqMetrics['total'] > 0) {
     $enqMetrics['avg_touches'] = round(($enqMetrics['notes_count'] + $enqMetrics['tasks_total']) / $enqMetrics['total'], 1);
 }
 
-// Pipeline Quotations (when revenue-eligible)
-if ($canViewRevenue && yrTableExists($connection, $tblPrefix . 'quotation')) {
-    $sqlQuo = "SELECT COUNT(*) AS cnt,
-                      COUNT(DISTINCT quotation_ref_id) AS leads_cnt,
-                      COALESCE(SUM(CAST(NULLIF(quotation_price, '') AS DECIMAL(15,2))), 0) AS total_val,
-                      COALESCE(MAX(CAST(NULLIF(quotation_price, '') AS DECIMAL(15,2))), 0) AS max_val
-               FROM `{$tblPrefix}quotation`
-               WHERE quotation_site_id = {$siteId}
-                 AND quotation_status = 0
-                 AND quotation_time BETWEEN '{$yearStart}' AND '{$yearEnd}'";
-    if ($resQ = @mysqli_query($connection, $sqlQuo)) {
-        if ($rowQ = mysqli_fetch_assoc($resQ)) {
-            $enqMetrics['quotes_count'] = (int) ($rowQ['cnt'] ?? 0);
-            $enqMetrics['quotes_leads'] = (int) ($rowQ['leads_cnt'] ?? 0);
-            $enqMetrics['quotes_value'] = (float) ($rowQ['total_val'] ?? 0);
-            $enqMetrics['quotes_max']   = (float) ($rowQ['max_val'] ?? 0);
-            if ($enqMetrics['quotes_count'] > 0) {
-                $enqMetrics['quotes_avg'] = round($enqMetrics['quotes_value'] / $enqMetrics['quotes_count'], 2);
+// Pipeline Quotations (counts for everyone; currency values strictly for Admin & Operations)
+if (yrTableExists($connection, $tblPrefix . 'quotation')) {
+    if ($isPersonalAgentScope && yrTableExists($connection, $tblPrefix . 'enquiry')) {
+        $sqlQuo = "SELECT COUNT(*) AS cnt,
+                          COUNT(DISTINCT q.quotation_ref_id) AS leads_cnt
+                   FROM `{$tblPrefix}quotation` q
+                   INNER JOIN `{$tblPrefix}enquiry` e ON e.enquiry_id = q.quotation_ref_id
+                   WHERE q.quotation_site_id = {$siteId}
+                     AND q.quotation_status = 0
+                     AND q.quotation_time BETWEEN '{$yearStart}' AND '{$yearEnd}'
+                     AND e.enquiry_site_id = {$siteId}
+                     AND e.enquiry_agent = {$userId}";
+        if ($resQ = @mysqli_query($connection, $sqlQuo)) {
+            if ($rowQ = mysqli_fetch_assoc($resQ)) {
+                $enqMetrics['quotes_count'] = (int) ($rowQ['cnt'] ?? 0);
+                $enqMetrics['quotes_leads'] = (int) ($rowQ['leads_cnt'] ?? 0);
+            }
+        }
+    } else {
+        $sqlQuo = "SELECT COUNT(*) AS cnt,
+                          COUNT(DISTINCT quotation_ref_id) AS leads_cnt"
+            . ($canViewMoney ? ",
+                          COALESCE(SUM(CAST(NULLIF(quotation_price, '') AS DECIMAL(15,2))), 0) AS total_val,
+                          COALESCE(MAX(CAST(NULLIF(quotation_price, '') AS DECIMAL(15,2))), 0) AS max_val" : "") . "
+                   FROM `{$tblPrefix}quotation`
+                   WHERE quotation_site_id = {$siteId}
+                     AND quotation_status = 0
+                     AND quotation_time BETWEEN '{$yearStart}' AND '{$yearEnd}'";
+        if ($resQ = @mysqli_query($connection, $sqlQuo)) {
+            if ($rowQ = mysqli_fetch_assoc($resQ)) {
+                $enqMetrics['quotes_count'] = (int) ($rowQ['cnt'] ?? 0);
+                $enqMetrics['quotes_leads'] = (int) ($rowQ['leads_cnt'] ?? 0);
+                if ($canViewMoney) {
+                    $enqMetrics['quotes_value'] = (float) ($rowQ['total_val'] ?? 0);
+                    $enqMetrics['quotes_max']   = (float) ($rowQ['max_val'] ?? 0);
+                    if ($enqMetrics['quotes_count'] > 0) {
+                        $enqMetrics['quotes_avg'] = round($enqMetrics['quotes_value'] / $enqMetrics['quotes_count'], 2);
+                    }
+                }
             }
         }
     }
@@ -1263,7 +1320,7 @@ if ($appPath === 'aleya') {
 }
 
 // -------------------------------------------------------------------------
-// 8c. ESTIMATED TIME & MONEY SAVED (Ground-truth Operational Automation ROI)
+// 8c. ESTIMATED TIME & MONEY SAVED (Money strictly hidden for non-Admin/Ops)
 // -------------------------------------------------------------------------
 $itinOrQuotesCount = max(
     (int) ($aleyaMetrics['itineraries_generated'] ?? 0),
@@ -1271,47 +1328,50 @@ $itinOrQuotesCount = max(
 );
 $minutesLeads   = (int) round($enqMetrics['total'] * 4);
 $minutesQuotes  = (int) round($itinOrQuotesCount * 18);
-$minutesWa      = (int) round($waMetrics['outgoing'] * 1.5);
-$minutesOps     = (int) round(
-    ($orderMetrics['total'] * 6)
-    + ($spaMetrics['memberships_new'] * 6)
-    + ($spaMetrics['visits_total'] * 3)
-    + ($eventMetrics['event_bookings'] * 5)
-    + ($catalogMetrics['marble_sales_count'] * 10)
-    + ($revMetrics['tx_count'] * 2)
-    + (($aleyaMetrics['workflow_runs'] ?? 0) * 10)
-);
+if ($isPersonalAgentScope) {
+    $minutesWa  = 0;
+    $minutesOps = (int) round(($enqMetrics['notes_count'] * 2) + ($enqMetrics['tasks_completed'] * 5));
+} else {
+    $minutesWa  = (int) round($waMetrics['outgoing'] * 1.5);
+    $minutesOps = (int) round(
+        ($orderMetrics['total'] * 6)
+        + ($spaMetrics['memberships_new'] * 6)
+        + ($spaMetrics['visits_total'] * 3)
+        + ($eventMetrics['event_bookings'] * 5)
+        + ($catalogMetrics['marble_sales_count'] * 10)
+        + ($revMetrics['tx_count'] * 2)
+        + (($aleyaMetrics['workflow_runs'] ?? 0) * 10)
+    );
+}
 $totalMinutesSaved = $minutesLeads + $minutesQuotes + $minutesWa + $minutesOps;
 $hoursSaved        = $totalMinutesSaved > 0 ? max(1, (int) round($totalMinutesSaved / 60)) : 0;
 $workdaysSaved     = $hoursSaved > 0 ? round($hoursSaved / 8, 1) : 0.0;
 
-// Active months count across primary streams (1..12) for conservative tool-consolidation savings
+// Active months count across primary streams (1..12)
 $activeMonths = 0;
 for ($mIdx = 0; $mIdx < 12; $mIdx++) {
     $mSum = ($enqMetrics['monthly'][$mIdx] ?? 0)
-        + ($orderMetrics['monthly'][$mIdx] ?? 0)
-        + ($spaMetrics['monthly_visits'][$mIdx] ?? 0)
-        + ($waMetrics['monthly'][$mIdx] ?? 0);
+        + ($isPersonalAgentScope ? 0 : (($orderMetrics['monthly'][$mIdx] ?? 0) + ($spaMetrics['monthly_visits'][$mIdx] ?? 0) + ($waMetrics['monthly'][$mIdx] ?? 0)));
     if ($mSum > 0) {
         $activeMonths++;
     }
 }
-$toolSavings   = ($hoursSaved > 0 && $activeMonths > 0) ? ($activeMonths * 1500) : 0;
-$laborSavings  = $hoursSaved * 300; // Conservative ₹300/hr ops time equivalent
-$moneySaved    = $laborSavings + $toolSavings;
+$toolSavings   = ($canViewMoney && $hoursSaved > 0 && $activeMonths > 0) ? ($activeMonths * 1500) : 0;
+$laborSavings  = $canViewMoney ? ($hoursSaved * 300) : 0;
+$moneySaved    = $canViewMoney ? ($laborSavings + $toolSavings) : 0;
 
 $savingsBreakdown = [];
 if ($minutesQuotes > 0) {
     $savingsBreakdown[] = ['label' => 'Quotes & Itineraries', 'value' => yrFormatIndianNumber(max(1, round($minutesQuotes / 60))) . ' hrs'];
 }
 if ($minutesLeads > 0) {
-    $savingsBreakdown[] = ['label' => 'Auto Lead Capture', 'value' => yrFormatIndianNumber(max(1, round($minutesLeads / 60))) . ' hrs'];
+    $savingsBreakdown[] = ['label' => $isPersonalAgentScope ? 'Pipeline Automation' : 'Auto Lead Capture', 'value' => yrFormatIndianNumber(max(1, round($minutesLeads / 60))) . ' hrs'];
 }
 if ($minutesWa > 0) {
     $savingsBreakdown[] = ['label' => 'WhatsApp CRM', 'value' => yrFormatIndianNumber(max(1, round($minutesWa / 60))) . ' hrs'];
 }
 if ($minutesOps > 0 && count($savingsBreakdown) < 3) {
-    $savingsBreakdown[] = ['label' => 'Orders & Check-ins', 'value' => yrFormatIndianNumber(max(1, round($minutesOps / 60))) . ' hrs'];
+    $savingsBreakdown[] = ['label' => $isPersonalAgentScope ? 'CRM Follow-ups' : 'Orders & Check-ins', 'value' => yrFormatIndianNumber(max(1, round($minutesOps / 60))) . ' hrs'];
 }
 
 $savingsMetrics = [
@@ -1319,7 +1379,7 @@ $savingsMetrics = [
     'hours_saved_fmt'  => yrFormatIndianNumber($hoursSaved) . ' hrs',
     'workdays_saved'   => $workdaysSaved,
     'money_saved'      => $moneySaved,
-    'money_saved_fmt'  => yrFormatCompactCurrency($moneySaved),
+    'money_saved_fmt'  => $canViewMoney && $moneySaved > 0 ? yrFormatCompactCurrency($moneySaved) : '',
     'active_months'    => $activeMonths,
     'breakdown'        => array_slice($savingsBreakdown, 0, 3),
 ];
@@ -1331,6 +1391,8 @@ $savingsMetrics = [
 $primaryMode = 'enquiry';
 if ($cpMetrics !== null) {
     $primaryMode = 'control_panel';
+} elseif ($isPersonalAgentScope && ($enqMetrics['total'] > 0 || $enqMetrics['notes_count'] > 0 || $enqMetrics['tasks_total'] > 0)) {
+    $primaryMode = 'enquiry';
 } elseif ($appPath === 'spa' || ($spaMetrics['visits_total'] > 0 && $enqMetrics['total'] === 0)) {
     $primaryMode = 'spa';
 } elseif ($appPath === 'events' || ($eventMetrics['events_total'] > 0 && $orderMetrics['total'] === 0 && $enqMetrics['total'] === 0)) {
@@ -1371,9 +1433,20 @@ if ($primaryMode === 'control_panel' && $cpMetrics !== null) {
     $coverHeroUnit = 'Orders Processed';
     $coverSubtitle = "{$orderMetrics['fulfillment_rate']}% fulfillment rate across {$requestedYear}";
     $coverDelta    = $orderMetrics['yoy_pct'];
+} elseif ($primaryMode === 'enquiry' && $isPersonalAgentScope) {
+    if ($enqMetrics['confirmed'] > 0) {
+        $coverHeroVal  = yrFormatIndianNumber($enqMetrics['confirmed']);
+        $coverHeroUnit = 'Your Confirmed Wins';
+        $coverSubtitle = yrFormatIndianNumber($enqMetrics['total']) . " leads handled • {$enqMetrics['conversion_rate']}% win rate";
+    } else {
+        $coverHeroVal  = yrFormatIndianNumber($enqMetrics['total']);
+        $coverHeroUnit = 'Your Leads Handled';
+        $coverSubtitle = "Your {$requestedYear} personal performance snapshot";
+    }
+    $coverDelta = $enqMetrics['yoy_pct'];
 } else {
     $coverHeroVal  = yrFormatIndianNumber($enqMetrics['total']);
-    $coverHeroUnit = $isAgent ? 'Your Leads Handled' : 'Total Enquiries Captured';
+    $coverHeroUnit = $isEmployeeRecap ? 'Your Leads Handled' : 'Total Enquiries Captured';
     $coverSubtitle = $enqMetrics['confirmed'] > 0
         ? yrFormatIndianNumber($enqMetrics['confirmed']) . " confirmed deals ({$enqMetrics['conversion_rate']}% conversion)"
         : "Your {$requestedYear} business activity snapshot";
@@ -1381,18 +1454,33 @@ if ($primaryMode === 'control_panel' && $cpMetrics !== null) {
 }
 
 $coverStats = [];
-if ($enqMetrics['total'] > 0 && $primaryMode !== 'enquiry') {
+if ($isPersonalAgentScope && $primaryMode === 'enquiry') {
+    $coverStats[] = ['label' => 'Leads Handled', 'value' => yrFormatIndianNumber($enqMetrics['total'])];
+    if ($enqMetrics['conversion_rate'] > 0) {
+        $coverStats[] = ['label' => 'Win Rate', 'value' => $enqMetrics['conversion_rate'] . '%'];
+    } elseif ($aleyaMetrics !== null && $aleyaMetrics['itineraries_generated'] > 0) {
+        $coverStats[] = ['label' => 'Itineraries', 'value' => yrFormatIndianNumber($aleyaMetrics['itineraries_generated'])];
+    }
+    if ($enqMetrics['notes_count'] + $enqMetrics['tasks_completed'] > 0) {
+        $coverStats[] = ['label' => 'Follow-ups', 'value' => yrFormatIndianNumber($enqMetrics['notes_count'] + $enqMetrics['tasks_completed'])];
+    } elseif ($enqMetrics['quotes_count'] > 0) {
+        $coverStats[] = ['label' => 'Quotes Sent', 'value' => yrFormatIndianNumber($enqMetrics['quotes_count'])];
+    }
+}
+if (!$isPersonalAgentScope && $enqMetrics['total'] > 0 && $primaryMode !== 'enquiry') {
     $coverStats[] = ['label' => 'Enquiries', 'value' => yrFormatIndianNumber($enqMetrics['total'])];
 }
-if ($aleyaMetrics !== null && $aleyaMetrics['itineraries_generated'] > 0) {
+if (count($coverStats) < 3 && $aleyaMetrics !== null && $aleyaMetrics['itineraries_generated'] > 0) {
     $coverStats[] = ['label' => 'Itineraries', 'value' => yrFormatIndianNumber($aleyaMetrics['itineraries_generated'])];
 }
-if ($canViewRevenue && $revMetrics['total'] > 0) {
+if ($canViewMoney && $revMetrics['total'] > 0 && count($coverStats) < 3) {
     $coverStats[] = ['label' => 'Verified Revenue', 'value' => yrFormatCompactCurrency($revMetrics['total'])];
-} elseif ($canViewRevenue && $enqMetrics['quotes_value'] > 0) {
+} elseif ($canViewMoney && $enqMetrics['quotes_value'] > 0 && count($coverStats) < 3) {
     $coverStats[] = ['label' => 'Pipeline Quoted', 'value' => yrFormatCompactCurrency($enqMetrics['quotes_value'])];
-} elseif ($canViewRevenue && $orderMetrics['confirmed_gmv'] > 0) {
+} elseif ($canViewMoney && $orderMetrics['confirmed_gmv'] > 0 && count($coverStats) < 3) {
     $coverStats[] = ['label' => 'Order GMV', 'value' => yrFormatCompactCurrency($orderMetrics['confirmed_gmv'])];
+} elseif (!$canViewMoney && $enqMetrics['quotes_count'] > 0 && count($coverStats) < 3) {
+    $coverStats[] = ['label' => 'Quotes Sent', 'value' => yrFormatIndianNumber($enqMetrics['quotes_count'])];
 }
 if ($waMetrics['total_messages'] > 0 && count($coverStats) < 3) {
     $coverStats[] = ['label' => 'WhatsApp Msgs', 'value' => yrFormatIndianNumber($waMetrics['total_messages'])];
@@ -1411,8 +1499,8 @@ $slides[] = [
     'emoji'       => '✨',
     'icon'        => 'fi fi-rr-sparkles',
     'theme'       => 'cosmic',
-    'eyebrow'     => "{$appTitle} • {$requestedYear} Wrapped",
-    'title'       => $siteName,
+    'eyebrow'     => $isPersonalAgentScope ? "{$appTitle} • Your {$requestedYear} Recap" : "{$appTitle} • {$requestedYear} Wrapped",
+    'title'       => $isPersonalAgentScope && $employeeName !== '' ? $employeeName : $siteName,
     'heroValue'   => $coverHeroVal,
     'heroUnit'    => $coverHeroUnit,
     'subtitle'    => $coverSubtitle,
@@ -1422,8 +1510,8 @@ $slides[] = [
     'chart'       => null,
 ];
 
-// Slide 1b: Client Journey, Time & Estimated Money Saved
-if ($savingsMetrics['hours_saved'] > 0 || $clientInfo['joined_at'] !== null) {
+// Slide 1b: Client Journey & ROI (Money & Time for Admin/Ops; Time & Focus Reclaimed for Employees — ZERO money)
+if ($canViewMoney && ($savingsMetrics['hours_saved'] > 0 || $clientInfo['joined_at'] !== null)) {
     $impactSub = $savingsMetrics['hours_saved'] > 0
         ? "Reclaimed ~{$savingsMetrics['hours_saved_fmt']} ({$savingsMetrics['workdays_saved']} workdays) via automation & smart workflows"
         : "Building momentum on {$appTitle} since {$clientInfo['joined_label']}";
@@ -1454,6 +1542,39 @@ if ($savingsMetrics['hours_saved'] > 0 || $clientInfo['joined_at'] !== null) {
         'delta'     => $savingsMetrics['workdays_saved'] > 0 ? "⏱️ ~{$savingsMetrics['workdays_saved']} Workdays Saved" : null,
         'deltaType' => 'up',
         'stats'     => array_slice($impactStats, 0, 3),
+        'chart'     => null,
+    ];
+} elseif (!$canViewMoney && ($savingsMetrics['hours_saved'] > 0 || $clientInfo['joined_at'] !== null)) {
+    $focusSub = $savingsMetrics['hours_saved'] > 0
+        ? "Automation reclaimed ~{$savingsMetrics['hours_saved_fmt']} so you could focus on helping customers & closing wins"
+        : "Contributing to {$siteName} on {$appTitle} since {$clientInfo['joined_label']}";
+    $focusStats = !empty($savingsMetrics['breakdown'])
+        ? $savingsMetrics['breakdown']
+        : [
+            ['label' => 'Joined Team', 'value' => $clientInfo['joined_short']],
+            ['label' => 'Tenure', 'value' => $clientInfo['tenure_label'] ?: 'Active'],
+            ['label' => 'Active Months', 'value' => (string) max(1, $savingsMetrics['active_months'])],
+        ];
+    if ($clientInfo['joined_short'] !== 'N/A' && count($focusStats) < 3) {
+        $focusStats[] = ['label' => 'Joined Team', 'value' => $clientInfo['joined_short']];
+    }
+
+    $slides[] = [
+        'id'        => 'impact',
+        'chapter'   => 'Focus',
+        'emoji'     => '⏱️',
+        'icon'      => 'fi fi-rr-time-fast',
+        'theme'     => 'emerald',
+        'eyebrow'   => $clientInfo['joined_label'] !== 'N/A' ? "Team Member Since {$clientInfo['joined_label']}" : 'Productivity Boost',
+        'title'     => 'Your Time Reclaimed',
+        'heroValue' => $savingsMetrics['hours_saved'] > 0 ? $savingsMetrics['hours_saved_fmt'] : ($clientInfo['tenure_label'] ?: (string) $requestedYear),
+        'heroUnit'  => $savingsMetrics['hours_saved'] > 0
+            ? ($savingsMetrics['workdays_saved'] > 0 ? "~{$savingsMetrics['workdays_saved']} Workdays Reclaimed in {$requestedYear}" : "Time Saved via Smart Workflows")
+            : "Active Tenure with {$siteName}",
+        'subtitle'  => $focusSub,
+        'delta'     => $savingsMetrics['workdays_saved'] > 0 ? "⚡ Less Manual Busywork" : ($clientInfo['tenure_badge'] ?: null),
+        'deltaType' => 'up',
+        'stats'     => array_slice($focusStats, 0, 3),
         'chart'     => null,
     ];
 }
@@ -1510,11 +1631,26 @@ if ($primaryMode === 'spa') {
 }
 
 if ($aleyaMetrics !== null && $primaryMode === 'enquiry') {
-    $growthStats = [
-        ['label' => 'Confirmed', 'value' => yrFormatIndianNumber($enqMetrics['confirmed'])],
-        ['label' => 'Assigned', 'value' => $aleyaMetrics['assignment_rate_pct'] . '%'],
-        ['label' => 'Win Rate', 'value' => $enqMetrics['conversion_rate'] . '%'],
-    ];
+    if ($isPersonalAgentScope) {
+        $growthTitle = 'Your Lead & Win Momentum';
+        $growthVal   = yrFormatIndianNumber($enqMetrics['total']);
+        $growthUnit  = 'Your Leads Handled';
+        $growthStats = [
+            ['label' => 'Confirmed', 'value' => yrFormatIndianNumber($enqMetrics['confirmed'])],
+            ['label' => 'Itineraries', 'value' => yrFormatIndianNumber($aleyaMetrics['itineraries_generated'])],
+            ['label' => 'Win Rate', 'value' => $enqMetrics['conversion_rate'] . '%'],
+        ];
+    } else {
+        $growthStats = [
+            ['label' => 'Confirmed', 'value' => yrFormatIndianNumber($enqMetrics['confirmed'])],
+            ['label' => 'Assigned', 'value' => $aleyaMetrics['assignment_rate_pct'] . '%'],
+            ['label' => 'Win Rate', 'value' => $enqMetrics['conversion_rate'] . '%'],
+        ];
+    }
+} elseif ($isPersonalAgentScope && $primaryMode === 'enquiry') {
+    $growthTitle = 'Your Lead & Win Momentum';
+    $growthVal   = yrFormatIndianNumber($enqMetrics['total']);
+    $growthUnit  = 'Your Leads Handled';
 }
 
 $slides[] = [
@@ -1523,7 +1659,7 @@ $slides[] = [
     'emoji'     => '🚀',
     'icon'      => 'fi fi-rr-chart-line-up',
     'theme'     => 'cosmic',
-    'eyebrow'   => 'Business Performance',
+    'eyebrow'   => $isPersonalAgentScope ? 'Your Performance' : 'Business Performance',
     'title'     => $growthTitle,
     'heroValue' => $growthVal,
     'heroUnit'  => $growthUnit,
@@ -1617,31 +1753,52 @@ if ($canViewRevenue && ($revMetrics['total'] > 0 || $enqMetrics['quotes_value'] 
 // Aleya Dedicated Slide A: Smart Itinerary & Travel CRM Funnel
 if ($aleyaMetrics !== null && ($aleyaMetrics['itineraries_generated'] > 0 || $aleyaMetrics['assigned_count'] > 0)) {
     $funnelBase = max(1, $enqMetrics['total']);
-    $funnelStages = [
-        ['label' => 'Leads Captured',    'count' => $enqMetrics['total'],                 'pct' => 100],
-        ['label' => 'Assigned to Team',  'count' => $aleyaMetrics['assigned_count'],      'pct' => round(($aleyaMetrics['assigned_count'] / $funnelBase) * 100, 1)],
-        ['label' => 'Itineraries Built', 'count' => $aleyaMetrics['itineraries_generated'], 'pct' => min(100, round(($aleyaMetrics['itineraries_generated'] / $funnelBase) * 100, 1))],
-        ['label' => 'Marked Interested', 'count' => $aleyaMetrics['interested_leads'],    'pct' => min(100, round(($aleyaMetrics['interested_leads'] / $funnelBase) * 100, 1))],
-        ['label' => 'Confirmed Trips',   'count' => $enqMetrics['confirmed'],             'pct' => round(($enqMetrics['confirmed'] / $funnelBase) * 100, 1)],
-    ];
+    if ($isPersonalAgentScope) {
+        $funnelStages = [
+            ['label' => 'Your Leads',        'count' => $enqMetrics['total'],                 'pct' => 100],
+            ['label' => 'Itineraries Built', 'count' => $aleyaMetrics['itineraries_generated'], 'pct' => min(100, round(($aleyaMetrics['itineraries_generated'] / $funnelBase) * 100, 1))],
+            ['label' => 'Marked Interested', 'count' => $aleyaMetrics['interested_leads'],    'pct' => min(100, round(($aleyaMetrics['interested_leads'] / $funnelBase) * 100, 1))],
+            ['label' => 'Confirmed Trips',   'count' => $enqMetrics['confirmed'],             'pct' => round(($enqMetrics['confirmed'] / $funnelBase) * 100, 1)],
+        ];
+        $funnelSub = $enqMetrics['conversion_rate'] > 0
+            ? "Converting {$enqMetrics['conversion_rate']}% of your assigned leads into confirmed trips"
+            : "Your personal itinerary & conversion flow in {$requestedYear}";
+        $funnelStats = [
+            $enqMetrics['quotes_count'] > 0
+                ? ['label' => 'Quotes Sent', 'value' => yrFormatIndianNumber($enqMetrics['quotes_count'])]
+                : ['label' => 'Win Rate', 'value' => $enqMetrics['conversion_rate'] . '%'],
+            ['label' => 'Interested', 'value' => yrFormatIndianNumber($aleyaMetrics['interested_leads'])],
+            ['label' => 'Follow-ups', 'value' => yrFormatIndianNumber($aleyaMetrics['followup_logs'])],
+        ];
+    } else {
+        $funnelStages = [
+            ['label' => 'Leads Captured',    'count' => $enqMetrics['total'],                 'pct' => 100],
+            ['label' => 'Assigned to Team',  'count' => $aleyaMetrics['assigned_count'],      'pct' => round(($aleyaMetrics['assigned_count'] / $funnelBase) * 100, 1)],
+            ['label' => 'Itineraries Built', 'count' => $aleyaMetrics['itineraries_generated'], 'pct' => min(100, round(($aleyaMetrics['itineraries_generated'] / $funnelBase) * 100, 1))],
+            ['label' => 'Marked Interested', 'count' => $aleyaMetrics['interested_leads'],    'pct' => min(100, round(($aleyaMetrics['interested_leads'] / $funnelBase) * 100, 1))],
+            ['label' => 'Confirmed Trips',   'count' => $enqMetrics['confirmed'],             'pct' => round(($enqMetrics['confirmed'] / $funnelBase) * 100, 1)],
+        ];
+        $funnelSub = "{$aleyaMetrics['assignment_rate_pct']}% assigned across {$aleyaMetrics['active_agents']} active consultants";
+        $funnelStats = [
+            ['label' => 'Assigned', 'value' => $aleyaMetrics['assignment_rate_pct'] . '%'],
+            ['label' => 'Interested', 'value' => yrFormatIndianNumber($aleyaMetrics['interested_leads'])],
+            ['label' => 'Follow-ups', 'value' => yrFormatIndianNumber($aleyaMetrics['followup_logs'])],
+        ];
+    }
     $slides[] = [
         'id'        => 'aleya-funnel',
         'chapter'   => 'Funnel',
         'emoji'     => '🧭',
         'icon'      => 'fi fi-rr-route',
         'theme'     => 'violet',
-        'eyebrow'   => 'Aleya Funnel Velocity',
+        'eyebrow'   => $isPersonalAgentScope ? 'Your Conversion Journey' : 'Aleya Funnel Velocity',
         'title'     => 'Itineraries & Stage Flow',
         'heroValue' => yrFormatIndianNumber($aleyaMetrics['itineraries_generated']),
         'heroUnit'  => 'Smart Itineraries Built',
-        'subtitle'  => "{$aleyaMetrics['assignment_rate_pct']}% assigned across {$aleyaMetrics['active_agents']} active consultants",
+        'subtitle'  => $funnelSub,
         'delta'     => $aleyaMetrics['interested_leads'] > 0 ? ('❤️ ' . yrFormatIndianNumber($aleyaMetrics['interested_leads']) . ' Interested') : null,
         'deltaType' => 'info',
-        'stats'     => [
-            ['label' => 'Assigned', 'value' => $aleyaMetrics['assignment_rate_pct'] . '%'],
-            ['label' => 'Interested', 'value' => yrFormatIndianNumber($aleyaMetrics['interested_leads'])],
-            ['label' => 'Follow-ups', 'value' => yrFormatIndianNumber($aleyaMetrics['followup_logs'])],
-        ],
+        'stats'     => $funnelStats,
         'chart'     => [
             'type'  => 'funnel',
             'items' => $funnelStages,
@@ -1802,14 +1959,18 @@ if ($primaryMode === 'spa' && $spaMetrics['visits_total'] > 0) {
         'emoji'     => '⚡',
         'icon'      => 'fi fi-rr-bolt',
         'theme'     => 'cyan',
-        'eyebrow'   => 'Response & Engagement',
-        'title'     => $hasNotes ? 'Team Follow-up Velocity' : 'WhatsApp Engagement',
+        'eyebrow'   => $isPersonalAgentScope ? 'Your Effort & Speed' : 'Response & Engagement',
+        'title'     => $isPersonalAgentScope
+            ? ($hasNotes ? 'Your Follow-Up Hustle' : 'Your Messaging Pulse')
+            : ($hasNotes ? 'Team Follow-up Velocity' : 'WhatsApp Engagement'),
         'heroValue' => $heroEng,
-        'heroUnit'  => $unitEng,
+        'heroUnit'  => $isPersonalAgentScope && $hasNotes ? 'Personal Touchpoints Logged' : $unitEng,
         'subtitle'  => $subEng,
         'delta'     => ($aleyaMetrics !== null && $aleyaMetrics['top_agent'] !== null)
             ? ('🏆 Top Closer: ' . $aleyaMetrics['top_agent']['name'])
-            : ($hasWa && $hasNotes ? ('💬 ' . yrFormatIndianNumber($waMetrics['total_messages']) . ' WA Msgs') : ($waMetrics['read_rate_pct'] > 0 ? $waMetrics['read_rate_pct'] . '% Read Rate' : null)),
+            : ($isPersonalAgentScope && $enqMetrics['task_rate_pct'] > 0
+                ? ('✅ ' . $enqMetrics['task_rate_pct'] . '% Tasks Completed')
+                : ($hasWa && $hasNotes ? ('💬 ' . yrFormatIndianNumber($waMetrics['total_messages']) . ' WA Msgs') : ($waMetrics['read_rate_pct'] > 0 ? $waMetrics['read_rate_pct'] . '% Read Rate' : null))),
         'deltaType' => 'info',
         'stats'     => array_slice($engStats, 0, 3),
         'chart'     => null,
@@ -1901,65 +2062,101 @@ if (!empty($enqMetrics['sources']) || $catalogMetrics['tour_packages_added'] > 0
     ];
 }
 
-// Slide 7: Persona & Finale Scorecard
-$personaTitle = 'Digital Trailblazer';
-$personaSub   = "Consistent multi-channel momentum throughout {$requestedYear}";
-if ($primaryMode === 'control_panel') {
-    $personaTitle = 'Ecosystem Architect';
-    $personaSub   = 'Orchestrating apps, client sites & platform scale';
-} elseif ($primaryMode === 'spa') {
-    $personaTitle = 'Wellness Sanctuary';
-    $personaSub   = 'High repeat member loyalty & curated care hours';
-} elseif ($primaryMode === 'orders') {
-    $personaTitle = $orderMetrics['fulfillment_rate'] >= 75 ? 'Fulfillment Machine' : 'Commerce Powerhouse';
-    $personaSub   = "{$orderMetrics['fulfillment_rate']}% order fulfillment across {$requestedYear}";
-} elseif ($enqMetrics['conversion_rate'] >= 15) {
-    $personaTitle = 'High-Velocity Closer';
-    $personaSub   = "{$enqMetrics['conversion_rate']}% enquiry-to-confirmed conversion rate";
-} elseif ($waMetrics['total_messages'] >= 1000) {
-    $personaTitle = 'Conversational Powerhouse';
-    $personaSub   = 'Driving customer relationships via real-time messaging';
-} elseif ($enqMetrics['total'] >= 1000) {
-    $personaTitle = 'Omnichannel Magnet';
-    $personaSub   = 'High-volume lead generation across digital touchpoints';
+// Slide 7: Persona & Finale Scorecard (Employee-focused motivation when !$canViewMoney)
+if ($isEmployeeRecap) {
+    if ($isPersonalAgentScope && ($enqMetrics['confirmed'] >= 25 || ($enqMetrics['conversion_rate'] >= 18 && $enqMetrics['total'] >= 15))) {
+        $personaTitle = 'Elite Deal Closer';
+        $personaSub   = "You converted {$enqMetrics['conversion_rate']}% of your pipeline into {$enqMetrics['confirmed']} wins";
+    } elseif ($isPersonalAgentScope && ($enqMetrics['fast_response_pct'] >= 65 || ($enqMetrics['avg_response_mins'] > 0 && $enqMetrics['avg_response_mins'] <= 90))) {
+        $personaTitle = 'Lightning Responder';
+        $personaSub   = "Reached {$enqMetrics['fast_response_pct']}% of clients within 24h all year";
+    } elseif ($isPersonalAgentScope && $enqMetrics['task_rate_pct'] >= 75 && $enqMetrics['tasks_completed'] >= 10) {
+        $personaTitle = 'Execution Champion';
+        $personaSub   = "Completed {$enqMetrics['tasks_completed']} tasks with a {$enqMetrics['task_rate_pct']}% follow-through rate";
+    } elseif ($isPersonalAgentScope && ($enqMetrics['notes_count'] + $enqMetrics['tasks_total']) >= 100) {
+        $personaTitle = 'Relentless Hustler';
+        $personaSub   = yrFormatIndianNumber($enqMetrics['notes_count'] + $enqMetrics['tasks_total']) . " follow-up touchpoints logged across {$requestedYear}";
+    } elseif ($waMetrics['total_messages'] >= 500) {
+        $personaTitle = 'Customer Connector';
+        $personaSub   = 'Built strong client relationships across active conversations';
+    } elseif ($primaryMode === 'orders') {
+        $personaTitle = $orderMetrics['fulfillment_rate'] >= 75 ? 'Fulfillment Pro' : 'Operations Driver';
+        $personaSub   = "{$orderMetrics['fulfillment_rate']}% order fulfillment across {$requestedYear}";
+    } else {
+        $personaTitle = 'Rising Star';
+        $personaSub   = "Making consistent impact across {$requestedYear} — keep pushing forward!";
+    }
+} else {
+    $personaTitle = 'Digital Trailblazer';
+    $personaSub   = "Consistent multi-channel momentum throughout {$requestedYear}";
+    if ($primaryMode === 'control_panel') {
+        $personaTitle = 'Ecosystem Architect';
+        $personaSub   = 'Orchestrating apps, client sites & platform scale';
+    } elseif ($primaryMode === 'spa') {
+        $personaTitle = 'Wellness Sanctuary';
+        $personaSub   = 'High repeat member loyalty & curated care hours';
+    } elseif ($primaryMode === 'orders') {
+        $personaTitle = $orderMetrics['fulfillment_rate'] >= 75 ? 'Fulfillment Machine' : 'Commerce Powerhouse';
+        $personaSub   = "{$orderMetrics['fulfillment_rate']}% order fulfillment across {$requestedYear}";
+    } elseif ($enqMetrics['conversion_rate'] >= 15) {
+        $personaTitle = 'High-Velocity Closer';
+        $personaSub   = "{$enqMetrics['conversion_rate']}% enquiry-to-confirmed conversion rate";
+    } elseif ($waMetrics['total_messages'] >= 1000) {
+        $personaTitle = 'Conversational Powerhouse';
+        $personaSub   = 'Driving customer relationships via real-time messaging';
+    } elseif ($enqMetrics['total'] >= 1000) {
+        $personaTitle = 'Omnichannel Magnet';
+        $personaSub   = 'High-volume lead generation across digital touchpoints';
+    }
 }
 
 $finaleStats = [
     ['label' => $coverHeroUnit, 'value' => $coverHeroVal],
 ];
-if ($savingsMetrics['money_saved'] > 0) {
+if ($canViewMoney && $savingsMetrics['money_saved'] > 0) {
     $finaleStats[] = ['label' => 'Est. Saved', 'value' => $savingsMetrics['money_saved_fmt']];
+} elseif (!$canViewMoney && $isPersonalAgentScope && $enqMetrics['conversion_rate'] > 0) {
+    $finaleStats[] = ['label' => 'Win Rate', 'value' => $enqMetrics['conversion_rate'] . '%'];
 } else {
     $finaleStats[] = ['label' => 'Golden Month', 'value' => $peakMonthDisp];
 }
 if ($savingsMetrics['hours_saved'] > 0) {
     $finaleStats[] = ['label' => 'Time Saved', 'value' => $savingsMetrics['hours_saved_fmt']];
-} elseif ($canViewRevenue && $revMetrics['total'] > 0) {
+} elseif ($canViewMoney && $revMetrics['total'] > 0) {
     $finaleStats[] = ['label' => 'Revenue', 'value' => yrFormatCompactCurrency($revMetrics['total'])];
-} elseif ($canViewRevenue && $enqMetrics['quotes_value'] > 0) {
+} elseif ($canViewMoney && $enqMetrics['quotes_value'] > 0) {
     $finaleStats[] = ['label' => 'Quotes Sent', 'value' => yrFormatCompactCurrency($enqMetrics['quotes_value'])];
+} elseif (!$canViewMoney && ($enqMetrics['notes_count'] + $enqMetrics['tasks_completed']) > 0) {
+    $finaleStats[] = ['label' => 'Follow-ups', 'value' => yrFormatIndianNumber($enqMetrics['notes_count'] + $enqMetrics['tasks_completed'])];
 } else {
     $finaleStats[] = ['label' => 'App', 'value' => $appTitle];
 }
 
-$summaryLines = [
-    "✨ {$siteName} — {$requestedYear} Business Recap ({$appTitle})",
-];
+$summaryHeaderLabel = ($isPersonalAgentScope && $employeeName !== '')
+    ? "✨ {$employeeName} ({$siteName}) — {$requestedYear} Performance Recap"
+    : "✨ {$siteName} — {$requestedYear} " . ($isEmployeeRecap ? 'Performance Recap' : 'Business Recap') . " ({$appTitle})";
+$summaryLines = [$summaryHeaderLabel];
 if ($clientInfo['joined_label'] !== 'N/A') {
-    $summaryLines[] = "🎂 Joined: {$clientInfo['joined_label']} ({$clientInfo['tenure_label']} together)";
+    $summaryLines[] = $isPersonalAgentScope
+        ? "🎂 Team Member since {$clientInfo['joined_label']} ({$clientInfo['tenure_label']})"
+        : "🎂 Joined: {$clientInfo['joined_label']} ({$clientInfo['tenure_label']} together)";
 }
 $summaryLines[] = "🚀 {$coverHeroUnit}: {$coverHeroVal}" . ($coverDelta !== null ? " (" . ($coverDelta >= 0 ? '+' : '') . "{$coverDelta}% vs {$prevYear})" : "");
-if ($savingsMetrics['hours_saved'] > 0) {
+if ($canViewMoney && $savingsMetrics['hours_saved'] > 0) {
     $summaryLines[] = "💰 Est. Saved: {$savingsMetrics['money_saved_fmt']} & ~{$savingsMetrics['hours_saved_fmt']} ({$savingsMetrics['workdays_saved']} workdays)";
+} elseif ($savingsMetrics['hours_saved'] > 0) {
+    $summaryLines[] = "⏱️ Time Reclaimed: ~{$savingsMetrics['hours_saved_fmt']} ({$savingsMetrics['workdays_saved']} workdays)";
 }
 $summaryLines[] = "🔥 Golden Month: {$peakMonthDisp}" . ($peakInfo['best_weekday'] !== 'N/A' ? " | Best Day: {$peakInfo['best_weekday']}" : "");
-if ($canViewRevenue && $revMetrics['total'] > 0) {
+if ($canViewMoney && $revMetrics['total'] > 0) {
     $summaryLines[] = "💸 Verified Revenue: " . yrFormatCompactCurrency($revMetrics['total']);
-} elseif ($canViewRevenue && $enqMetrics['quotes_value'] > 0) {
+} elseif ($canViewMoney && $enqMetrics['quotes_value'] > 0) {
     $summaryLines[] = "💸 Quotes Dispatched: " . yrFormatCompactCurrency($enqMetrics['quotes_value']) . " ({$enqMetrics['quotes_count']} quotes)";
+} elseif (!$canViewMoney && $enqMetrics['quotes_count'] > 0) {
+    $summaryLines[] = "📄 Quotes Dispatched: " . yrFormatIndianNumber($enqMetrics['quotes_count']);
 }
 if ($aleyaMetrics !== null && $aleyaMetrics['itineraries_generated'] > 0) {
-    $summaryLines[] = "🧭 Itineraries Built: " . yrFormatIndianNumber($aleyaMetrics['itineraries_generated']) . " ({$aleyaMetrics['assignment_rate_pct']}% assigned)";
+    $summaryLines[] = "🧭 Itineraries Built: " . yrFormatIndianNumber($aleyaMetrics['itineraries_generated']);
 }
 if ($aleyaMetrics !== null && !empty($aleyaMetrics['top_subjects'][0]['name'])) {
     $summaryLines[] = "✈️ #1 Requested Trip: " . $aleyaMetrics['top_subjects'][0]['name'];
@@ -1967,7 +2164,7 @@ if ($aleyaMetrics !== null && !empty($aleyaMetrics['top_subjects'][0]['name'])) 
 if ($waMetrics['total_messages'] > 0) {
     $summaryLines[] = "💬 WhatsApp Pulse: " . yrFormatIndianNumber($waMetrics['total_messages']) . " msgs ({$waMetrics['read_rate_pct']}% read rate)";
 }
-$summaryLines[] = "🏆 {$requestedYear} Persona: {$personaTitle}";
+$summaryLines[] = "🏆 {$requestedYear} Badge: {$personaTitle}";
 
 $slides[] = [
     'id'          => 'finale',
@@ -1975,12 +2172,12 @@ $slides[] = [
     'emoji'       => '🏆',
     'icon'        => 'fi fi-rr-trophy',
     'theme'       => 'midnight',
-    'eyebrow'     => "{$requestedYear} Business Persona",
+    'eyebrow'     => $isPersonalAgentScope ? "{$requestedYear} Performance Badge" : "{$requestedYear} Business Persona",
     'title'       => $personaTitle,
     'heroValue'   => (string) $requestedYear,
     'heroUnit'    => $clientInfo['tenure_badge'] !== '' ? $clientInfo['tenure_badge'] : 'Year in Review Complete',
     'subtitle'    => $personaSub,
-    'delta'       => '🎉 Ready for ' . ($requestedYear + 1),
+    'delta'       => '🎉 Keep Crushing ' . ($requestedYear + 1),
     'deltaType'   => 'up',
     'stats'       => array_slice($finaleStats, 0, 3),
     'chart'       => null,
@@ -1991,15 +2188,21 @@ $slides[] = [
 $stripChips = [
     ['label' => $coverHeroUnit, 'value' => $coverHeroVal],
 ];
-if ($savingsMetrics['hours_saved'] > 0) {
+if ($canViewMoney && $savingsMetrics['hours_saved'] > 0) {
     $stripChips[] = ['label' => 'Est. Saved', 'value' => $savingsMetrics['money_saved_fmt'] . ' • ' . $savingsMetrics['hours_saved_fmt']];
-} elseif ($canViewRevenue && $revMetrics['total'] > 0) {
+} elseif (!$canViewMoney && $isPersonalAgentScope && $enqMetrics['conversion_rate'] > 0) {
+    $stripChips[] = ['label' => 'Win Rate', 'value' => $enqMetrics['conversion_rate'] . '%'];
+} elseif (!$canViewMoney && $savingsMetrics['hours_saved'] > 0) {
+    $stripChips[] = ['label' => 'Time Reclaimed', 'value' => $savingsMetrics['hours_saved_fmt']];
+} elseif ($canViewMoney && $revMetrics['total'] > 0) {
     $stripChips[] = ['label' => 'Revenue', 'value' => yrFormatCompactCurrency($revMetrics['total'])];
 } elseif ($waMetrics['total_messages'] > 0) {
     $stripChips[] = ['label' => 'WhatsApp', 'value' => yrFormatIndianNumber($waMetrics['total_messages'])];
 }
 if ($aleyaMetrics !== null && $aleyaMetrics['itineraries_generated'] > 0) {
     $stripChips[] = ['label' => 'Itineraries', 'value' => yrFormatIndianNumber($aleyaMetrics['itineraries_generated'])];
+} elseif (!$canViewMoney && ($enqMetrics['notes_count'] + $enqMetrics['tasks_completed']) > 0) {
+    $stripChips[] = ['label' => 'Follow-ups', 'value' => yrFormatIndianNumber($enqMetrics['notes_count'] + $enqMetrics['tasks_completed'])];
 } elseif ($peakMonthDisp !== 'Building Up') {
     $stripChips[] = ['label' => 'Golden Month', 'value' => $peakMonthDisp];
 } elseif ($enqMetrics['confirmed'] > 0 || $orderMetrics['fulfilled'] > 0) {
@@ -2020,6 +2223,9 @@ echo json_encode([
         'app_title'      => $appTitle,
         'primary_mode'   => $primaryMode,
         'user_role'      => $accessType,
+        'can_view_money' => $canViewMoney,
+        'employee_mode'  => $isEmployeeRecap,
+        'employee_name'  => $employeeName,
         'client'         => $clientInfo,
         'savings'        => $savingsMetrics,
         'persona'        => [

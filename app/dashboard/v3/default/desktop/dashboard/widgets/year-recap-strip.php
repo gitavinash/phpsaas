@@ -13,7 +13,7 @@ $yrCurrentYear = (int) date('Y');
             </button>
             <div class="yr-strip-titles">
                 <h3 class="yr-strip-title" id="yrStripTitle"><?php echo $yrCurrentYear; ?> Business Recap</h3>
-                <p class="yr-strip-sub" id="yrStripSubtitle">Loading your performance &amp; savings...</p>
+                <p class="yr-strip-sub" id="yrStripSubtitle">Loading your <?php echo $yrCurrentYear; ?> performance recap...</p>
             </div>
         </div>
 

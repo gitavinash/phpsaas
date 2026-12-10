@@ -547,7 +547,7 @@ Generates a concise URL shortener link for SMS and WhatsApp dispatch.
 #### `GET /api/v3/dashboard/year-recap.php`
 Computes current-year business performance, Year-over-Year comparisons, and behavioral/operational metrics (Golden Month, Best Weekday, Speed-to-Lead, CRM Engagement Depth, WhatsApp Pulse, Wellness Hours, Order Fulfillment, Ecosystem Scale) across all V3 application dashboards, returning structured `metrics` and ordered Web Story `slides`.
 - **Query Params (`GET`):** `year` (optional 4-digit year, defaults to current year).
-- **Security & Scoping:** Enforces `LOGIN_CHECK`, tenant isolation (`site_id`), agent-level scoping (`enquiry_agent`), and financial/PII masking for `digital_marketing` and `agent` roles.
+- **Security & Scoping:** Enforces `LOGIN_CHECK`, tenant isolation (`site_id`), and strict financial redaction: revenue, GMV, quote pricing, and monetary savings are exposed **only** to Admin (`administrator`, `admin`, `superadmin`) and Operations (`operations`, `operator`) roles. Sales, `agent`, `sales_executive`, `digital_marketing`, and other non-admin/non-operations roles receive a non-monetary **Employee Performance Recap** scoped to their leads, follow-ups, speed-to-lead, tasks, and reclaimed time (`enquiry_agent` / `task_agent_id` for employee roles).
 - **Response `200 OK`:** Returns `{ "status": "success", "message": "Year recap loaded successfully.", "data": { "year": 2026, "primary_mode": "...", "persona": {...}, "highlights": {...}, "metrics": {...}, "slides": [...] } }`.
 
 ---
