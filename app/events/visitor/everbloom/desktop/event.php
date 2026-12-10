@@ -116,8 +116,8 @@ require_once 'header.php';
             <ol>
                 <li><a href="/">Home</a></li>
                 <li class="eb-breadcrumb-sep" aria-hidden="true">/</li>
-                <li><a href="/events/"><?php echo htmlspecialchars($categoryTitle, ENT_QUOTES, 'UTF-8'); ?></a></li>
-                <li class="eb-breadcrumb-sep" aria-hidden="true">/</li>
+                <!-- <li><a href="/events/"><?php echo htmlspecialchars($categoryTitle, ENT_QUOTES, 'UTF-8'); ?></a></li>
+                <li class="eb-breadcrumb-sep" aria-hidden="true">/</li> -->
                 <li aria-current="page"><?php echo htmlspecialchars($eventTitle, ENT_QUOTES, 'UTF-8'); ?></li>
             </ol>
         </nav>
