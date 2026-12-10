@@ -21,7 +21,7 @@ if (!function_exists('getAleyaLeadStatuses')) {
                 'badge_class' => 'badge-initiate',
                 'icon'        => 'fi-rr-sparkles',
                 'color'       => '#0284c7',
-                'description' => 'A new travel enquiry has been received'
+                'description' => (defined('SITE_APP') && in_array(strtolower((string) SITE_APP), ['travel', 'aleya', 'holidays', 'hm', 'hms', 'flight_booking'], true)) ? 'A new travel enquiry has been received' : 'A new customer enquiry has been received'
             ],
             2 => [
                 'id'          => 2,
@@ -169,7 +169,7 @@ if (!function_exists('getAleyaLeadStatuses')) {
             1 => [
                 'id'          => 1,
                 'code'        => 'converted_to_booking',
-                'label'       => 'Converted to Booking',
+                'label'       => (defined('SITE_APP') && in_array(strtolower((string) SITE_APP), ['travel', 'aleya', 'holidays', 'hm', 'hms', 'flight_booking'], true)) ? 'Converted to Booking' : 'Confirmed / Converted',
                 'stage'       => 'won',
                 'type'        => 'lifecycle',
                 'class'       => 'status-success',
@@ -177,7 +177,7 @@ if (!function_exists('getAleyaLeadStatuses')) {
                 'badge_class' => 'badge-success',
                 'icon'        => 'fi-rr-check-circle',
                 'color'       => '#059669',
-                'description' => 'Lead successfully converted to a booking'
+                'description' => (defined('SITE_APP') && in_array(strtolower((string) SITE_APP), ['travel', 'aleya', 'holidays', 'hm', 'hms', 'flight_booking'], true)) ? 'Lead successfully converted to a booking' : 'Enquiry confirmed and converted'
             ],
             26 => [
                 'id'          => 26,
@@ -794,4 +794,109 @@ if (!function_exists('ensureAleyaCrmSchema')) {
 // Auto-run schema check if connection exists
 if (isset($connection) && $connection) {
     ensureAleyaCrmSchema($connection);
+}
+
+if (!function_exists('isTravelCrmApp')) {
+    function isTravelCrmApp()
+    {
+        $app = defined('SITE_APP') ? strtolower(trim((string) SITE_APP)) : '';
+        return in_array($app, ['travel', 'aleya', 'holidays', 'hm', 'hms', 'flight_booking'], true);
+    }
+}
+
+if (!function_exists('getKanbanBoardCatalog')) {
+    function getKanbanBoardCatalog($isCallingAgent = false)
+    {
+        $allStatuses = getAleyaLeadStatuses();
+        $isTravel = isTravelCrmApp();
+
+        if ($isTravel) {
+            $orderedIds = [0, 2, 3, 9, 6, 1, 19, 20, 23, 25, 10, 26, 27, 28, 17, 16];
+            $defaults = [0, 2, 3, 9, 6, 1];
+        } else {
+            // Enquiry Management Software focused pipeline + toggleable outcome boards
+            $orderedIds = [0, 2, 19, 3, 1, 26, 28, 17, 5, 16];
+            $defaults = [0, 2, 19, 3, 1];
+        }
+
+        $colClassMap = [
+            0  => 'col-fresh',
+            2  => 'col-assigned',
+            19 => 'col-contacted',
+            3  => 'col-followup',
+            9  => 'col-itinerary',
+            6  => 'col-payment',
+            1  => 'col-confirmed',
+            26 => 'col-on-hold',
+            28 => 'col-not-interested',
+            17 => 'col-lost',
+            5  => 'col-duplicate',
+            16 => 'col-cancelled',
+        ];
+
+        $boards = [];
+        foreach ($orderedIds as $stId) {
+            if ($isCallingAgent && $stId === 0) {
+                continue;
+            }
+            if (!isset($allStatuses[$stId])) {
+                continue;
+            }
+            $meta = $allStatuses[$stId];
+            $boards[] = [
+                'id'              => $stId,
+                'label'           => $meta['label'],
+                'icon'            => 'fi ' . ($meta['icon'] ?? 'fi-rr-circle'),
+                'color'           => $meta['color'] ?? '#64748b',
+                'col_class'       => $colClassMap[$stId] ?? 'col-generic',
+                'default_visible' => in_array($stId, $defaults, true),
+            ];
+        }
+        return $boards;
+    }
+}
+
+if (!function_exists('getSiteKanbanVisibleStatuses')) {
+    function getSiteKanbanVisibleStatuses($conn, $tblPrefix, $siteId, $isCallingAgent = false)
+    {
+        $catalog = getKanbanBoardCatalog($isCallingAgent);
+        $validIds = array_map(static function ($b) { return (int) $b['id']; }, $catalog);
+        $defaultIds = array_values(array_map(
+            static function ($b) { return (int) $b['id']; },
+            array_filter($catalog, static function ($b) { return !empty($b['default_visible']); })
+        ));
+
+        if (!$conn || (int) $siteId <= 0) {
+            return $defaultIds;
+        }
+
+        $table = $tblPrefix . 'site_configuration';
+        $res = @mysqli_query(
+            $conn,
+            "SELECT site_configuration_value FROM `{$table}`
+             WHERE site_configuration_site_id = " . (int) $siteId . "
+               AND site_configuration_key = 'kanban_visible_statuses'
+               AND site_configuration_status = 1
+             LIMIT 1"
+        );
+        if (!$res || mysqli_num_rows($res) === 0) {
+            return $defaultIds;
+        }
+
+        $row = mysqli_fetch_assoc($res);
+        $decoded = json_decode((string) ($row['site_configuration_value'] ?? ''), true);
+        if (!is_array($decoded)) {
+            return $defaultIds;
+        }
+
+        $filtered = [];
+        foreach ($decoded as $val) {
+            $idInt = (int) $val;
+            if (in_array($idInt, $validIds, true) && !in_array($idInt, $filtered, true)) {
+                $filtered[] = $idInt;
+            }
+        }
+
+        return !empty($filtered) ? $filtered : $defaultIds;
+    }
 }

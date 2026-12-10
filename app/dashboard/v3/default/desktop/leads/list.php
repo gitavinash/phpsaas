@@ -35,8 +35,10 @@ if (empty($loggedInUsername) && !empty($_SESSION['user_username'])) {
     $loggedInUsername = trim((string)$_SESSION['user_username']);
 }
 $siteName = defined('SITE_NAME') ? SITE_NAME : 'Our Team';
+$appSlug  = defined('SITE_APP') ? strtolower((string) SITE_APP) : '';
+$isEnquiryOnlyMode = !in_array($appSlug, ['travel', 'aleya', 'holidays', 'hm', 'hms', 'flight_booking'], true);
 ?>
-<div class="package-page-wrapper leads-page-wrapper<?php echo $isDigitalMarketing ? ' leads-digital-marketing-view' : ''; ?>" id="leadsListApp" data-user-role="<?php echo htmlspecialchars($site_access_type ?? '', ENT_QUOTES); ?>" data-initial-status="<?php echo htmlspecialchars($initialLeadStatus, ENT_QUOTES); ?>" data-initial-agent="<?php echo htmlspecialchars($initialAgentId, ENT_QUOTES); ?>" data-user-name="<?php echo htmlspecialchars($loggedInUsername ?: 'Our Team', ENT_QUOTES); ?>" data-site-name="<?php echo htmlspecialchars($siteName, ENT_QUOTES); ?>">
+<div class="package-page-wrapper leads-page-wrapper<?php echo $isDigitalMarketing ? ' leads-digital-marketing-view' : ''; ?>" id="leadsListApp" data-user-role="<?php echo htmlspecialchars($site_access_type ?? '', ENT_QUOTES); ?>" data-initial-status="<?php echo htmlspecialchars($initialLeadStatus, ENT_QUOTES); ?>" data-initial-agent="<?php echo htmlspecialchars($initialAgentId, ENT_QUOTES); ?>" data-user-name="<?php echo htmlspecialchars($loggedInUsername ?: 'Our Team', ENT_QUOTES); ?>" data-site-name="<?php echo htmlspecialchars($siteName, ENT_QUOTES); ?>" data-site-app="<?php echo htmlspecialchars($appSlug, ENT_QUOTES); ?>" data-enquiry-only="<?php echo $isEnquiryOnlyMode ? '1' : '0'; ?>">
     <!-- Header Banner -->
     <div class="package-header-bar">
         <div class="package-header-left">
@@ -45,7 +47,7 @@ $siteName = defined('SITE_NAME') ? SITE_NAME : 'Our Team';
             </div>
             <div class="package-header-titles">
                 <h2>Leads &amp; Enquiries Pipeline</h2>
-                <p><?php echo $isDigitalMarketing ? 'Track campaign inquiries, lead generation sources, and conversion milestones.' : 'Manage, track, and convert traveler inquiries and sales prospects.'; ?></p>
+                <p><?php echo $isDigitalMarketing ? 'Track campaign inquiries, lead generation sources, and conversion milestones.' : ($isEnquiryOnlyMode ? 'Track, follow up, and convert customer enquiries and leads.' : 'Manage, track, and convert traveler inquiries and sales prospects.'); ?></p>
             </div>
         </div>
         <div class="package-header-actions">
@@ -137,7 +139,7 @@ $siteName = defined('SITE_NAME') ? SITE_NAME : 'Our Team';
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input type="text" id="leadTableSearch" class="filter-search-input" placeholder="<?php echo $isDigitalMarketing ? 'Search by name, subject, source...' : 'Search by name, mobile, email, destination...'; ?>" autocomplete="off">
+                <input type="text" id="leadTableSearch" class="filter-search-input" placeholder="<?php echo ($isDigitalMarketing || $isEnquiryOnlyMode) ? 'Search by name, mobile, email, subject...' : 'Search by name, mobile, email, destination...'; ?>" autocomplete="off">
                 <button type="button" id="clearLeadSearchBtn" class="clear-search-btn" title="Clear search">✕</button>
             </div>
 
@@ -153,6 +155,24 @@ $siteName = defined('SITE_NAME') ? SITE_NAME : 'Our Team';
                 <div class="leads-select-holder">
                     <select id="filterLeadStatus" class="leads-filter-select selectJS2">
                         <option value="all" <?php echo ($initialLeadStatus === 'all' ? 'selected' : ''); ?>>All Statuses</option>
+                        <?php if ($isEnquiryOnlyMode): ?>
+                        <optgroup label="Enquiry Stages">
+                            <?php if (!$isCallingAgent): ?>
+                            <option value="0" data-icon="fi-rr-sparkles" <?php echo ($initialLeadStatus === '0' ? 'selected' : ''); ?>>New Enquiry</option>
+                            <?php endif; ?>
+                            <option value="2" data-icon="fi-rr-user-time" <?php echo ($initialLeadStatus === '2' ? 'selected' : ''); ?>>Assigned</option>
+                            <option value="19" data-icon="fi-rr-phone-call" <?php echo ($initialLeadStatus === '19' ? 'selected' : ''); ?>>Contacted</option>
+                            <option value="3" data-icon="fi-rr-comment" <?php echo ($initialLeadStatus === '3' ? 'selected' : ''); ?>>Follow Up</option>
+                            <option value="1" data-icon="fi-rr-check-circle" <?php echo ($initialLeadStatus === '1' ? 'selected' : ''); ?>>Confirmed / Converted</option>
+                        </optgroup>
+                        <optgroup label="Hold &amp; Closed">
+                            <option value="26" data-icon="fi-rr-pause-circle" <?php echo ($initialLeadStatus === '26' ? 'selected' : ''); ?>>On Hold</option>
+                            <option value="28" data-icon="fi-rr-cross-circle" <?php echo ($initialLeadStatus === '28' ? 'selected' : ''); ?>>Not Interested</option>
+                            <option value="17" data-icon="fi-rr-circle-xmark" <?php echo ($initialLeadStatus === '17' ? 'selected' : ''); ?>>Lost</option>
+                            <option value="5" data-icon="fi-rr-copy" <?php echo ($initialLeadStatus === '5' ? 'selected' : ''); ?>>Duplicate</option>
+                            <option value="16" data-icon="fi-rr-circle-cross" <?php echo ($initialLeadStatus === '16' || $initialLeadStatus === 'cancel' || $initialLeadStatus === '4,16' ? 'selected' : ''); ?>>Cancelled</option>
+                        </optgroup>
+                        <?php else: ?>
                         <optgroup label="Sales Pipeline Stages">
                             <?php if (!$isCallingAgent): ?>
                             <option value="0" data-icon="fi-rr-sparkles" <?php echo ($initialLeadStatus === '0' ? 'selected' : ''); ?>>New Enquiry</option>
@@ -183,6 +203,7 @@ $siteName = defined('SITE_NAME') ? SITE_NAME : 'Our Team';
                             <option value="16" data-icon="fi-rr-circle-cross" <?php echo ($initialLeadStatus === '16' || $initialLeadStatus === 'cancel' || $initialLeadStatus === '4,16' ? 'selected' : ''); ?>>Cancelled</option>
                             <option value="4" data-icon="fi-rr-cross-circle" <?php echo ($initialLeadStatus === '4' ? 'selected' : ''); ?>>Closed / Cancelled (Legacy)</option>
                         </optgroup>
+                        <?php endif; ?>
                     </select>
                 </div>
 

@@ -65,7 +65,7 @@ if (!function_exists('evRenderDualSubmenu')) {
             $liHtml .= "<li{$activeAttr}><a href=\"{$href}\"><i class=\"{$icon}\"></i> {$label}</a></li>\n";
         }
         return "<div class=\"side-menu\">\n<ul>\n{$liHtml}</ul>\n</div>\n"
-             . "<div class=\"bottom-menu\">\n<ul>\n{$liHtml}</ul>\n</div>\n";
+            . "<div class=\"bottom-menu\">\n<ul>\n{$liHtml}</ul>\n</div>\n";
     }
 }
 ?>
@@ -127,7 +127,6 @@ if (!function_exists('evRenderDualSubmenu')) {
     $leadStatusParam = isset($_GET['leadStatus']) ? (string)$_GET['leadStatus'] : '';
     echo evRenderDualSubmenu([
         ['href' => '/dashboard/leads/list/', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'All Enquiries', 'active' => (strpos($currentUrl, '/leads/list') !== false && $leadStatusParam === '')],
-        ['href' => '/dashboard/leads/add/', 'icon' => 'fi fi-rr-add', 'label' => 'Add Enquiry', 'active' => (strpos($currentUrl, '/leads/add') !== false)],
         ['href' => '/dashboard/leads/list/?leadStatus=1', 'icon' => 'fi fi-rr-check', 'label' => 'Confirmed', 'active' => ($isLeadsAny && $leadStatusParam === '1')],
         ['href' => '/dashboard/leads/list/?leadStatus=3', 'icon' => 'fi fi-rr-comment', 'label' => 'Follow-ups', 'active' => ($isLeadsAny && $leadStatusParam === '3')],
     ]);
@@ -135,84 +134,84 @@ if (!function_exists('evRenderDualSubmenu')) {
 </li>
 
 <?php if ($canCms) { ?>
-<li <?php echo ($isSubsAny ? 'class="active"' : ''); ?> data-aside-nav="subscribers">
-    <a href="/dashboard/subscribers/"><i class="fi fi-rr-envelope"></i> Newsletter</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/subscribers/list/', 'icon' => 'fi fi-rr-users', 'label' => 'All Subscribers', 'active' => (strpos($currentUrl, '/subscribers/list') !== false && $evStatusParam === '')],
-        ['href' => '/dashboard/subscribers/list/?status=1', 'icon' => 'fi fi-rr-check-circle', 'label' => 'Confirmed Subscribers', 'active' => ($isSubsAny && $evStatusParam === '1')],
-        ['href' => '/dashboard/subscribers/list/?status=2', 'icon' => 'fi fi-rr-hourglass-end', 'label' => 'Pending Subscribers', 'active' => ($isSubsAny && $evStatusParam === '2')],
-    ]);
-    ?>
-</li>
+    <li <?php echo ($isSubsAny ? 'class="active"' : ''); ?> data-aside-nav="subscribers">
+        <a href="/dashboard/subscribers/"><i class="fi fi-rr-envelope"></i> Newsletter</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/subscribers/list/', 'icon' => 'fi fi-rr-users', 'label' => 'All Subscribers', 'active' => (strpos($currentUrl, '/subscribers/list') !== false && $evStatusParam === '')],
+            ['href' => '/dashboard/subscribers/list/?status=1', 'icon' => 'fi fi-rr-check-circle', 'label' => 'Confirmed Subscribers', 'active' => ($isSubsAny && $evStatusParam === '1')],
+            ['href' => '/dashboard/subscribers/list/?status=2', 'icon' => 'fi fi-rr-hourglass-end', 'label' => 'Pending Subscribers', 'active' => ($isSubsAny && $evStatusParam === '2')],
+        ]);
+        ?>
+    </li>
 
-<!-- 3. CMS & STOREFRONT -->
-<li class="header-section-name">
-    <p>CMS &amp; Storefront<span>Pages, Media &amp; Design</span></p>
-</li>
+    <!-- 3. CMS & STOREFRONT -->
+    <li class="header-section-name">
+        <p>CMS &amp; Storefront<span>Pages, Media &amp; Design</span></p>
+    </li>
 
-<li <?php echo ($isPagesAny ? 'class="active"' : ''); ?> data-aside-nav="pages">
-    <a href="/dashboard/page/?type=list"><i class="fi fi-rr-document"></i> Pages</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/page/?type=list', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'All Pages', 'active' => ($isPagesAny && ($typeParam === 'list' || $typeParam === ''))],
-        ['href' => '/dashboard/page/?type=add&editor=true', 'icon' => 'fi fi-rr-add-document', 'label' => 'Add New Page', 'active' => ($isPagesAny && $typeParam === 'add')],
-    ]);
-    ?>
-</li>
+    <li <?php echo ($isPagesAny ? 'class="active"' : ''); ?> data-aside-nav="pages">
+        <a href="/dashboard/page/?type=list"><i class="fi fi-rr-document"></i> Pages</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/page/?type=list', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'All Pages', 'active' => ($isPagesAny && ($typeParam === 'list' || $typeParam === ''))],
+            ['href' => '/dashboard/page/?type=add&editor=true', 'icon' => 'fi fi-rr-add-document', 'label' => 'Add New Page', 'active' => ($isPagesAny && $typeParam === 'add')],
+        ]);
+        ?>
+    </li>
 
-<li <?php echo ($isMediaAny ? 'class="active"' : ''); ?> data-aside-nav="media">
-    <a href="/dashboard/media/?type=list"><i class="fi fi-rr-picture"></i> Media</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/media/?type=list', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'Media Library', 'active' => ($isMediaAny && $typeParam !== 'add')],
-        ['href' => '/dashboard/media/?type=add', 'icon' => 'fi fi-rr-cloud-upload', 'label' => 'Upload Media', 'active' => ($isMediaAny && $typeParam === 'add')],
-    ]);
-    ?>
-</li>
+    <li <?php echo ($isMediaAny ? 'class="active"' : ''); ?> data-aside-nav="media">
+        <a href="/dashboard/media/?type=list"><i class="fi fi-rr-picture"></i> Media</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/media/?type=list', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'Media Library', 'active' => ($isMediaAny && $typeParam !== 'add')],
+            ['href' => '/dashboard/media/?type=add', 'icon' => 'fi fi-rr-cloud-upload', 'label' => 'Upload Media', 'active' => ($isMediaAny && $typeParam === 'add')],
+        ]);
+        ?>
+    </li>
 
-<li <?php echo ($isBlogAny ? 'class="active"' : ''); ?> data-aside-nav="blog">
-    <a href="/dashboard/blog/"><i class="fi fi-rr-edit"></i> Editorial &amp; Blog</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/blog/list/', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'All Blogs', 'active' => (strpos($currentUrl, '/blog/list') !== false)],
-        ['href' => '/dashboard/blog/add/', 'icon' => 'fi fi-rr-add-document', 'label' => 'Add New Blog', 'active' => (strpos($currentUrl, '/blog/add') !== false)],
-        ['href' => '/dashboard/blog/category/', 'icon' => 'fi fi-rr-tags', 'label' => 'Categories', 'active' => (strpos($currentUrl, '/blog/category') !== false)],
-    ]);
-    ?>
-</li>
+    <li <?php echo ($isBlogAny ? 'class="active"' : ''); ?> data-aside-nav="blog">
+        <a href="/dashboard/blog/"><i class="fi fi-rr-edit"></i> Editorial &amp; Blog</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/blog/list/', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'All Blogs', 'active' => (strpos($currentUrl, '/blog/list') !== false)],
+            ['href' => '/dashboard/blog/add/', 'icon' => 'fi fi-rr-add-document', 'label' => 'Add New Blog', 'active' => (strpos($currentUrl, '/blog/add') !== false)],
+            ['href' => '/dashboard/blog/category/', 'icon' => 'fi fi-rr-tags', 'label' => 'Categories', 'active' => (strpos($currentUrl, '/blog/category') !== false)],
+        ]);
+        ?>
+    </li>
 
-<li class="<?php echo ($isSvhAny ? 'active ' : '') . ($isSocialVideoHubActive ? '' : 'is-hidden'); ?>" data-aside-plugin="social_video_hub" data-aside-nav="social_video_hub">
-    <a href="/dashboard/integration/social_video_hub/"><i class="fi fi-rr-play-alt"></i> Social Video Hub</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/integration/social_video_hub/', 'icon' => 'fi fi-rr-play-alt', 'label' => 'All Video Reels', 'active' => ($isSvhAny && $typeParam === '')],
-        ['href' => '/dashboard/social_proof/?type=add&editor=true', 'icon' => 'fi fi-rr-add', 'label' => 'Add Video Reel', 'active' => ($isSvhAny && $typeParam === 'add')],
-        ['href' => '/dashboard/social_proof/?type=category', 'icon' => 'fi fi-rr-tags', 'label' => 'Video Categories', 'active' => ($isSvhAny && $typeParam === 'category')],
-    ]);
-    ?>
-</li>
+    <li class="<?php echo ($isSvhAny ? 'active ' : '') . ($isSocialVideoHubActive ? '' : 'is-hidden'); ?>" data-aside-plugin="social_video_hub" data-aside-nav="social_video_hub">
+        <a href="/dashboard/integration/social_video_hub/"><i class="fi fi-rr-play-alt"></i> Social Video Hub</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/integration/social_video_hub/', 'icon' => 'fi fi-rr-play-alt', 'label' => 'All Video Reels', 'active' => ($isSvhAny && $typeParam === '')],
+            ['href' => '/dashboard/social_proof/?type=add&editor=true', 'icon' => 'fi fi-rr-add', 'label' => 'Add Video Reel', 'active' => ($isSvhAny && $typeParam === 'add')],
+            ['href' => '/dashboard/social_proof/?type=category', 'icon' => 'fi fi-rr-tags', 'label' => 'Video Categories', 'active' => ($isSvhAny && $typeParam === 'category')],
+        ]);
+        ?>
+    </li>
 
-<li <?php echo ($isPolicyAny ? 'class="active"' : ''); ?> data-aside-nav="policy">
-    <a href="/dashboard/policy/"><i class="fi fi-rr-shield-check"></i> Terms &amp; Policies</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/policy/list/', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'All Policies', 'active' => (strpos($currentUrl, '/policy/list') !== false)],
-        ['href' => '/dashboard/policy/add/', 'icon' => 'fi fi-rr-add-document', 'label' => 'Add New Policy', 'active' => (strpos($currentUrl, '/policy/add') !== false)],
-    ]);
-    ?>
-</li>
+    <li <?php echo ($isPolicyAny ? 'class="active"' : ''); ?> data-aside-nav="policy">
+        <a href="/dashboard/policy/"><i class="fi fi-rr-shield-check"></i> Terms &amp; Policies</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/policy/list/', 'icon' => 'fi fi-rr-apps-sort', 'label' => 'All Policies', 'active' => (strpos($currentUrl, '/policy/list') !== false)],
+            ['href' => '/dashboard/policy/add/', 'icon' => 'fi fi-rr-add-document', 'label' => 'Add New Policy', 'active' => (strpos($currentUrl, '/policy/add') !== false)],
+        ]);
+        ?>
+    </li>
 
-<li <?php echo ($isAppearAny ? 'class="active"' : ''); ?> data-aside-nav="appearance">
-    <a href="/dashboard/appearance/?type=themes"><i class="fi fi-rr-palette"></i> Appearance</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/appearance/?type=themes', 'icon' => 'fi fi-rr-palette', 'label' => 'Themes', 'active' => ($isAppearAny && ($typeParam === 'themes' || $typeParam === ''))],
-        ['href' => '/dashboard/appearance/?type=menu', 'icon' => 'fi fi-rr-list', 'label' => 'Menus', 'active' => ($isAppearAny && $typeParam === 'menu')],
-        ['href' => '/dashboard/appearance/?type=sliders', 'icon' => 'fi fi-rr-images', 'label' => 'Sliders & Banners', 'active' => ($isAppearAny && $typeParam === 'sliders')],
-    ]);
-    ?>
-</li>
+    <li <?php echo ($isAppearAny ? 'class="active"' : ''); ?> data-aside-nav="appearance">
+        <a href="/dashboard/appearance/?type=themes"><i class="fi fi-rr-palette"></i> Appearance</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/appearance/?type=themes', 'icon' => 'fi fi-rr-palette', 'label' => 'Themes', 'active' => ($isAppearAny && ($typeParam === 'themes' || $typeParam === ''))],
+            ['href' => '/dashboard/appearance/?type=menu', 'icon' => 'fi fi-rr-list', 'label' => 'Menus', 'active' => ($isAppearAny && $typeParam === 'menu')],
+            ['href' => '/dashboard/appearance/?type=sliders', 'icon' => 'fi fi-rr-images', 'label' => 'Sliders & Banners', 'active' => ($isAppearAny && $typeParam === 'sliders')],
+        ]);
+        ?>
+    </li>
 <?php } ?>
 
 <?php
@@ -224,45 +223,45 @@ if (file_exists($waAsideFile)) {
 ?>
 
 <?php if ($isAdmin) { ?>
-<!-- 4. SYSTEM & SETTINGS -->
-<li class="header-section-name">
-    <p>System &amp; Settings<span>Team, Integrations &amp; Config</span></p>
-</li>
+    <!-- 4. SYSTEM & SETTINGS -->
+    <li class="header-section-name">
+        <p>System &amp; Settings<span>Team, Integrations &amp; Config</span></p>
+    </li>
 
-<li <?php echo ($isUsersAny ? 'class="active"' : ''); ?> data-aside-nav="users">
-    <a href="/dashboard/users/"><i class="fi fi-rr-user"></i> Team &amp; Users</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/users/', 'icon' => 'fi fi-rr-users', 'label' => 'Staff Directory', 'active' => $isUsersAny],
-    ]);
-    ?>
-</li>
+    <li <?php echo ($isUsersAny ? 'class="active"' : ''); ?> data-aside-nav="users">
+        <a href="/dashboard/users/"><i class="fi fi-rr-user"></i> Team &amp; Users</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/users/', 'icon' => 'fi fi-rr-users', 'label' => 'Staff Directory', 'active' => $isUsersAny],
+        ]);
+        ?>
+    </li>
 
-<li <?php echo (($isIntegrAny && !$isSvhAny) ? 'class="active"' : ''); ?> data-aside-nav="integrations">
-    <a href="/dashboard/integration/"><i class="fi fi-rr-plug-alt"></i> Integrations</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/integration/', 'icon' => 'fi fi-rr-apps-add', 'label' => 'All Plugins & Channels', 'active' => (strpos($currentUrl, '/integration') !== false && strpos($currentUrl, '/workflows') === false && !$isSvhAny && !$isSettingAny)],
-        ['href' => '/dashboard/integration/social_video_hub/', 'icon' => 'fi fi-rr-play-alt', 'label' => 'Social Video Hub', 'active' => (strpos($currentUrl, '/integration/social_video_hub') !== false)],
-        ['href' => '/dashboard/workflows/', 'icon' => 'fi fi-rr-code-branch', 'label' => 'Automation Workflows', 'active' => (strpos($currentUrl, '/workflows') !== false)],
-        ['href' => '/dashboard/integration/webhooks/', 'icon' => 'fi fi-rr-plug-connection', 'label' => 'CRM Webhooks', 'active' => (strpos($currentUrl, '/integration/webhooks') !== false)],
-    ]);
-    ?>
-</li>
+    <li <?php echo (($isIntegrAny && !$isSvhAny) ? 'class="active"' : ''); ?> data-aside-nav="integrations">
+        <a href="/dashboard/integration/"><i class="fi fi-rr-plug-alt"></i> Integrations</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/integration/', 'icon' => 'fi fi-rr-apps-add', 'label' => 'All Plugins & Channels', 'active' => (strpos($currentUrl, '/integration') !== false && strpos($currentUrl, '/workflows') === false && !$isSvhAny && !$isSettingAny)],
+            ['href' => '/dashboard/integration/social_video_hub/', 'icon' => 'fi fi-rr-play-alt', 'label' => 'Social Video Hub', 'active' => (strpos($currentUrl, '/integration/social_video_hub') !== false)],
+            ['href' => '/dashboard/workflows/', 'icon' => 'fi fi-rr-code-branch', 'label' => 'Automation Workflows', 'active' => (strpos($currentUrl, '/workflows') !== false)],
+            ['href' => '/dashboard/integration/webhooks/', 'icon' => 'fi fi-rr-plug-connection', 'label' => 'CRM Webhooks', 'active' => (strpos($currentUrl, '/integration/webhooks') !== false)],
+        ]);
+        ?>
+    </li>
 
-<li <?php echo ($isSettingAny ? 'class="active"' : ''); ?> data-aside-nav="settings">
-    <a href="/dashboard/setting/"><i class="fi fi-rr-settings"></i> Settings</a>
-    <?php
-    echo evRenderDualSubmenu([
-        ['href' => '/dashboard/setting/', 'icon' => 'fi fi-rr-settings-sliders', 'label' => 'Brand & General', 'active' => (strpos($currentUrl, '/setting') !== false && strpos($currentUrl, '/payments') === false && strpos($currentUrl, '/banking') === false)],
-        ['href' => '/dashboard/setting/payments/', 'icon' => 'fi fi-rr-credit-card', 'label' => 'Payment Gateways', 'active' => (strpos($currentUrl, '/setting/payments') !== false)],
-        ['href' => '/dashboard/setting/banking/', 'icon' => 'fi fi-rr-bank', 'label' => 'Bank Accounts & UPI', 'active' => (strpos($currentUrl, '/setting/banking') !== false)],
-        ['href' => '/dashboard/integration/razorpay/', 'icon' => 'fi fi-rr-key', 'label' => 'Razorpay Config', 'active' => (strpos($currentUrl, '/integration/razorpay') !== false)],
-        ['href' => '/dashboard/integration/cashfree/', 'icon' => 'fi fi-rr-shield-check', 'label' => 'Cashfree Config', 'active' => (strpos($currentUrl, '/integration/cashfree') !== false)],
-        ['href' => '/dashboard/integration/phonepe/', 'icon' => 'fi fi-rr-mobile-notch', 'label' => 'PhonePe Config', 'active' => (strpos($currentUrl, '/integration/phonepe') !== false)],
-        ['href' => '/dashboard/integration/payu/', 'icon' => 'fi fi-rr-receipt', 'label' => 'PayU / Instamojo / More', 'active' => (strpos($currentUrl, '/integration/payu') !== false)],
-        ['href' => '/dashboard/domains/', 'icon' => 'fi fi-rr-globe', 'label' => 'Custom Domains', 'active' => (strpos($currentUrl, '/domains') !== false)],
-    ]);
-    ?>
-</li>
+    <li <?php echo ($isSettingAny ? 'class="active"' : ''); ?> data-aside-nav="settings">
+        <a href="/dashboard/setting/"><i class="fi fi-rr-settings"></i> Settings</a>
+        <?php
+        echo evRenderDualSubmenu([
+            ['href' => '/dashboard/setting/', 'icon' => 'fi fi-rr-settings-sliders', 'label' => 'Brand & General', 'active' => (strpos($currentUrl, '/setting') !== false && strpos($currentUrl, '/payments') === false && strpos($currentUrl, '/banking') === false)],
+            ['href' => '/dashboard/setting/payments/', 'icon' => 'fi fi-rr-credit-card', 'label' => 'Payment Gateways', 'active' => (strpos($currentUrl, '/setting/payments') !== false)],
+            ['href' => '/dashboard/setting/banking/', 'icon' => 'fi fi-rr-bank', 'label' => 'Bank Accounts & UPI', 'active' => (strpos($currentUrl, '/setting/banking') !== false)],
+            ['href' => '/dashboard/integration/razorpay/', 'icon' => 'fi fi-rr-key', 'label' => 'Razorpay Config', 'active' => (strpos($currentUrl, '/integration/razorpay') !== false)],
+            ['href' => '/dashboard/integration/cashfree/', 'icon' => 'fi fi-rr-shield-check', 'label' => 'Cashfree Config', 'active' => (strpos($currentUrl, '/integration/cashfree') !== false)],
+            ['href' => '/dashboard/integration/phonepe/', 'icon' => 'fi fi-rr-mobile-notch', 'label' => 'PhonePe Config', 'active' => (strpos($currentUrl, '/integration/phonepe') !== false)],
+            ['href' => '/dashboard/integration/payu/', 'icon' => 'fi fi-rr-receipt', 'label' => 'PayU / Instamojo / More', 'active' => (strpos($currentUrl, '/integration/payu') !== false)],
+            ['href' => '/dashboard/domains/', 'icon' => 'fi fi-rr-globe', 'label' => 'Custom Domains', 'active' => (strpos($currentUrl, '/domains') !== false)],
+        ]);
+        ?>
+    </li>
 <?php } ?>

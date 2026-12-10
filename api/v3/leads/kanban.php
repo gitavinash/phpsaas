@@ -198,14 +198,16 @@ $attachWaActions = function(&$items) use ($connection, $siteId, $userId, $access
 };
 
 // Case 1: Fetching single column status (e.g. Load More pagination)
+$allowedStatuses = getSiteKanbanVisibleStatuses($connection, $tblPrefix, $siteId, $isCallingAgent);
+$isTravelKanban  = isTravelCrmApp();
+$terminalExcluded = array_values(array_diff([4, 5, 7, 15, 16, 17, 18, 28, 29], $allowedStatuses));
+$excludedSqlList  = !empty($terminalExcluded) ? implode(', ', $terminalExcluded) : '-999';
+
 if (isset($_GET['status']) && $_GET['status'] !== '') {
     $targetStatus = intval($_GET['status']);
     $offset = isset($_GET['offset']) ? max(0, intval($_GET['offset'])) : 0;
     $limit  = isset($_GET['limit'])  ? min(max(1, intval($_GET['limit'])), 50) : 10;
 
-    // Allowed active kanban columns: 0 (New Leads), 2 (Assigned), 3 (Follow Up), 9 (Itinerary Sent), 6 (Payment Requested), 1 (Confirmed)
-    // Calling agents do not have access to Column 0 (New Leads)
-    $allowedStatuses = $isCallingAgent ? [1, 2, 3, 6, 9] : [0, 1, 2, 3, 6, 9];
     if (!in_array($targetStatus, $allowedStatuses, true)) {
         echo json_encode([
             'status' => 200,
@@ -217,9 +219,9 @@ if (isset($_GET['status']) && $_GET['status'] !== '') {
         exit();
     }
 
-    if ($targetStatus === 9) {
+    if ($isTravelKanban && $targetStatus === 9) {
         $statusClause = "(e.enquiry_status = 9 OR (e.enquiry_status NOT IN (1, 6, 4, 5, 7, 15, 16, 17, 18) AND q.quotation_id IS NOT NULL))";
-    } elseif (in_array($targetStatus, [0, 2, 3], true)) {
+    } elseif ($isTravelKanban && in_array($targetStatus, [0, 2, 3], true)) {
         $statusClause = "e.enquiry_status = {$targetStatus} AND q.quotation_id IS NULL";
     } else {
         $statusClause = "e.enquiry_status = {$targetStatus}";
@@ -236,7 +238,7 @@ if (isset($_GET['status']) && $_GET['status'] !== '') {
             ) q ON e.enquiry_id = q.quotation_ref_id
             WHERE {$siteFilter}{$userFilter}{$daterangeFilter}{$searchFilter}{$sourceFilter}
               AND {$statusClause}
-              AND e.enquiry_status NOT IN (4, 5, 7, 15, 16, 17, 18)
+              AND e.enquiry_status NOT IN ({$excludedSqlList})
             ORDER BY e.enquiry_time DESC
             LIMIT {$offset}, {$limit}";
 
@@ -281,8 +283,7 @@ if (isset($_GET['status']) && $_GET['status'] !== '') {
     exit();
 }
 
-// Case 2: Full Board Load (for calling agents, status 0 'New Leads' is excluded)
-$allowedStatuses = $isCallingAgent ? [2, 3, 9, 6, 1] : [0, 2, 3, 9, 6, 1];
+// Case 2: Full Board Load (uses site's customized visible boards)
 $grouped = [];
 foreach ($allowedStatuses as $st) {
     $grouped[(string)$st] = [];
@@ -291,17 +292,21 @@ $flatLeads = [];
 
 $limitClause = !empty($searchFilter) ? "LIMIT 200" : "LIMIT 350";
 
+$caseExpr = ($isTravelKanban && in_array(9, $allowedStatuses, true))
+    ? "CASE
+           WHEN e.enquiry_status = 1 THEN 1
+           WHEN e.enquiry_status = 6 THEN 6
+           WHEN (e.enquiry_status = 9 OR (e.enquiry_status NOT IN ({$excludedSqlList}) AND q.quotation_id IS NOT NULL)) THEN 9
+           WHEN e.enquiry_status = 3 THEN 3
+           WHEN e.enquiry_status = 2 THEN 2
+           WHEN e.enquiry_status = 0 THEN 0
+           ELSE e.enquiry_status
+       END"
+    : "e.enquiry_status";
+
 $sql = "SELECT e.enquiry_id, e.enquiry_first_name, e.enquiry_last_name, e.enquiry_mobile, e.enquiry_email,
                e.enquiry_subject, e.enquiry_time, e.enquiry_status, e.enquiry_source,
-               CASE
-                   WHEN e.enquiry_status = 1 THEN 1
-                   WHEN e.enquiry_status = 6 THEN 6
-                   WHEN (e.enquiry_status = 9 OR q.quotation_id IS NOT NULL) THEN 9
-                   WHEN e.enquiry_status = 3 THEN 3
-                   WHEN e.enquiry_status = 2 THEN 2
-                   WHEN e.enquiry_status = 0 THEN 0
-                   ELSE e.enquiry_status
-               END AS effective_status
+               {$caseExpr} AS effective_status
         FROM {$tblPrefix}enquiry e
         LEFT JOIN (
             SELECT quotation_ref_id, MIN(quotation_id) AS quotation_id
@@ -310,7 +315,7 @@ $sql = "SELECT e.enquiry_id, e.enquiry_first_name, e.enquiry_last_name, e.enquir
             GROUP BY quotation_ref_id
         ) q ON e.enquiry_id = q.quotation_ref_id
         WHERE {$siteFilter}{$userFilter}{$daterangeFilter}{$searchFilter}{$sourceFilter}
-          AND e.enquiry_status NOT IN (4, 5, 7, 15, 16, 17, 18)
+          AND e.enquiry_status NOT IN ({$excludedSqlList})
         HAVING effective_status IN (" . implode(', ', $allowedStatuses) . ")
         ORDER BY e.enquiry_time DESC
         {$limitClause}";
@@ -355,16 +360,8 @@ $statusCounts = [];
 foreach ($allowedStatuses as $st) {
     $statusCounts[(string)$st] = 0;
 }
-$countSql = "SELECT 
-                 CASE 
-                     WHEN e.enquiry_status = 1 THEN 1
-                     WHEN e.enquiry_status = 6 THEN 6
-                     WHEN (e.enquiry_status = 9 OR q.quotation_id IS NOT NULL) THEN 9
-                     WHEN e.enquiry_status = 3 THEN 3
-                     WHEN e.enquiry_status = 2 THEN 2
-                     WHEN e.enquiry_status = 0 THEN 0
-                     ELSE e.enquiry_status
-                 END AS effective_status,
+$countSql = "SELECT
+                 {$caseExpr} AS effective_status,
                  COUNT(DISTINCT e.enquiry_id) as cnt
              FROM {$tblPrefix}enquiry e
              LEFT JOIN (
@@ -374,7 +371,7 @@ $countSql = "SELECT
                  GROUP BY quotation_ref_id
              ) q ON e.enquiry_id = q.quotation_ref_id
              WHERE {$siteFilter}{$userFilter}{$daterangeFilter}{$searchFilter}{$sourceFilter}
-               AND e.enquiry_status NOT IN (4, 5, 7, 15, 16, 17, 18)
+               AND e.enquiry_status NOT IN ({$excludedSqlList})
              GROUP BY effective_status";
 
 if (isset($connection) && $connection && ($cRes = mysqli_query($connection, $countSql))) {
@@ -401,11 +398,12 @@ foreach ($flatLeads as $fItem) {
 }
 
 echo json_encode([
-    'status'  => 200,
-    'data'    => $grouped,
-    'grouped' => $grouped,
-    'counts'  => $statusCounts,
-    'leads'   => $flatLeads,
-    'total'   => count($flatLeads),
+    'status'           => 200,
+    'data'             => $grouped,
+    'grouped'          => $grouped,
+    'counts'           => $statusCounts,
+    'visible_statuses' => $allowedStatuses,
+    'leads'            => $flatLeads,
+    'total'            => count($flatLeads),
 ]);
 exit();

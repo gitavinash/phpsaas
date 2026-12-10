@@ -3094,6 +3094,51 @@
                       </button>
 
                       <div class="v3-status-dropdown-menu" id="statusDropdownMenu">
+                        ${$("#leadViewApp").attr("data-enquiry-only") === "1" ? `
+                        <div class="v3-status-opt-header">Enquiry Stages</div>
+                        <div class="v3-status-opt ${st === 0 ? "selected" : ""}" data-status="0">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot initiate"></span><span>New Enquiry</span></div>
+                          ${st === 0 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+                        <div class="v3-status-opt ${st === 2 ? "selected" : ""}" data-status="2">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot pending"></span><span>Assigned</span></div>
+                          ${st === 2 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+                        <div class="v3-status-opt ${st === 19 ? "selected" : ""}" data-status="19">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot contacted"></span><span>Contacted</span></div>
+                          ${st === 19 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+                        <div class="v3-status-opt ${st === 3 ? "selected" : ""}" data-status="3">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot followup"></span><span>Follow Up</span></div>
+                          ${st === 3 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+                        <div class="v3-status-opt ${st === 1 ? "selected" : ""}" data-status="1">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot success"></span><span>Confirmed / Converted</span></div>
+                          ${st === 1 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+
+                        <div class="v3-status-opt-header">Hold &amp; Closed</div>
+                        <div class="v3-status-opt ${st === 26 ? "selected" : ""}" data-status="26">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot on-hold"></span><span>On Hold</span></div>
+                          ${st === 26 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+                        <div class="v3-status-opt ${st === 28 ? "selected" : ""}" data-status="28">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot not-interested"></span><span>Not Interested</span></div>
+                          ${st === 28 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+                        <div class="v3-status-opt ${st === 17 ? "selected" : ""}" data-status="17">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot lost"></span><span>Lost</span></div>
+                          ${st === 17 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+                        <div class="v3-status-opt ${st === 5 ? "selected" : ""}" data-status="5">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot duplicate"></span><span>Duplicate</span></div>
+                          ${st === 5 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+                        <div class="v3-status-opt ${st === 16 ? "selected" : ""}" data-status="16">
+                          <div class="v3-status-opt-left"><span class="v3-status-opt-dot cancelled"></span><span>Cancelled</span></div>
+                          ${st === 16 ? '<i class="fi fi-rr-check"></i>' : ""}
+                        </div>
+                        ` : `
                         <div class="v3-status-opt-header">Active Sales Pipeline</div>
                         <div class="v3-status-opt ${st === 0 ? "selected" : ""}" data-status="0">
                           <div class="v3-status-opt-left"><span class="v3-status-opt-dot initiate"></span><span>New Enquiry</span></div>
@@ -3177,6 +3222,7 @@
                           <div class="v3-status-opt-left"><span class="v3-status-opt-dot cancelled"></span><span>Cancelled</span></div>
                           ${st === 16 ? '<i class="fi fi-rr-check"></i>' : ""}
                         </div>
+                        `}
                       </div>
                     </div>
 

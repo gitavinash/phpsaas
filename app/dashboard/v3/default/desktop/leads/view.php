@@ -87,8 +87,12 @@ if (empty($currentUserRole)) {
 }
 $isCallingAgentUser = in_array($currentUserRole, ['agent', 'calling_agent', 'crm_calling_agent', 'crm calling agent', 'sales_executive']);
 $isOperationsUser = in_array($currentUserRole, ['operations', 'operational', 'operations_manager', 'operations manager', 'admin', 'administrator', 'superadmin', 'super_administrator']);
+$leadViewAppSlug = defined('SITE_APP') ? strtolower((string) SITE_APP) : '';
+$isLeadViewEnquiryOnly = !in_array($leadViewAppSlug, ['travel', 'aleya', 'holidays', 'hm', 'hms', 'flight_booking'], true);
 ?>
 <div id="leadViewApp" class="lead-view-wrapper<?php echo $isPackageSix ? ' is-package-six' : ''; ?><?php echo $isCallingAgentUser ? ' is-calling-agent' : ''; ?><?php echo $isOperationsUser ? ' is-operations-user' : ''; ?>"
+    data-site-app="<?php echo htmlspecialchars($leadViewAppSlug); ?>"
+    data-enquiry-only="<?php echo $isLeadViewEnquiryOnly ? '1' : '0'; ?>"
     data-lead-id="<?php echo htmlspecialchars($rawLeadId); ?>"
     data-user-id="<?php echo htmlspecialchars(defined('USER_ID') ? USER_ID : 0); ?>"
     data-user-name="<?php echo htmlspecialchars($loggedInUsername); ?>"
