@@ -153,7 +153,11 @@ if (isset($daterange)) {
             <?php } ?>
             <?php if ((int) date('n') === 12) { ?>
                 <button type="button" class="yr-header-pill" id="yrOpenStoryBtn" data-yr-open title="Watch <?php echo date('Y'); ?> Business Recap Web Story" aria-label="Watch <?php echo date('Y'); ?> Business Recap Web Story">
-                    <span class="yr-header-ring" aria-hidden="true">✨</span>
+                    <span class="yr-header-ring" aria-hidden="true">
+                        <svg class="yr-svg-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12 2l2.1 5.9L20 10l-5.9 2.1L12 18l-2.1-5.9L4 10l5.9-2.1L12 2zm7 12l1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14z"/>
+                        </svg>
+                    </span>
                     <span class="yr-header-text"><?php echo date('Y'); ?> Recap</span>
                     <span class="yr-header-badge">Story</span>
                 </button>

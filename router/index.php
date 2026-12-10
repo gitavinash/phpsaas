@@ -348,6 +348,13 @@ switch ($urlStructure[0]) {
 		require_once 'web-form.php';
 		break;
 
+	/** For Public Shareable Year Recap ("Web Story") view */
+
+	case 'story':
+	case 'recap':
+		require_once 'story.php';
+		break;
+
 	/** For all type of payment process */
 
 	case 'payment':

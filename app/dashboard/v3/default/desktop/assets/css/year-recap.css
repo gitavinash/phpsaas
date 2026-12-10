@@ -87,6 +87,27 @@
   height: 20px;
 }
 
+.yr-header-ring .yr-svg-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.yr-story-avatar-inner .yr-svg-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.yr-ring-core .yr-svg-icon,
+.yr-head-icon .yr-svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.yr-public-fallback-emoji .yr-svg-icon {
+  width: 24px;
+  height: 24px;
+}
+
 .yr-strip-card {
   position: relative;
   z-index: 2;
@@ -774,6 +795,8 @@ dialog#yrStoryDialog.yr-story-dialog::backdrop {
   width: 32px;
   height: 32px;
   border-radius: 10px;
+  padding: 3px;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.24);
   display: inline-flex;
@@ -782,6 +805,32 @@ dialog#yrStoryDialog.yr-story-dialog::backdrop {
   font-size: 16px;
   line-height: 1;
   flex-shrink: 0;
+}
+
+.yr-site-icon-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  border-radius: 7px;
+}
+
+.yr-site-icon-img.is-circle {
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.yr-icon-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.yr-site-icon-img.yr-is-hidden,
+.yr-icon-fallback.yr-is-hidden,
+#yrStoryDialog .yr-site-icon-img.yr-is-hidden,
+#yrStoryDialog .yr-icon-fallback.yr-is-hidden {
+  display: none !important;
 }
 
 .yr-head-text {
@@ -1427,6 +1476,396 @@ dialog#yrStoryDialog.yr-story-dialog::backdrop {
 #yrStoryDialog .yr-slide-counter {
   font-weight: 700 !important;
   color: #ffffff !important;
+}
+
+#yrStoryDialog .yr-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#yrStoryDialog .yr-footer-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px !important;
+  margin: 0 !important;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  background: rgba(15, 23, 42, 0.56) !important;
+  color: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+#yrStoryDialog .yr-footer-share-btn .yr-svg-icon {
+  width: 13px;
+  height: 13px;
+}
+
+#yrStoryDialog .yr-footer-share-btn:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+  transform: translateY(-1px);
+}
+
+/* In-Stage Share Sheet & Toast */
+#yrStoryDialog .yr-story-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  z-index: 25;
+  max-width: calc(100% - 32px);
+  padding: 9px 14px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+}
+
+#yrStoryDialog .yr-story-toast[hidden] {
+  display: none !important;
+}
+
+#yrStoryDialog .yr-share-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  display: none;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+#yrStoryDialog .yr-share-sheet.is-open {
+  display: flex;
+}
+
+#yrStoryDialog .yr-share-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+#yrStoryDialog .yr-share-panel {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, #131c31 0%, #0b1120 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px 22px 0 0;
+  padding: 16px 18px 18px 18px;
+  max-height: 88%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #ffffff !important;
+  box-shadow: 0 -18px 42px rgba(0, 0, 0, 0.6);
+}
+
+#yrStoryDialog .yr-share-panel::-webkit-scrollbar {
+  display: none;
+}
+
+#yrStoryDialog .yr-share-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+#yrStoryDialog .yr-share-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  line-height: 1.25 !important;
+}
+
+#yrStoryDialog .yr-share-sub {
+  margin: 2px 0 0 0 !important;
+  padding: 0 !important;
+  font-size: 11.5px !important;
+  color: rgba(203, 213, 225, 0.9) !important;
+  line-height: 1.35 !important;
+}
+
+#yrStoryDialog .yr-public-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 11px;
+  border-radius: 12px;
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid rgba(129, 140, 248, 0.28);
+}
+
+#yrStoryDialog .yr-public-link-row.yr-is-hidden {
+  display: none !important;
+}
+
+#yrStoryDialog .yr-public-link-anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  color: #c7d2fe !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+}
+
+#yrStoryDialog .yr-public-link-anchor:hover {
+  color: #ffffff !important;
+}
+
+#yrStoryDialog .yr-public-link-anchor span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#yrStoryDialog .yr-public-copy-btn {
+  flex-shrink: 0;
+  margin: 0 !important;
+  padding: 5px 10px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+#yrStoryDialog .yr-public-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.22) !important;
+}
+
+#yrStoryDialog .yr-share-icons-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 16px;
+  padding: 6px 2px;
+}
+
+#yrStoryDialog .yr-share-circle-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 64px;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: #f8fafc !important;
+  font-family: inherit !important;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+#yrStoryDialog .yr-share-circle-btn:hover {
+  transform: translateY(-2px);
+}
+
+#yrStoryDialog .yr-share-circle-btn:active {
+  transform: scale(0.95);
+}
+
+#yrStoryDialog .yr-share-circle-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.55);
+}
+
+#yrStoryDialog .yr-share-circle-badge .yr-svg-icon {
+  width: 21px;
+  height: 21px;
+}
+
+#yrStoryDialog .yr-share-circle-btn.is-whatsapp .yr-share-circle-badge {
+  background: linear-gradient(135deg, #25d366 0%, #128c7e 100%);
+}
+
+#yrStoryDialog .yr-share-circle-btn.is-wa-status .yr-share-circle-badge {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+#yrStoryDialog .yr-share-circle-btn.is-instagram .yr-share-circle-badge {
+  background: linear-gradient(135deg, #f59e0b 0%, #ec4899 55%, #8b5cf6 100%);
+}
+
+#yrStoryDialog .yr-share-circle-btn.is-linkedin .yr-share-circle-badge {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+}
+
+#yrStoryDialog .yr-share-circle-btn.is-facebook .yr-share-circle-badge {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+}
+
+#yrStoryDialog .yr-share-circle-btn.is-x .yr-share-circle-badge {
+  background: linear-gradient(135deg, #334155 0%, #0f172a 100%);
+}
+
+#yrStoryDialog .yr-share-circle-btn.is-link .yr-share-circle-badge {
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+}
+
+#yrStoryDialog .yr-share-circle-lbl {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: rgba(241, 245, 249, 0.92) !important;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+}
+
+#yrStoryDialog .yr-share-utility-row {
+  display: flex;
+  gap: 8px;
+}
+
+#yrStoryDialog .yr-finale-actions.is-triple {
+  flex-wrap: wrap;
+}
+
+/* Public Standalone Web Story Viewer Page */
+body.yr-public-story-body {
+  margin: 0;
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.28), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(236, 72, 153, 0.24), transparent 45%),
+    #020617;
+  color: #f8fafc;
+  font-family: "Plus Jakarta Sans", "Manrope", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.yr-public-fallback {
+  width: 100%;
+  max-width: 480px;
+}
+
+.yr-public-fallback-card {
+  border-radius: 22px;
+  padding: 28px 24px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.yr-public-fallback-emoji {
+  width: 52px;
+  height: 52px;
+  padding: 6px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+}
+
+.yr-public-fallback-card h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.yr-public-fallback-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.yr-public-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.yr-public-fallback-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.yr-public-fallback-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.yr-public-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.yr-share-link-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(99, 102, 241, 0.2);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  color: #c7d2fe;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.yr-share-link-pill:hover {
+  background: rgba(99, 102, 241, 0.34);
+  color: #ffffff;
 }
 
 /* Loading & Empty State inside Stage */
