@@ -177,6 +177,9 @@ if (isset($daterange)) {
             </div>
             <nav class="side-nav">
                 <ul>
+                    <li class="aside-overview-standalone<?php echo ($isDashboardActive ? ' active' : ''); ?>" data-aside-nav="dashboard">
+                        <a href="/dashboard/"><i class="fi fi-rr-apps"></i> Dashboard</a>
+                    </li>
 
                     <?php
                     $appAsideFile = $appDashboardDirectory . 'aside/' . strtolower(SITE_APP) . '.php';

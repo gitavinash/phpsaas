@@ -53,15 +53,6 @@ if (isset($connection) && $connection && $siteId > 0) {
 
 ?>
 
-<!-- Control Panel Main Navigation -->
-<li class="header-section-name">
-    <p>Control Panel<span>Blumox Cloud Infrastructure</span></p>
-</li>
-
-<li <?php echo ($isOverviewActive ? 'class="active"' : ''); ?>>
-    <a href="/dashboard/"><i class="fi fi-rr-dashboard"></i> Overview</a>
-</li>
-
 <?php if ($isAdmin || $isSales || $isSupport || $isGroundSales) { ?>
 <li class="header-section-name">
     <p>Infrastructure &amp; Tenancy<span>Apps, Themes &amp; Sites</span></p>

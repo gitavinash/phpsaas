@@ -42,23 +42,9 @@ $isLeadCancelledActive = $isLeadsActive && $leadStatus === '16';
 // 1. CORE & SALES CRM / DIGITAL MARKETING
 ?>
 <?php if ($site_access_type === 'digital_marketing' || $isDigitalMarketingPackage) { ?>
-    <!-- 1. DIGITAL MARKETING SUITE (Package ID 6: Dashboard, Leads) -->
+    <!-- 1. DIGITAL MARKETING SUITE (Package ID 6: Leads) -->
     <li class="header-section-name">
         <p>Digital Marketing<span>Campaigns &amp; Leads</span></p>
-    </li>
-
-    <li <?php echo ($isDashboardActive ? 'class="active"' : ''); ?> data-aside-nav="dashboard">
-        <a href="/dashboard/"><i class="fi fi-rr-apps"></i> Dashboard</a>
-        <div class="side-menu">
-            <ul>
-                <li><a href="/dashboard/"><i class="fi-rr-apps"></i> Overview</a></li>
-            </ul>
-        </div>
-        <div class="bottom-menu">
-            <ul>
-                <li><a href="/dashboard/"><i class="fi-rr-apps"></i> Overview</a></li>
-            </ul>
-        </div>
     </li>
 
     <li <?php echo ($isLeadsActive ? 'class="active"' : ''); ?> data-aside-nav="leads">
@@ -89,10 +75,6 @@ $isLeadCancelledActive = $isLeadsActive && $leadStatus === '16';
     <!-- 1. SALES CRM (Standard ERP Package) -->
     <li class="header-section-name">
         <p>Sales CRM<span>Daily Operations &amp; Leads</span></p>
-    </li>
-
-    <li <?php echo ($isDashboardActive ? 'class="active"' : ''); ?> data-aside-nav="dashboard">
-        <a href="/dashboard/"><i class="fi fi-rr-apps"></i> Dashboard</a>
     </li>
 
     <li <?php echo ($isLeadsActive ? 'class="active"' : ''); ?> data-aside-nav="leads">

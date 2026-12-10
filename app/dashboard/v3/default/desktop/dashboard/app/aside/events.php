@@ -75,10 +75,6 @@ if (!function_exists('evRenderDualSubmenu')) {
     <p>Event Hub<span>Workshops &amp; Gatherings</span></p>
 </li>
 
-<li <?php echo ($isDashboardActive ? 'class="active"' : ''); ?> data-aside-nav="dashboard">
-    <a href="/dashboard/"><i class="fi fi-rr-apps"></i> Overview</a>
-</li>
-
 <li <?php echo (($isEventsAny && !$isBookingsAny) ? 'class="active"' : ''); ?> data-aside-nav="events">
     <a href="/dashboard/events/"><i class="fi fi-rr-calendar"></i> Events &amp; Workshops</a>
     <?php

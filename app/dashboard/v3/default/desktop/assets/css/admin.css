@@ -41325,4 +41325,10 @@ nav.side-nav .bottom-menu ul li.aside-submenu-divider span {
   }
 }
 
+nav.side-nav ul li.aside-overview-standalone {
+  margin-bottom: 6px !important;
+  padding-bottom: 8px !important;
+  border-bottom: 1px solid var(--slate-100, #f1f5f9) !important;
+}
+
 
