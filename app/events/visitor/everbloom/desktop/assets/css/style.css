@@ -1835,35 +1835,352 @@ h4,
   background: var(--eb-deep-sage);
 }
 
+.eb-newsletter-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgba(252, 250, 246, 0.76);
+  line-height: 1.6;
+}
+
 .eb-newsletter-form {
   display: flex;
-  gap: 0;
-  margin-top: 0.75rem;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
 }
 
-.eb-newsletter-form input {
+.eb-newsletter-form[hidden],
+.eb-newsletter-micro[hidden],
+.eb-newsletter-error[hidden],
+.eb-nl-dialog-pill[hidden],
+.eb-nl-dialog-note[hidden] {
+  display: none !important;
+}
+
+.eb-newsletter-field-wrap {
+  display: flex;
+  align-items: stretch;
+  min-height: 48px;
+  border: 1px solid rgba(252, 250, 246, 0.24);
+  border-radius: var(--eb-radius);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0.25rem 0.25rem 0.25rem 0.85rem;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.eb-newsletter-field-wrap:focus-within {
+  border-color: var(--eb-blush);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(217, 182, 174, 0.24);
+}
+
+.eb-newsletter-field-wrap:has(input:user-invalid),
+.eb-newsletter-field-wrap.is-invalid {
+  border-color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  box-shadow: 0 0 0 3px rgba(252, 165, 165, 0.18);
+}
+
+.eb-newsletter-input-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(252, 250, 246, 0.65);
+  margin-inline-end: 0.55rem;
+  flex-shrink: 0;
+}
+
+.eb-newsletter-field-wrap input {
   flex: 1;
   min-width: 0;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-right: 0;
-  border-radius: var(--eb-radius-sm) 0 0 var(--eb-radius-sm);
-  background: rgba(255, 255, 255, 0.08);
+  width: 100%;
+  border: 0;
+  background: transparent;
   color: #ffffff;
-  font-size: 0.875rem;
+  font: inherit;
+  font-size: max(1rem, 0.95em);
+  line-height: 1.4;
+  padding: 0.45rem 0.5rem 0.45rem 0;
+  outline: none;
 }
 
-.eb-newsletter-form button {
-  padding: 0.65rem 1.1rem;
+.eb-newsletter-field-wrap input::placeholder {
+  color: rgba(252, 250, 246, 0.52);
+}
+
+.eb-newsletter-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0.5rem 1.05rem;
   border: 0;
-  border-radius: 0 var(--eb-radius-sm) var(--eb-radius-sm) 0;
+  border-radius: calc(var(--eb-radius) - 4px);
   background: var(--eb-blush);
   color: var(--eb-ink);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, transform 0.15s ease, opacity 0.2s ease;
+}
+
+.eb-newsletter-submit:hover:not(:disabled) {
+  background: #e6c6be;
+}
+
+.eb-newsletter-submit:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.eb-newsletter-submit:disabled {
+  opacity: 0.78;
+  cursor: wait;
+}
+
+.eb-newsletter-submit .eb-icon-sm {
+  transition: transform 0.2s ease;
+}
+
+.eb-newsletter-submit:hover:not(:disabled) .eb-icon-sm {
+  transform: translateX(2px);
+}
+
+.eb-newsletter-btn-spinner {
+  display: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid rgba(37, 43, 37, 0.25);
+  border-top-color: var(--eb-ink);
+  border-radius: 9999px;
+  animation: ebNlSpin 0.7s linear infinite;
+}
+
+.eb-newsletter-submit.is-loading .eb-newsletter-btn-spinner {
+  display: inline-block;
+}
+
+.eb-newsletter-submit.is-loading svg {
+  display: none;
+}
+
+@keyframes ebNlSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.eb-newsletter-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #fecaca;
+}
+
+.eb-newsletter-error-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 1px;
+  color: #fca5a5;
+  flex-shrink: 0;
+}
+
+.eb-newsletter-micro {
+  margin: 0.55rem 0 0;
+  font-size: 0.75rem;
+  color: rgba(252, 250, 246, 0.58);
+  line-height: 1.45;
+}
+
+/* Newsletter Response Popup Modal */
+.eb-nl-dialog {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  width: min(92vw, 27rem);
+  max-width: 100%;
+  margin: auto;
+  color: var(--eb-ink);
+  overflow: visible;
+}
+
+.eb-nl-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.eb-nl-dialog::backdrop {
+  background: rgba(25, 31, 25, 0.56);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.eb-nl-dialog-surface {
+  position: relative;
+  background: var(--eb-paper);
+  border: 1px solid rgba(37, 43, 37, 0.12);
+  border-radius: var(--eb-radius-lg);
+  box-shadow: 0 24px 60px rgba(25, 31, 25, 0.24);
+  padding: 1.5rem 1.75rem 1.85rem;
+}
+
+.eb-nl-dialog[open] .eb-nl-dialog-surface {
+  animation: ebNlDialogIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ebNlDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.eb-nl-dialog-top {
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.35rem -0.5rem 0.25rem 0;
+}
+
+.eb-nl-dialog-close {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--eb-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.eb-nl-dialog-close:hover {
+  background: var(--eb-oat);
+  color: var(--eb-ink);
+}
+
+.eb-nl-dialog-close:focus-visible {
+  outline: 2px solid var(--eb-deep-sage);
+  outline-offset: 2px;
+}
+
+.eb-nl-dialog-body {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.eb-nl-dialog-badge {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1rem;
+  background: var(--eb-success-bg);
+  color: var(--eb-success);
+  border: 1px solid rgba(22, 101, 52, 0.18);
+}
+
+.eb-nl-dialog.is-info .eb-nl-dialog-badge {
+  background: var(--eb-blush-soft);
+  color: var(--eb-deep-sage);
+  border-color: rgba(59, 78, 62, 0.18);
+}
+
+.eb-nl-dialog.is-error .eb-nl-dialog-badge {
+  background: var(--eb-danger-bg);
+  color: var(--eb-danger);
+  border-color: rgba(185, 28, 28, 0.18);
+}
+
+.eb-nl-badge-ico {
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.eb-nl-dialog.is-success .is-ico-success,
+.eb-nl-dialog:not(.is-info):not(.is-error) .is-ico-success {
+  display: inline-flex;
+}
+
+.eb-nl-dialog.is-info .is-ico-info {
+  display: inline-flex;
+}
+
+.eb-nl-dialog.is-error .is-ico-error {
+  display: inline-flex;
+}
+
+.eb-nl-dialog-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.18;
+  color: var(--eb-ink);
+}
+
+.eb-nl-dialog-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 9999px;
+  background: var(--eb-oat);
+  border: 1px solid var(--eb-border);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--eb-ink);
+  max-width: 100%;
+  word-break: break-all;
+}
+
+.eb-nl-dialog-pill .eb-icon-sm {
+  color: var(--eb-deep-sage);
+  flex-shrink: 0;
+}
+
+.eb-nl-dialog-msg {
+  margin: 0.9rem 0 0;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--eb-ink);
+  max-width: 22rem;
+}
+
+.eb-nl-dialog-note {
+  margin: 0.55rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--eb-muted);
+  max-width: 21rem;
+}
+
+.eb-nl-dialog-actions {
+  width: 100%;
+  margin-top: 1.4rem;
+  display: flex;
+  justify-content: center;
+}
+
+.eb-nl-dialog-btn {
+  min-width: 9.5rem;
+  min-height: 44px;
 }
 
 .eb-footer-bottom {

@@ -64,16 +64,52 @@ $ebContactEmail = defined('SITE_EMAIL') && SITE_EMAIL !== '' ? (string) SITE_EMA
                     </ul>
                 </div>
 
-                <div>
-                    <h3 class="eb-footer-title">Stay Updated</h3>
-                    <p style="margin:0;font-size:0.84rem;color:rgba(252,250,246,0.72);">
+                <div id="ebNewsletterBox" class="eb-newsletter-box">
+                    <h3 id="ebNewsletterHeading" class="eb-footer-title">Stay Updated</h3>
+                    <p class="eb-newsletter-desc">
                         Receive announcements on new workshop dates and seasonal masterclasses.
                     </p>
-                    <form id="ebNewsletterForm" class="eb-newsletter-form">
+                    <form id="ebNewsletterForm" class="eb-newsletter-form" action="/api/newsletter/add/" method="POST" aria-labelledby="ebNewsletterHeading" novalidate>
                         <label for="ebNewsletterEmail" class="sr-only">Email address</label>
-                        <input id="ebNewsletterEmail" type="email" name="email" placeholder="Your email address" required>
-                        <button type="submit">Join</button>
+                        <div class="eb-newsletter-field-wrap">
+                            <span class="eb-newsletter-input-icon" aria-hidden="true">
+                                <?php echo eb_icon('mail', 'eb-icon-sm'); ?>
+                            </span>
+                            <input
+                                id="ebNewsletterEmail"
+                                type="email"
+                                name="email"
+                                placeholder="you@example.com"
+                                autocomplete="email"
+                                inputmode="email"
+                                enterkeyhint="send"
+                                autocorrect="off"
+                                autocapitalize="none"
+                                spellcheck="false"
+                                aria-invalid="false"
+                                aria-describedby="ebNewsletterMicro"
+                                data-error="ebNewsletterError"
+                                required
+                            >
+                            <button type="submit" id="ebNewsletterSubmitBtn" class="eb-newsletter-submit">
+                                <span class="eb-newsletter-btn-spinner" aria-hidden="true"></span>
+                                <span class="eb-newsletter-btn-text">Join</span>
+                                <?php echo eb_icon('arrow-right', 'eb-icon-sm'); ?>
+                            </button>
+                        </div>
+                        <div id="ebNewsletterError" class="eb-newsletter-error" hidden>
+                            <span class="eb-newsletter-error-icon" role="img" aria-label="Error">
+                                <?php echo eb_icon('alert', 'eb-icon-sm'); ?>
+                            </span>
+                            <span id="ebNewsletterErrorText">Please enter a valid email address.</span>
+                        </div>
                     </form>
+                    <p id="ebNewsletterMicro" class="eb-newsletter-micro">
+                        No spam, ever — only studio updates &amp; early invites.
+                    </p>
+
+                    <div id="ebNewsletterLive" class="sr-only" aria-live="polite"></div>
+
                     <?php if ($ebContactEmail !== '' || defined('SITE_MOBILE')) : ?>
                         <div style="margin-top:1.1rem;font-size:0.8rem;color:rgba(252,250,246,0.68);display:flex;flex-direction:column;gap:0.25rem;">
                             <?php if ($ebContactEmail !== '') : ?>
@@ -97,6 +133,43 @@ $ebContactEmail = defined('SITE_EMAIL') && SITE_EMAIL !== '' ? (string) SITE_EMA
             </div>
         </div>
     </footer>
+
+    <dialog id="ebNewsletterDialog" class="eb-nl-dialog" closedby="any" aria-labelledby="ebNewsletterDialogTitle">
+        <div class="eb-nl-dialog-surface">
+            <form method="dialog" class="eb-nl-dialog-top">
+                <button type="submit" class="eb-nl-dialog-close" value="close" aria-label="Close popup">
+                    <?php echo eb_icon('close', 'eb-icon-sm'); ?>
+                </button>
+            </form>
+
+            <div class="eb-nl-dialog-body">
+                <div class="eb-nl-dialog-badge" aria-hidden="true">
+                    <span class="eb-nl-badge-ico is-ico-success"><?php echo eb_icon('check-circle', 'eb-icon-lg'); ?></span>
+                    <span class="eb-nl-badge-ico is-ico-info"><?php echo eb_icon('mail', 'eb-icon-lg'); ?></span>
+                    <span class="eb-nl-badge-ico is-ico-error"><?php echo eb_icon('alert', 'eb-icon-lg'); ?></span>
+                </div>
+
+                <h1 id="ebNewsletterDialogTitle" class="eb-nl-dialog-title serif-display">Thank you for subscribing!</h1>
+
+                <div id="ebNewsletterDialogPill" class="eb-nl-dialog-pill">
+                    <?php echo eb_icon('mail', 'eb-icon-sm'); ?>
+                    <span id="ebNewsletterDialogEmail"></span>
+                </div>
+
+                <p id="ebNewsletterDialogMsg" class="eb-nl-dialog-msg">
+                    We've sent a verification link to your inbox.
+                </p>
+
+                <p id="ebNewsletterDialogNote" class="eb-nl-dialog-note">
+                    Didn't spot it yet? Check your Promotions or Spam folder within a minute.
+                </p>
+
+                <form method="dialog" class="eb-nl-dialog-actions">
+                    <button type="submit" id="ebNewsletterDialogDoneBtn" class="eb-btn eb-btn-primary eb-nl-dialog-btn" value="done" autofocus>Done</button>
+                </form>
+            </div>
+        </div>
+    </dialog>
 
     <?php if (!empty($ebShowMobileCta)) : ?>
         <div class="eb-mobile-sticky-cta">

@@ -196,32 +196,74 @@ function sendNewsLetterVerficationLinkviaEmail($email)
         return 'Invalid email address: ' . $email;
     }
 
-    // Generate a verification link
-
+    $ttl = defined('VERIFY_TTL') ? (int) VERIFY_TTL : 600;
     $payload = [
-        'email'   => strtolower(trim($email)),
+        'email'   => strtolower($email),
         'purpose' => 'email_verify',
-        'exp'     => time() + VERIFY_TTL // 10 minutes expiry
+        'exp'     => time() + $ttl
     ];
 
-    $json    = json_encode($payload, JSON_UNESCAPED_SLASHES);
-    $data    = base64_encode($json);
+    $jsonPayload = json_encode($payload, JSON_UNESCAPED_SLASHES);
+    if ($jsonPayload === false) {
+        return 'JSON Encode Error: ' . json_last_error_msg();
+    }
 
-    $sig = hash_hmac('sha256', $data, EMAIL_VERIFY_SECRET);
+    $data = base64_encode($jsonPayload);
+    $secret = defined('EMAIL_VERIFY_SECRET') ? EMAIL_VERIFY_SECRET : '';
+    $sig = hash_hmac('sha256', $data, $secret);
 
-    $verificationURL = SITE_URL . '/verify/newsletter/'
+    $baseSiteUrl = defined('SITE_URL') && SITE_URL !== ''
+        ? rtrim((string) SITE_URL, '/')
+        : ('http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    $verificationURL = $baseSiteUrl . '/verify/newsletter/'
         . '?data=' . urlencode($data)
         . '&sig='  . urlencode($sig);
 
-    $url = defined('SMTP_API_TEMPLATE_HOST')
-        ? SMTP_API_TEMPLATE_HOST
-        : 'https://api.zeptomail.in/v1.1/email/template';
+    $siteNameRaw = defined('SITE_NAME') && SITE_NAME !== ''
+        ? html_entity_decode((string) SITE_NAME, ENT_QUOTES, 'UTF-8')
+        : 'Our Newsletter';
+    $subject = "Confirm your newsletter subscription - {$siteNameRaw}";
+    $email_body = '';
 
-    $templateKey = defined('SMTP_NEWSLETTER_VERIFICATION_TEMPLATE')
-        ? SMTP_NEWSLETTER_VERIFICATION_TEMPLATE
-        : '2518b.5ed70a1e2b45b697.k1.f3fe18c0-dae4-11f0-91a1-621740bce2a6.19b29da544c';
+    $templateFile = dirname(__DIR__) . '/resource/email/newsletter-verification.php';
+    if (file_exists($templateFile)) {
+        ob_start();
+        include $templateFile;
+        ob_get_clean();
+    }
 
-    $apiKey = defined('SMTP_API_KEY') ? SMTP_API_KEY : 'Zoho-enczapikey PHtE6r1eEensjTJ+9xNV7aW4Fs/2NY14r+xvKQIU4YhCW6MAGk1Ro9kumje3/kgtB/kRQPKTy9k7sumUsuiNdmjvPD4dXWqyqK3sx/VYSPOZsbq6x00Zs1gSdkzaV4PrctNu3SDfv9+X';
+    if (empty($email_body)) {
+        $safeUrl = htmlspecialchars($verificationURL, ENT_QUOTES, 'UTF-8');
+        $email_body = "<p>Please confirm your newsletter subscription by visiting: <a href='{$safeUrl}'>{$safeUrl}</a></p>";
+    }
+
+    // Use site-configured SMTP transport first when available
+    $hasCustomSmtp = defined('EMAIL_SMTP_DEFAULT') && (int) EMAIL_SMTP_DEFAULT === 0
+        && defined('EMAIL_SMTP_PASSWORD') && EMAIL_SMTP_PASSWORD !== '';
+    $sendEmailFile = dirname(__DIR__) . '/configuration/mail/send-email.php';
+
+    if ($hasCustomSmtp && file_exists($sendEmailFile)) {
+        $toAddress = $email;
+        $emailIsNotDelivered = null;
+        require $sendEmailFile;
+        if (empty($emailIsNotDelivered)) {
+            return true;
+        }
+        return (string) $emailIsNotDelivered;
+    }
+
+    // Fallback: direct ZeptoMail HTML API (using site token if ZeptoMail, else platform key)
+    $fromAddress = defined('EMAIL_SMTP_EMAIL') && EMAIL_SMTP_EMAIL !== '' ? EMAIL_SMTP_EMAIL : 'alerts@blumox.com';
+    $fromName    = defined('EMAIL_SMTP_NAME') && EMAIL_SMTP_NAME !== '' ? EMAIL_SMTP_NAME : $siteNameRaw;
+    if (defined('EMAIL_SMTP_PASSWORD') && EMAIL_SMTP_PASSWORD !== '' && defined('EMAIL_SMTP_HOST') && stripos((string) EMAIL_SMTP_HOST, 'zeptomail') !== false) {
+        $rawKey = (string) EMAIL_SMTP_PASSWORD;
+        $apiKey = stripos($rawKey, 'Zoho-enczapikey') === 0 ? $rawKey : ('Zoho-enczapikey ' . $rawKey);
+    } else {
+        $apiKey = defined('SMTP_API_KEY')
+            ? SMTP_API_KEY
+            : 'Zoho-enczapikey PHtE6r1eEensjTJ+9xNV7aW4Fs/2NY14r+xvKQIU4YhCW6MAGk1Ro9kumje3/kgtB/kRQPKTy9k7sumUsuiNdmjvPD4dXWqyqK3sx/VYSPOZsbq6x00Zs1gSdkzaV4PrctNu3SDfv9+X';
+        $fromAddress = 'alerts@blumox.com';
+    }
 
     $headers = [
         'accept: application/json',
@@ -230,29 +272,27 @@ function sendNewsLetterVerficationLinkviaEmail($email)
         'cache-control: no-cache',
     ];
 
-    $payload = [
-        "mail_template_key" => $templateKey,
+    $htmlPayload = [
         "from" => [
-            "address" => defined('EMAIL_SMTP_EMAIL') ? EMAIL_SMTP_EMAIL : 'alerts@blumox.com',
-            "name"    => defined('EMAIL_SMTP_NAME') ? EMAIL_SMTP_NAME : 'Blumox Technologies'
+            "address" => $fromAddress,
+            "name"    => $fromName
         ],
         "to" => [[
             "email_address" => [
                 "address" => $email,
             ]
         ]],
-        "merge_info" => [
-            "verification_link" => $verificationURL,
-        ]
+        "subject"  => $subject,
+        "htmlbody" => $email_body,
     ];
 
-    $json = json_encode($payload, JSON_UNESCAPED_SLASHES);
+    $json = json_encode($htmlPayload, JSON_UNESCAPED_SLASHES);
     if ($json === false) {
         return 'JSON Encode Error: ' . json_last_error_msg();
     }
 
     $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, $url);
+    curl_setopt($ch, CURLOPT_URL, 'https://api.zeptomail.in/v1.1/email');
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $json);

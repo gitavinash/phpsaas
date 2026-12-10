@@ -363,29 +363,269 @@
   function initNewsletterForm() {
     var form = document.getElementById("ebNewsletterForm");
     if (!form) return;
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var emailInput = form.querySelector("input[type='email']");
-      var email = emailInput ? emailInput.value.trim() : "";
-      if (!email) {
-        popUpMessage("center", "Please enter your email address.", "warning");
+
+    var emailInput = document.getElementById("ebNewsletterEmail");
+    var fieldWrap = form.querySelector(".eb-newsletter-field-wrap");
+    var submitBtn = document.getElementById("ebNewsletterSubmitBtn");
+    var btnText = submitBtn ? submitBtn.querySelector(".eb-newsletter-btn-text") : null;
+    var errorEl = document.getElementById("ebNewsletterError");
+    var errorTextEl = document.getElementById("ebNewsletterErrorText");
+    var microEl = document.getElementById("ebNewsletterMicro");
+    var liveRegion = document.getElementById("ebNewsletterLive");
+
+    var dialog = document.getElementById("ebNewsletterDialog");
+    var dialogTitle = document.getElementById("ebNewsletterDialogTitle");
+    var dialogPill = document.getElementById("ebNewsletterDialogPill");
+    var dialogEmail = document.getElementById("ebNewsletterDialogEmail");
+    var dialogMsg = document.getElementById("ebNewsletterDialogMsg");
+    var dialogNote = document.getElementById("ebNewsletterDialogNote");
+
+    if (!emailInput) return;
+
+    var hasInteracted = false;
+    var isSubmitting = false;
+    var emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+    if (dialog) {
+      dialog.addEventListener("close", function () {
+        dialog.returnValue = "";
+      });
+
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        var pressedOutside = false;
+        var isOutsideDialog = function (ev) {
+          var rect = dialog.getBoundingClientRect();
+          return (
+            ev.clientX < rect.left ||
+            ev.clientX > rect.right ||
+            ev.clientY < rect.top ||
+            ev.clientY > rect.bottom
+          );
+        };
+        dialog.addEventListener("pointerdown", function (ev) {
+          pressedOutside = isOutsideDialog(ev);
+        });
+        dialog.addEventListener("pointerup", function (ev) {
+          if (pressedOutside && isOutsideDialog(ev)) {
+            dialog.close();
+          }
+          pressedOutside = false;
+        });
+      }
+    }
+
+    function announceLive(text) {
+      if (!liveRegion) return;
+      liveRegion.textContent = "";
+      window.setTimeout(function () {
+        liveRegion.textContent = text;
+      }, 60);
+    }
+
+    function syncDescribedBy(showErr) {
+      var ids = [];
+      if (microEl && !microEl.hidden) ids.push("ebNewsletterMicro");
+      if (showErr && errorEl) ids.push("ebNewsletterError");
+      if (ids.length) {
+        emailInput.setAttribute("aria-describedby", ids.join(" "));
+      } else {
+        emailInput.removeAttribute("aria-describedby");
+      }
+    }
+
+    function validateEmailValue(raw) {
+      var val = String(raw || "").trim();
+      if (!val) {
+        return "Please enter your email address.";
+      }
+      if (emailInput.validity && emailInput.validity.typeMismatch) {
+        return "Enter an email address in the format you@example.com.";
+      }
+      if (!emailPattern.test(val)) {
+        return "Enter an email address in the format you@example.com.";
+      }
+      return "";
+    }
+
+    function showError(msg, announce) {
+      if (fieldWrap) fieldWrap.classList.add("is-invalid");
+      emailInput.setAttribute("aria-invalid", "true");
+      if (errorTextEl) errorTextEl.textContent = msg;
+      if (errorEl) errorEl.hidden = false;
+      syncDescribedBy(true);
+      if (announce) announceLive(msg);
+    }
+
+    function clearError() {
+      if (fieldWrap) fieldWrap.classList.remove("is-invalid");
+      emailInput.setAttribute("aria-invalid", "false");
+      emailInput.setCustomValidity("");
+      if (errorEl) errorEl.hidden = true;
+      syncDescribedBy(false);
+    }
+
+    function setLoading(loading) {
+      isSubmitting = loading;
+      if (submitBtn) {
+        submitBtn.disabled = loading;
+        submitBtn.classList.toggle("is-loading", loading);
+      }
+      if (btnText) {
+        btnText.textContent = loading ? "Joining..." : "Join";
+      }
+    }
+
+    function showResponsePopup(opts) {
+      if (!dialog || typeof dialog.showModal !== "function") {
+        popUpMessage("center", opts.message || opts.title || "Subscribed!", opts.variant || "info");
         return;
       }
-      if (!window.jQuery) return;
-      window.jQuery.ajax({
-        url: "/api/newsletter/add/",
-        type: "POST",
-        dataType: "json",
-        data: { email: email, type: "newsletter", action: "add" },
-        success: function (res) {
-          popUpMessage("center", (res && res.msg) || "Subscribed successfully!", (res && res.status === 200) ? "success" : "info");
-          if (res && res.status === 200 && emailInput) emailInput.value = "";
-        },
-        error: function () {
-          popUpMessage("center", "Thank you for subscribing!", "success");
-          if (emailInput) emailInput.value = "";
+
+      dialog.classList.remove("is-success", "is-info", "is-error");
+      dialog.classList.add("is-" + (opts.variant || "success"));
+
+      if (dialogTitle) dialogTitle.textContent = opts.title || "";
+      if (dialogPill && dialogEmail) {
+        if (opts.email) {
+          dialogEmail.textContent = opts.email;
+          dialogPill.hidden = false;
+        } else {
+          dialogEmail.textContent = "";
+          dialogPill.hidden = true;
         }
+      }
+      if (dialogMsg) dialogMsg.textContent = opts.message || "";
+      if (dialogNote) {
+        if (opts.note) {
+          dialogNote.textContent = opts.note;
+          dialogNote.hidden = false;
+        } else {
+          dialogNote.hidden = true;
+        }
+      }
+
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    }
+
+    emailInput.addEventListener("input", function () {
+      hasInteracted = true;
+      if (emailInput.getAttribute("aria-invalid") === "true" || (fieldWrap && fieldWrap.classList.contains("is-invalid"))) {
+        if (!validateEmailValue(emailInput.value)) {
+          clearError();
+        }
+      }
+    });
+
+    emailInput.addEventListener("blur", function () {
+      var val = emailInput.value.trim();
+      if (!hasInteracted && !val) return;
+      var errMsg = validateEmailValue(val);
+      if (errMsg) {
+        showError(errMsg, true);
+      } else {
+        clearError();
+      }
+    });
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (isSubmitting) return;
+
+      var email = emailInput.value.trim();
+      var errMsg = validateEmailValue(email);
+      if (errMsg) {
+        hasInteracted = true;
+        showError(errMsg, false);
+        emailInput.focus();
+        return;
+      }
+
+      clearError();
+      setLoading(true);
+
+      var bodyParams = new URLSearchParams({
+        email: email,
+        type: "newsletter",
+        action: "add"
       });
+
+      fetch("/api/newsletter/add/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
+        },
+        body: bodyParams.toString()
+      })
+        .then(function (response) {
+          return response
+            .json()
+            .catch(function () {
+              return { status: response.ok ? "success" : "error", msg: "" };
+            })
+            .then(function (data) {
+              return { ok: response.ok, statusCode: response.status, data: data };
+            });
+        })
+        .then(function (res) {
+          setLoading(false);
+          var payload = res.data || {};
+          var apiStatus = String(payload.status || "");
+
+          if ((res.ok || res.statusCode === 200 || res.statusCode === 201) && (apiStatus === "success" || apiStatus === "info")) {
+            var isAlready = apiStatus === "info";
+            var isResent = !isAlready && res.statusCode === 200;
+
+            hasInteracted = false;
+            form.reset();
+            clearError();
+
+            if (isAlready) {
+              showResponsePopup({
+                variant: "info",
+                title: "You're already subscribed",
+                email: email,
+                message: payload.msg || "This email address is already registered for our newsletter updates.",
+                note: ""
+              });
+            } else if (isResent) {
+              showResponsePopup({
+                variant: "success",
+                title: "Verification link sent",
+                email: email,
+                message: payload.msg || "We've re-sent your verification link. Open your inbox to confirm your subscription.",
+                note: "Didn't spot it yet? Check your Promotions or Spam folder within a minute."
+              });
+            } else {
+              showResponsePopup({
+                variant: "success",
+                title: "Thank you for subscribing!",
+                email: email,
+                message: payload.msg || "We've sent a confirmation link to your inbox. Confirm it once to receive early updates.",
+                note: "Didn't spot it yet? Check your Promotions or Spam folder within a minute."
+              });
+            }
+          } else {
+            showResponsePopup({
+              variant: "error",
+              title: "Unable to subscribe",
+              email: email,
+              message: payload.msg || "Please check your email address and try again.",
+              note: ""
+            });
+          }
+        })
+        .catch(function () {
+          setLoading(false);
+          showResponsePopup({
+            variant: "error",
+            title: "Connection issue",
+            email: email,
+            message: "Network error while subscribing. Please try again in a moment.",
+            note: ""
+          });
+        });
     });
   }
 

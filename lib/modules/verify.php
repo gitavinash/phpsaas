@@ -208,64 +208,84 @@ function password($connection, $data)
 
 function newsletter($connection, $data)
 {
+    $verifyOk = false;
+    $verifyTitle = 'Invalid Verification Link';
+    $verifyMessage = 'This verification link is invalid or incomplete. Please subscribe again in our website footer.';
+    $verifyEmail = '';
+    $statusCode = 400;
 
-    if (!isset($_GET['data'], $_GET['sig'])) {
-        http_response_code(400);
-        exit('Invalid request');
-    }
+    if (isset($_GET['data'], $_GET['sig'])) {
+        $rawData = (string) $_GET['data'];
+        $sig = (string) $_GET['sig'];
+        $expectedSig = hash_hmac('sha256', $rawData, EMAIL_VERIFY_SECRET);
 
-    $data = $_GET['data'];
-    $sig  = $_GET['sig'];
-
-    // Verify signature
-    $expectedSig = hash_hmac('sha256', $data, EMAIL_VERIFY_SECRET);
-
-    if (!hash_equals($expectedSig, $sig)) {
-        http_response_code(403);
-        exit('Invalid signature');
-    }
-
-    // Decode payload
-    $payload = json_decode(base64_decode($data), true);
-
-    if (!$payload) {
-        http_response_code(400);
-        exit('Invalid payload');
-    }
-
-    // Validate purpose
-    if (($payload['purpose'] ?? '') !== 'email_verify') {
-        http_response_code(403);
-        exit('Invalid purpose');
-    }
-
-    // Validate expiry
-    if (($payload['exp'] ?? 0) < time()) {
-        http_response_code(410);
-        exit('Verification link expired');
-    }
-
-    $email = strtolower(trim($payload['email']));
-
-    if ($checkEmail = mysqli_query($connection, "SELECT newsletter_id FROM " . TABLE_PREFIX . "newsletter WHERE newsletter_email='{$email}' AND newsletter_site_id='" . SITE_ID . "'")) {
-
-        if (mysqli_num_rows($checkEmail) != 0) {
-
-            if (mysqli_query($connection, "UPDATE " . TABLE_PREFIX . "newsletter SET newsletter_status=1, newsletter_verified_at=NOW() WHERE newsletter_email='{$email}' AND newsletter_site_id='" . SITE_ID . "'")) {
-
-                // Redirect to thank you page after successful verification
-                header('Location: /thankyou_newsletter/', true, 301);
-                exit();
-            } else {
-
-                echo 'Something went wrong while verifying your email.';
-            }
+        if (!hash_equals($expectedSig, $sig)) {
+            $statusCode = 403;
+            $verifyMessage = 'Invalid or tampered verification signature.';
         } else {
+            $payload = json_decode(base64_decode($rawData), true);
+            if (!$payload || !is_array($payload)) {
+                $statusCode = 400;
+                $verifyMessage = 'Malformed verification payload.';
+            } elseif (($payload['purpose'] ?? '') !== 'email_verify') {
+                $statusCode = 403;
+                $verifyMessage = 'Invalid verification link purpose.';
+            } elseif (($payload['exp'] ?? 0) < time()) {
+                $statusCode = 410;
+                $verifyTitle = 'Verification Link Expired';
+                $verifyMessage = 'This verification link has expired. Enter your email again in the footer to receive a fresh verification link.';
+                $verifyEmail = strtolower(trim((string) ($payload['email'] ?? '')));
+            } else {
+                $email = strtolower(trim((string) ($payload['email'] ?? '')));
+                $verifyEmail = $email;
 
-            echo 'No subscription found for this email.';
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $statusCode = 400;
+                    $verifyMessage = 'Invalid email address in verification token.';
+                } else {
+                    $escEmail = mysqli_real_escape_string($connection, $email);
+                    $siteIdInt = (int) SITE_ID;
+                    $checkSql = "SELECT newsletter_id, newsletter_status FROM " . TABLE_PREFIX . "newsletter WHERE newsletter_email='{$escEmail}' AND newsletter_site_id={$siteIdInt} LIMIT 1";
+                    $checkEmail = mysqli_query($connection, $checkSql);
+
+                    if ($checkEmail && mysqli_num_rows($checkEmail) > 0) {
+                        $row = mysqli_fetch_assoc($checkEmail);
+                        if ((int) ($row['newsletter_status'] ?? 0) === 1) {
+                            $statusCode = 200;
+                            $verifyOk = true;
+                            $verifyTitle = 'Already Verified';
+                            $verifyMessage = 'Your email address is already verified and subscribed to our newsletter.';
+                        } elseif (mysqli_query($connection, "UPDATE " . TABLE_PREFIX . "newsletter SET newsletter_status=1, newsletter_verified_at=NOW() WHERE newsletter_email='{$escEmail}' AND newsletter_site_id={$siteIdInt}")) {
+                            if (defined('USER_PATH') && file_exists(USER_PATH . 'thankyou_newsletter.php')) {
+                                header('Location: /thankyou_newsletter/', true, 302);
+                                exit();
+                            }
+                            $statusCode = 200;
+                            $verifyOk = true;
+                            $verifyTitle = 'Email Verified!';
+                            $verifyMessage = 'Thank you for confirming your email address. You are now subscribed to receive our updates.';
+                        } else {
+                            $statusCode = 500;
+                            $verifyTitle = 'Verification Error';
+                            $verifyMessage = 'Something went wrong while verifying your email. Please try again.';
+                        }
+                    } else {
+                        $statusCode = 404;
+                        $verifyTitle = 'Subscription Not Found';
+                        $verifyMessage = 'No newsletter subscription record was found for this email address.';
+                    }
+                }
+            }
         }
-    } else {
-
-        echo 'Something went wrong';
     }
+
+    http_response_code($statusCode);
+    $template = resolveVerifyTemplate(['newsletter-verified.php']);
+    if ($template) {
+        require_once $template;
+        exit();
+    }
+
+    echo htmlspecialchars($verifyMessage, ENT_QUOTES, 'UTF-8');
+    exit();
 }
