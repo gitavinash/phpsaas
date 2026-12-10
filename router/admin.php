@@ -126,6 +126,24 @@ if ($dashboardFilePath === 'billing.php') {
 if (is_dir($dashboardDirectory) && file_exists($dashboardDirectory . '/header.php')) {
 	require_once $dashboardDirectory . '/header.php';
 
+	// December-only Year Recap Web Story for V1 & V2 dashboards (V3 renders it in its own header/dashboard/footer)
+	if ((int) date('n') === 12 && $dashboardFilePath === 'dashboard.php' && !defined('ISW_YEAR_RECAP_RENDERED') && strpos($dashboardDirectory, '/app/dashboard/v3/') === false) {
+		$yrSharedBase = ROOT . '/app/dashboard/v3/default/desktop/';
+		$yrCssFile    = $yrSharedBase . 'assets/css/year-recap.css';
+		$yrJsFile     = $yrSharedBase . 'assets/js/year-recap.js';
+		$yrStripFile  = $yrSharedBase . 'dashboard/widgets/year-recap-strip.php';
+		$yrDialogFile = $yrSharedBase . 'dashboard/widgets/year-recap-dialog.php';
+		if (file_exists($yrCssFile) && file_exists($yrJsFile) && file_exists($yrStripFile) && file_exists($yrDialogFile)) {
+			define('ISW_YEAR_RECAP_RENDERED', true);
+			$yrCssVer = @filemtime($yrCssFile) ?: time();
+			$yrJsVer  = @filemtime($yrJsFile) ?: time();
+			echo '<link rel="stylesheet" type="text/css" href="/app/dashboard/v3/default/desktop/assets/css/year-recap.css?v=' . $yrCssVer . '">';
+			require_once $yrStripFile;
+			require_once $yrDialogFile;
+			echo '<script src="/app/dashboard/v3/default/desktop/assets/js/year-recap.js?v=' . $yrJsVer . '" defer></script>';
+		}
+	}
+
 	require_once $dashboardFile;
 
 	require_once $dashboardDirectory . '/footer.php';

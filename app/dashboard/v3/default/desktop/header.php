@@ -77,6 +77,9 @@ if (isset($daterange)) {
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>coupons.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>subscribers.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>media-upload.css?v=<?php echo time(); ?>">
+    <?php if ((int) date('n') === 12) { ?>
+        <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>year-recap.css?v=<?php echo time(); ?>">
+    <?php } ?>
     <?php
     if (SITE_VERSION == 'mobile') {
         echo "<link rel='stylesheet' type='text/css' href='" . ADMIN_STYLESHEET . "admin_mobile.css'>";
@@ -147,6 +150,13 @@ if (isset($daterange)) {
                     <button type="button" class="v3-mobile-nav-btn" id="v3MobileNavToggle" aria-label="Toggle Menu"><i class="fi fi-rr-menu-burger"></i></button>
                 <?php } ?>
                 <div class="mobileLogo"><a href="/dashboard/"><img src="<?php echo $app_image ?>" alt=""></a></div>
+            <?php } ?>
+            <?php if ((int) date('n') === 12) { ?>
+                <button type="button" class="yr-header-pill" id="yrOpenStoryBtn" data-yr-open title="Watch <?php echo date('Y'); ?> Business Recap Web Story" aria-label="Watch <?php echo date('Y'); ?> Business Recap Web Story">
+                    <span class="yr-header-ring" aria-hidden="true">✨</span>
+                    <span class="yr-header-text"><?php echo date('Y'); ?> Recap</span>
+                    <span class="yr-header-badge">Story</span>
+                </button>
             <?php } ?>
             <ul>
                 <li>

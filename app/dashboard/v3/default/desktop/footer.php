@@ -14,6 +14,14 @@
 				?>
 				</main>
 
+				<?php
+				if ((int) date('n') === 12) {
+					$yrDialogWidget = ADMIN_PATH . 'dashboard/widgets/year-recap-dialog.php';
+					if (file_exists($yrDialogWidget)) {
+						require_once $yrDialogWidget;
+					}
+				}
+				?>
 				<?php require_once NOTIFICATION . 'index.php' ?>
 				<script src="<?php echo JS_LIBRARY ?>jquery.min.js"></script>
 				<script src="<?php echo PLUGIN_LIBRARY ?>sweetalert/sweetalert.min.js" type="text/javascript"></script>
@@ -146,6 +154,9 @@
 				<script src="<?php echo ADMIN_JS ?>media-upload.js?v=<?php echo time(); ?>"></script>
 				<script src="<?php echo ADMIN_JS ?>blog.js?v=<?php echo time(); ?>"></script>
 				<script src="<?php echo ADMIN_JS ?>pages.js?v=<?php echo time(); ?>"></script>
+				<?php if ((int) date('n') === 12) { ?>
+					<script src="<?php echo ADMIN_JS ?>year-recap.js?v=<?php echo time(); ?>"></script>
+				<?php } ?>
 				<?php
 				$appJSPath = ADMIN_PATH . 'assets/js/' . SITE_APP . '.js';
 				$appJSScript = ADMIN_JS . SITE_APP . '.js';

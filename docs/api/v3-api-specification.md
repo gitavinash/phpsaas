@@ -542,6 +542,16 @@ Generates a concise URL shortener link for SMS and WhatsApp dispatch.
 
 ---
 
+### 4.11 Universal Dashboard Year Recap ("Web Story")
+
+#### `GET /api/v3/dashboard/year-recap.php`
+Computes current-year business performance, Year-over-Year comparisons, and behavioral/operational metrics (Golden Month, Best Weekday, Speed-to-Lead, CRM Engagement Depth, WhatsApp Pulse, Wellness Hours, Order Fulfillment, Ecosystem Scale) across all V3 application dashboards, returning structured `metrics` and ordered Web Story `slides`.
+- **Query Params (`GET`):** `year` (optional 4-digit year, defaults to current year).
+- **Security & Scoping:** Enforces `LOGIN_CHECK`, tenant isolation (`site_id`), agent-level scoping (`enquiry_agent`), and financial/PII masking for `digital_marketing` and `agent` roles.
+- **Response `200 OK`:** Returns `{ "status": "success", "message": "Year recap loaded successfully.", "data": { "year": 2026, "primary_mode": "...", "persona": {...}, "highlights": {...}, "metrics": {...}, "slides": [...] } }`.
+
+---
+
 ## 5. AI Agent Tool-Calling & LLM Integration
 
 This section defines standard tool schemas so that autonomous AI agents (OpenAI GPT-4, Google Gemini, Anthropic Claude) can invoke V3 APIs directly via native function calling.
