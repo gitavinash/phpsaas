@@ -20,6 +20,10 @@
         </div>
 
         <div class="ev-header-actions">
+            <a href="/dashboard/events/import/" class="ev-btn ev-btn-ghost">
+                <i class="fi fi-rr-cloud-download"></i>
+                <span>Import</span>
+            </a>
             <a href="/dashboard/events/categories/" class="ev-btn ev-btn-ghost">
                 <i class="fi fi-rr-tags"></i>
                 <span>Categories</span>

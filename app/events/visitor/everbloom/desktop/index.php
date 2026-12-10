@@ -44,13 +44,68 @@ if ($eventsRes = mysqli_query($connection, $eventsSql)) {
     }
 }
 
-// Fetch active slider slides if configured in CMS
-$slides = [];
-$sliderQuery = "SELECT * FROM " . TABLE_PREFIX . "slide WHERE slide_status=1 AND slider_device='" . SITE_VERSION . "' AND slide_site_id=" . SITE_ID . " ORDER BY slide_update DESC";
+// Fetch latest active slider if configured in CMS
+$heroSlide = null;
+$siteVersionEsc = mysqli_real_escape_string($connection, (string) SITE_VERSION);
+$sliderQuery = "SELECT *
+                FROM " . TABLE_PREFIX . "slide
+                WHERE slide_status = 1
+                  AND slider_device IN ('{$siteVersionEsc}', 'desktop')
+                  AND slide_site_id = " . (int) SITE_ID . "
+                ORDER BY (slider_device = '{$siteVersionEsc}') DESC, slide_update DESC, slide_id DESC
+                LIMIT 1";
 if ($checkSlider = mysqli_query($connection, $sliderQuery)) {
-    while ($slideRow = mysqli_fetch_assoc($checkSlider)) {
-        $slides[] = $slideRow;
-    }
+    $heroSlide = mysqli_fetch_assoc($checkSlider) ?: null;
+    mysqli_free_result($checkSlider);
+}
+
+$heroEyebrow = trim((string) ($heroSlide['slide_subtitle'] ?? ''));
+if ($heroEyebrow === '') {
+    $heroEyebrow = 'A world of flowers, thoughtfully taught';
+}
+
+$heroTitleRaw = trim((string) ($heroSlide['slide_title'] ?? ''));
+if ($heroTitleRaw !== '') {
+    $heroTitleEscaped = htmlspecialchars($heroTitleRaw, ENT_QUOTES, 'UTF-8');
+    $heroTitleHtml = nl2br(str_ireplace(
+        ['&lt;em&gt;', '&lt;/em&gt;', '&lt;br&gt;', '&lt;br/&gt;', '&lt;br /&gt;'],
+        ['<em>', '</em>', '<br>', '<br>', '<br>'],
+        $heroTitleEscaped
+    ));
+} else {
+    $heroTitleHtml = 'Turn your love for flowers <em>into an art.</em>';
+}
+
+$heroCopy = trim((string) ($heroSlide['slide_description'] ?? ''));
+if ($heroCopy === '') {
+    $heroCopy = 'Learn to see, style, and create with seasonal blooms. From your first hands-on arrangement to building a professional floral practice, reserve a workshop that meets you where you are.';
+}
+
+$heroCtaText = trim((string) ($heroSlide['slider_cta'] ?? ''));
+if ($heroCtaText === '') {
+    $heroCtaText = 'Explore Workshops';
+}
+
+$heroCtaLink = trim((string) ($heroSlide['slide_link'] ?? ''));
+if ($heroCtaLink === '' || preg_match('/^\s*(javascript|data|vbscript):/i', $heroCtaLink)) {
+    $heroCtaLink = '/events/';
+}
+
+$heroCta2Text = trim((string) ($heroSlide['slider_cta2'] ?? ''));
+if ($heroCta2Text === '') {
+    $heroCta2Text = 'Upcoming Schedule';
+}
+
+$heroCta2Link = trim((string) ($heroSlide['slide_link2'] ?? ''));
+if ($heroCta2Link === '' || preg_match('/^\s*(javascript|data|vbscript):/i', $heroCta2Link)) {
+    $heroCta2Link = '#programmes';
+}
+
+$heroImg = trim((string) ($heroSlide['slide_image'] ?? ''));
+if ($heroImg === '') {
+    $heroImg = !empty($homeEvents[0]['event_image'])
+        ? (string) $homeEvents[0]['event_image']
+        : '/lib/resource/ui/img/logo.png';
 }
 
 $homeFaqs = [
@@ -91,128 +146,71 @@ require_once 'header.php';
 ?>
 
 <main id="main-content" class="eb-main">
-    <?php if (!empty($slides)) : ?>
-        <section class="eb-hero-slider" aria-label="Featured highlights">
-            <div class="eb-hero-slider-track" id="heroSlider">
-                <?php foreach ($slides as $slideIndex => $slide) :
-                    $bgImage = htmlspecialchars((string) ($slide['slide_image'] ?? ''), ENT_QUOTES, 'UTF-8');
-                    $title = (string) ($slide['slide_title'] ?? '');
-                    $subtitle = (string) ($slide['slide_description'] ?? '');
-                    $slideSubtitle = !empty($slide['slide_subtitle']) ? htmlspecialchars((string) $slide['slide_subtitle'], ENT_QUOTES, 'UTF-8') : '';
-                    $btnText = htmlspecialchars((string) ($slide['slider_cta'] ?? ''), ENT_QUOTES, 'UTF-8');
-                    $btnUrl = htmlspecialchars((string) ($slide['slide_link'] ?? '/events/'), ENT_QUOTES, 'UTF-8');
-                    $align = $slide['slide_alignment'] ?? 'center';
-                    $alignClass = $align === 'left' ? 'is-left' : ($align === 'right' ? 'is-right' : 'is-center');
-                ?>
-                    <div class="eb-slide" style="background-image:url('<?php echo $bgImage; ?>');transform:translateX(<?php echo $slideIndex === 0 ? '0' : '100%'; ?>);">
-                        <div class="eb-slide-overlay"></div>
-                        <div class="eb-slide-content">
-                            <div class="eb-slide-inner <?php echo $alignClass; ?>">
-                                <?php if ($slideSubtitle !== '') : ?>
-                                    <p class="eb-eyebrow eb-eyebrow--light"><?php echo $slideSubtitle; ?></p>
-                                <?php endif; ?>
-                                <?php if ($slideIndex === 0) : ?>
-                                    <h1 class="eb-slide-title"><?php echo nl2br(htmlspecialchars($title, ENT_QUOTES, 'UTF-8')); ?></h1>
-                                <?php else : ?>
-                                    <h2 class="eb-slide-title"><?php echo nl2br(htmlspecialchars($title, ENT_QUOTES, 'UTF-8')); ?></h2>
-                                <?php endif; ?>
-                                <?php if ($subtitle !== '') : ?>
-                                    <p class="eb-slide-subtitle"><?php echo nl2br(htmlspecialchars($subtitle, ENT_QUOTES, 'UTF-8')); ?></p>
-                                <?php endif; ?>
-                                <?php if ($btnText !== '') : ?>
-                                    <a href="<?php echo $btnUrl; ?>" class="eb-btn eb-btn-paper">
-                                        <span><?php echo $btnText; ?></span>
-                                        <?php echo eb_icon('arrow-right', 'eb-icon-sm'); ?>
-                                    </a>
-                                <?php endif; ?>
-                            </div>
+    <section id="home" class="eb-hero">
+        <div class="eb-container">
+            <div class="eb-hero-grid">
+                <div class="reveal">
+                    <p class="eb-eyebrow"><?php echo htmlspecialchars($heroEyebrow, ENT_QUOTES, 'UTF-8'); ?></p>
+                    <h1 class="eb-hero-title"><?php echo $heroTitleHtml; ?></h1>
+                    <p class="eb-hero-copy">
+                        <?php echo nl2br(htmlspecialchars($heroCopy, ENT_QUOTES, 'UTF-8')); ?>
+                    </p>
+                    <div class="eb-hero-actions">
+                        <a href="<?php echo htmlspecialchars($heroCtaLink, ENT_QUOTES, 'UTF-8'); ?>" class="eb-btn eb-btn-primary">
+                            <span><?php echo htmlspecialchars($heroCtaText, ENT_QUOTES, 'UTF-8'); ?></span>
+                            <?php echo eb_icon('arrow-right', 'eb-icon-sm'); ?>
+                        </a>
+                        <a href="<?php echo htmlspecialchars($heroCta2Link, ENT_QUOTES, 'UTF-8'); ?>" class="eb-btn eb-btn-outline"><?php echo htmlspecialchars($heroCta2Text, ENT_QUOTES, 'UTF-8'); ?></a>
+                    </div>
+                    <div class="eb-hero-pillars">
+                        <div class="eb-pillar">
+                            <span class="eb-pillar-icon"><?php echo eb_icon('flower', 'eb-icon-md'); ?></span>
+                            <span class="eb-pillar-label">Hands-on<br>learning</span>
+                        </div>
+                        <div class="eb-pillar">
+                            <span class="eb-pillar-icon"><?php echo eb_icon('sparkles', 'eb-icon-md'); ?></span>
+                            <span class="eb-pillar-label">Practical<br>guidance</span>
+                        </div>
+                        <div class="eb-pillar">
+                            <span class="eb-pillar-icon"><?php echo eb_icon('award', 'eb-icon-md'); ?></span>
+                            <span class="eb-pillar-label">Certificates on<br>select courses</span>
                         </div>
                     </div>
-                <?php endforeach; ?>
-            </div>
-            <?php if (count($slides) > 1) : ?>
-                <div class="eb-slide-controls">
-                    <button type="button" class="slider-nav-btn prev" aria-label="Previous slide">
-                        <?php echo eb_icon('chevron-left', 'eb-icon-sm'); ?>
-                    </button>
-                    <div class="slider-dots">
-                        <?php foreach ($slides as $i => $_) : ?>
-                            <button type="button" class="slider-dot<?php echo $i === 0 ? ' is-active' : ''; ?>" aria-label="Slide <?php echo $i + 1; ?>"></button>
-                        <?php endforeach; ?>
-                    </div>
-                    <button type="button" class="slider-nav-btn next" aria-label="Next slide">
-                        <?php echo eb_icon('chevron-right', 'eb-icon-sm'); ?>
-                    </button>
                 </div>
-            <?php endif; ?>
-        </section>
-    <?php else : ?>
-        <section id="home" class="eb-hero">
-            <div class="eb-container">
-                <div class="eb-hero-grid">
-                    <div class="reveal">
-                        <p class="eb-eyebrow">A world of flowers, thoughtfully taught</p>
-                        <h1 class="eb-hero-title">Turn your love for flowers <em>into an art.</em></h1>
-                        <p class="eb-hero-copy">
-                            Learn to see, style, and create with seasonal blooms. From your first hands-on arrangement to building a professional floral practice, reserve a workshop that meets you where you are.
-                        </p>
-                        <div class="eb-hero-actions">
-                            <a href="/events/" class="eb-btn eb-btn-primary">
-                                <span>Explore Workshops</span>
-                                <?php echo eb_icon('arrow-right', 'eb-icon-sm'); ?>
-                            </a>
-                            <a href="#programmes" class="eb-btn eb-btn-outline">Upcoming Schedule</a>
-                        </div>
-                        <div class="eb-hero-pillars">
-                            <div class="eb-pillar">
-                                <span class="eb-pillar-icon"><?php echo eb_icon('flower', 'eb-icon-md'); ?></span>
-                                <span class="eb-pillar-label">Hands-on<br>learning</span>
-                            </div>
-                            <div class="eb-pillar">
-                                <span class="eb-pillar-icon"><?php echo eb_icon('sparkles', 'eb-icon-md'); ?></span>
-                                <span class="eb-pillar-label">Practical<br>guidance</span>
-                            </div>
-                            <div class="eb-pillar">
-                                <span class="eb-pillar-icon"><?php echo eb_icon('award', 'eb-icon-md'); ?></span>
-                                <span class="eb-pillar-label">Certificates on<br>select courses</span>
-                            </div>
-                        </div>
-                    </div>
 
-                    <div class="eb-hero-media reveal">
-                        <div class="eb-hero-ring" aria-hidden="true"></div>
-                        <div class="eb-hero-arch">
-                            <?php
-                            $heroImg = (!empty($homeEvents[0]['event_image']))
-                                ? (string) $homeEvents[0]['event_image']
-                                : '/lib/resource/ui/img/logo.png';
-                            ?>
-                            <img src="<?php echo htmlspecialchars($heroImg, ENT_QUOTES, 'UTF-8'); ?>"
-                                 alt="<?php echo htmlspecialchars($ebSiteName, ENT_QUOTES, 'UTF-8'); ?> floral workshop arrangement"
-                                 width="720"
-                                 height="560"
-                                 loading="eager"
-                                 fetchpriority="high">
-                            <div class="eb-image-wash"></div>
-                            <div class="eb-hero-arch-caption">
-                                <div>
-                                    <p class="eb-eyebrow eb-eyebrow--light">Create with intention</p>
-                                    <p class="serif-display" style="color:#fff;font-size:1.85rem;margin:0.2rem 0 0;">The art of arranging</p>
-                                </div>
-                                <a href="#programmes" class="eb-hero-arch-circle" aria-label="Jump to workshops">
-                                    <?php echo eb_icon('arrow-down-right', 'eb-icon'); ?>
-                                </a>
+                <div class="eb-hero-media reveal">
+                    <div class="eb-hero-ring" aria-hidden="true"></div>
+                    <div class="eb-hero-arch">
+                        <?php
+                        $heroImgAlt = $heroTitleRaw !== ''
+                            ? trim(strip_tags($heroTitleRaw))
+                            : ($ebSiteName . ' floral workshop arrangement');
+                        ?>
+                        <img src="<?php echo htmlspecialchars($heroImg, ENT_QUOTES, 'UTF-8'); ?>"
+                            alt="<?php echo htmlspecialchars($heroImgAlt, ENT_QUOTES, 'UTF-8'); ?>"
+                            width="720"
+                            height="560"
+                            loading="eager"
+                            fetchpriority="high">
+                        <div class="eb-image-wash"></div>
+                        <div class="eb-hero-arch-caption">
+                            <div>
+                                <p class="eb-eyebrow eb-eyebrow--light">Create with intention</p>
+                                <p class="serif-display" style="color:#fff;font-size:1.85rem;margin:0.2rem 0 0;">The art of arranging</p>
                             </div>
+                            <a href="#programmes" class="eb-hero-arch-circle" aria-label="Jump to workshops">
+                                <?php echo eb_icon('arrow-down-right', 'eb-icon'); ?>
+                            </a>
                         </div>
-                        <div class="eb-hero-float-card">
-                            <div class="serif-display">Learn. Make. Bloom.</div>
-                            <p>A creative studio for curious hands and floral minds.</p>
-                        </div>
+                    </div>
+                    <div class="eb-hero-float-card">
+                        <div class="serif-display">Learn. Make. Bloom.</div>
+                        <p>A creative studio for curious hands and floral minds.</p>
                     </div>
                 </div>
             </div>
-        </section>
-    <?php endif; ?>
+        </div>
+    </section>
 
     <!-- UPCOMING WORKSHOPS & EVENTS (DYNAMIC FROM DATABASE) -->
     <section id="programmes" class="eb-section eb-section--paper">
@@ -233,12 +231,12 @@ require_once 'header.php';
                         eb_render_event_card($ev, $today, $idx);
                     } ?>
                 </div>
-                <div style="margin-top:2.5rem;text-align:center;">
+                <!-- <div style="margin-top:2.5rem;text-align:center;">
                     <a href="/events/" class="eb-btn eb-btn-outline">
                         <span>View All Events &amp; Workshops</span>
                         <?php echo eb_icon('arrow-right', 'eb-icon-sm'); ?>
                     </a>
-                </div>
+                </div> -->
             <?php else : ?>
                 <div class="events-empty-card">
                     <div class="events-empty-icon"><?php echo eb_icon('calendar', 'eb-icon-lg'); ?></div>
@@ -279,8 +277,8 @@ require_once 'header.php';
                     <div class="eb-discover-tile reveal">
                         <?php if ($tileImg !== '') : ?>
                             <img src="<?php echo htmlspecialchars($tileImg, ENT_QUOTES, 'UTF-8'); ?>"
-                                 alt="<?php echo htmlspecialchars($pillarTitle, ENT_QUOTES, 'UTF-8'); ?>"
-                                 width="420" height="320" loading="lazy" decoding="async">
+                                alt="<?php echo htmlspecialchars($pillarTitle, ENT_QUOTES, 'UTF-8'); ?>"
+                                width="420" height="320" loading="lazy" decoding="async">
                         <?php endif; ?>
                         <div class="eb-image-wash"></div>
                         <p class="eb-discover-label"><?php echo htmlspecialchars($pillarTitle, ENT_QUOTES, 'UTF-8'); ?></p>
@@ -300,8 +298,8 @@ require_once 'header.php';
                     if ($flagshipImg !== '') :
                     ?>
                         <img src="<?php echo htmlspecialchars($flagshipImg, ENT_QUOTES, 'UTF-8'); ?>"
-                             alt="Flagship Professional Florist Workshop"
-                             width="600" height="540" loading="lazy" decoding="async">
+                            alt="Flagship Professional Florist Workshop"
+                            width="600" height="540" loading="lazy" decoding="async">
                     <?php endif; ?>
                     <div class="eb-badge-card">
                         <p class="eb-eyebrow">Flagship programme</p>
@@ -340,7 +338,7 @@ require_once 'header.php';
                         </div>
                     </div>
                     <div class="eb-price-cta-row">
-                        <a href="/events/" class="eb-btn eb-btn-paper">
+                        <a href="/#programmes" class="eb-btn eb-btn-paper">
                             <span>Browse Upcoming Batches</span>
                             <?php echo eb_icon('arrow-up-right', 'eb-icon-sm'); ?>
                         </a>
@@ -420,7 +418,7 @@ require_once 'header.php';
             <p class="eb-lead" style="margin:1.25rem auto 2rem;max-width:34rem;color:var(--eb-ink);">
                 Discover the art of flowers, build lasting creative confidence, and reserve your place at our next studio session.
             </p>
-            <a href="/events/" class="eb-btn eb-btn-primary">
+            <a href="/#programmes" class="eb-btn eb-btn-primary">
                 <span>Book Your Workshop</span>
                 <?php echo eb_icon('arrow-up-right', 'eb-icon-sm'); ?>
             </a>

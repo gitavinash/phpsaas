@@ -25,6 +25,17 @@
     bookingsSearch: "",
     bookingsTimer: null,
 
+    importStep: 1,
+    importMaxStep: 1,
+    importSourceSiteId: "all",
+    importFreshFilter: "all",
+    importSearch: "",
+    importEventsList: [],
+    importParentSites: [],
+    importSelectedKeys: {},
+    importTimer: null,
+    isImporting: false,
+
     delegatedBound: false,
 
     init: function () {
@@ -47,6 +58,9 @@
       }
       if ($("#evPaymentsApp").length) {
         this.initPayments();
+      }
+      if ($("#evImportApp").length) {
+        this.initImport();
       }
     },
 
@@ -1389,6 +1403,391 @@
       $pop.css({ left: left + window.scrollX + "px", top: top + "px" });
     },
 
+    // -------------------------------------------------------------
+    // 7. PARENT SITES EVENTS IMPORT WIZARD (/dashboard/events/import/)
+    // -------------------------------------------------------------
+    initImport: function () {
+      this.importStep = 1;
+      this.importMaxStep = 1;
+      this.importSourceSiteId = "all";
+      this.importFreshFilter = "all";
+      this.importSearch = "";
+      this.importSelectedKeys = {};
+      $("#evImpSearchInput").val("");
+      $("#evImpSelectAll").prop("checked", false);
+      $('#evImpFreshTabs .ev-tab-btn').removeClass("active");
+      $('#evImpFreshTabs .ev-tab-btn[data-fresh-filter="all"]').addClass("active");
+      this.syncImportChoiceCards();
+      this.goToImportStep(1);
+      this.loadImportEvents(false);
+    },
+
+    goToImportStep: function (step) {
+      const target = Math.max(1, Math.min(4, Number(step) || 1));
+      this.importStep = target;
+      if (target > this.importMaxStep) {
+        this.importMaxStep = target;
+      }
+
+      const maxStep = this.importMaxStep;
+      $("#evImpStepper .ev-wiz-step-trigger").each(function () {
+        const $btn = $(this);
+        const s = Number($btn.data("step"));
+        const isActive = s === target;
+        const isDone = s < target;
+        $btn.toggleClass("active", isActive).toggleClass("completed", isDone);
+        $btn.prop("disabled", s > maxStep);
+        $btn.attr("aria-selected", isActive ? "true" : "false");
+      });
+
+      $(".ev-wiz-panel").removeClass("is-active");
+      $("#evImpStep" + target).addClass("is-active");
+
+      if (target === 4) {
+        $("#evImpReviewCard").removeClass("ev-hidden");
+        $("#evImpResultCard").addClass("ev-hidden");
+        this.updateImportReview();
+      }
+    },
+
+    syncImportChoiceCards: function () {
+      $('input[name="ev_imp_mode"]').each(function () {
+        $(this).closest(".ev-wiz-choice-card").toggleClass("is-selected", $(this).is(":checked"));
+      });
+      $('input[name="ev_imp_status"]').each(function () {
+        $(this).closest(".ev-wiz-choice-card").toggleClass("is-selected", $(this).is(":checked"));
+      });
+    },
+
+    loadImportEvents: function (preserveSelection) {
+      const self = this;
+      $("#evImpTableBody").html('<tr><td colspan="6" class="ev-empty-cell">Loading parent sites &amp; events...</td></tr>');
+      if (!preserveSelection) {
+        $("#evImpSourcesGrid").html('<div class="ev-wiz-source-empty">Loading linked parent sites...</div>');
+      }
+
+      $.getJSON(
+        "/api/v3/events/import/",
+        {
+          source_site_id: self.importSourceSiteId,
+          search: self.importSearch,
+        },
+        function (res) {
+          if (!res || res.status !== 200 || !res.data) {
+            $("#evImpSourcesGrid").html('<div class="ev-wiz-source-empty">Unable to load linked parent sites.</div>');
+            $("#evImpTableBody").html('<tr><td colspan="6" class="ev-empty-cell">Unable to load parent site events.</td></tr>');
+            $("#evWizNext1Btn").prop("disabled", true);
+            return;
+          }
+
+          const d = res.data;
+          const sum = d.summary || {};
+          self.importParentSites = d.parent_sites || [];
+          self.importEventsList = d.events || [];
+
+          $("#evImpKpiSites").text(sum.parent_site_count || 0);
+          $("#evImpKpiTotal").text(sum.total_parent_events || 0);
+          $("#evImpKpiNew").text(sum.new_count || 0);
+          $("#evImpKpiDup").text(sum.existing_count || 0);
+
+          if (!preserveSelection) {
+            self.importSelectedKeys = {};
+            self.importEventsList.forEach(function (ev) {
+              if (!ev.already_imported && ev.item_key) {
+                self.importSelectedKeys[ev.item_key] = true;
+              }
+            });
+          } else {
+            const validKeys = {};
+            self.importEventsList.forEach(function (ev) {
+              if (ev.item_key && self.importSelectedKeys[ev.item_key]) {
+                validKeys[ev.item_key] = true;
+              }
+            });
+            self.importSelectedKeys = validKeys;
+          }
+
+          self.renderImportSources(sum);
+          self.renderImportTable();
+        }
+      ).fail(function () {
+        $("#evImpSourcesGrid").html('<div class="ev-wiz-source-empty">Error loading parent sites.</div>');
+        $("#evImpTableBody").html('<tr><td colspan="6" class="ev-empty-cell">Error loading parent site events.</td></tr>');
+        $("#evWizNext1Btn").prop("disabled", true);
+      });
+    },
+
+    renderImportSources: function (sum) {
+      const self = this;
+      const $grid = $("#evImpSourcesGrid");
+      const sites = self.importParentSites || [];
+      const totalEv = Number((sum && sum.total_parent_events) || 0);
+      const freshEv = Number((sum && sum.new_count) || 0);
+      const dupEv = Number((sum && sum.existing_count) || 0);
+
+      if (!sites.length) {
+        $grid.html('<div class="ev-wiz-source-empty">No parent site is linked to this workspace yet.</div>');
+        $("#evImpStep1Hint").text("Connect a parent site to this workspace before importing events.");
+        $("#evWizNext1Btn").prop("disabled", true);
+        return;
+      }
+
+      let html = "";
+      const allChecked = self.importSourceSiteId === "all";
+      html +=
+        '<label class="ev-wiz-source-card' + (allChecked ? " is-selected" : "") + '">' +
+          '<input type="radio" name="ev_imp_source_site" value="all"' + (allChecked ? " checked" : "") + ">" +
+          '<div class="ev-wiz-source-top">' +
+            '<span class="ev-wiz-source-name">All Linked Parent Sites</span>' +
+            '<span class="ev-wiz-source-badge">' + sites.length + " site" + (sites.length === 1 ? "" : "s") + "</span>" +
+          "</div>" +
+          '<div class="ev-wiz-source-meta">' +
+            "<span>" + totalEv + " events total · " + freshEv + " fresh · " + dupEv + " duplicates</span>" +
+          "</div>" +
+        "</label>";
+
+      sites.forEach(function (ps) {
+        const sid = String(ps.site_id);
+        const isSel = String(self.importSourceSiteId) === sid;
+        const domainText = ps.site_domain || ("Site #" + sid);
+        html +=
+          '<label class="ev-wiz-source-card' + (isSel ? " is-selected" : "") + '">' +
+            '<input type="radio" name="ev_imp_source_site" value="' + self.esc(sid) + '"' + (isSel ? " checked" : "") + ">" +
+            '<div class="ev-wiz-source-top">' +
+              '<span class="ev-wiz-source-name">' + self.esc(ps.site_name || domainText) + "</span>" +
+              '<span class="ev-wiz-source-badge">Parent #' + self.esc(sid) + "</span>" +
+            "</div>" +
+            '<div class="ev-wiz-source-meta">' +
+              "<span>" + self.esc(domainText) + "</span>" +
+            "</div>" +
+          "</label>";
+      });
+
+      $grid.html(html);
+
+      const hasEvents = self.importEventsList.length > 0;
+      $("#evWizNext1Btn").prop("disabled", !hasEvents);
+      $("#evImpStep1Hint").text(
+        hasEvents
+          ? "Pre-checked " + freshEv + " fresh event(s) for Step 2. Duplicate records are highlighted separately."
+          : "No events found on the selected parent site source."
+      );
+    },
+
+    getFilteredImportEvents: function () {
+      const items = this.importEventsList || [];
+      const f = this.importFreshFilter || "all";
+      if (f === "fresh") {
+        return items.filter(function (ev) { return !ev.already_imported; });
+      }
+      if (f === "duplicate") {
+        return items.filter(function (ev) { return !!ev.already_imported; });
+      }
+      return items;
+    },
+
+    renderImportTable: function () {
+      const self = this;
+      const $body = $("#evImpTableBody");
+      const allItems = self.importEventsList || [];
+
+      let freshCount = 0;
+      let dupCount = 0;
+      allItems.forEach(function (ev) {
+        if (ev.already_imported) dupCount++;
+        else freshCount++;
+      });
+
+      $("#evImpTabAll").text(allItems.length);
+      $("#evImpTabFresh").text(freshCount);
+      $("#evImpTabDup").text(dupCount);
+
+      if (!self.importParentSites.length) {
+        $body.html('<tr><td colspan="6" class="ev-empty-cell">No parent site is linked to this workspace.</td></tr>');
+        self.updateImportSelSummary();
+        return;
+      }
+
+      const items = self.getFilteredImportEvents();
+      if (!items.length) {
+        $body.html('<tr><td colspan="6" class="ev-empty-cell">No events match the current filter or search query.</td></tr>');
+        self.updateImportSelSummary();
+        return;
+      }
+
+      let html = "";
+      items.forEach(function (ev) {
+        const isDup = !!ev.already_imported;
+        const rowClass = isDup ? "is-ev-duplicate" : "is-ev-fresh";
+        const thumb = ev.image
+          ? '<img src="' + self.esc(ev.image) + '" alt="' + self.esc(ev.title) + '" class="ev-thumb">'
+          : '<div class="ev-thumb-placeholder"><i class="fi fi-rr-calendar"></i></div>';
+
+        const dtStr = ev.start_date
+          ? ev.start_date + (ev.start_time && ev.start_time !== "00:00" ? " · " + ev.start_time : "")
+          : "Date TBA";
+
+        const priceNum = Number(ev.price || 0);
+        const priceStr = priceNum > 0
+          ? "₹" + priceNum.toLocaleString("en-IN")
+          : '<span class="ev-badge ev-badge-success">Free</span>';
+
+        const matchPill = isDup
+          ? '<span class="ev-imp-match-pill is-duplicate"><span class="ev-imp-dot"></span> Duplicate · Already Imported</span>'
+          : '<span class="ev-imp-match-pill is-fresh"><span class="ev-imp-dot"></span> Fresh · New</span>';
+
+        const srcBadge = '<span class="ev-site-pill">' + self.esc(ev.source_site_domain || ev.source_site_name) + "</span>";
+        const isChecked = !!self.importSelectedKeys[ev.item_key];
+
+        html +=
+          '<tr class="' + rowClass + '">' +
+            '<td class="ev-imp-chk-col"><input type="checkbox" class="ev-imp-row-chk" value="' + self.esc(ev.item_key) + '"' + (isChecked ? " checked" : "") + "></td>" +
+            '<td><div class="ev-cell-event">' + thumb + '<div><span class="ev-cell-title">' + self.esc(ev.title) + '</span><span class="ev-cell-sub">' + self.esc(ev.category) + "</span></div></div></td>" +
+            "<td>" + srcBadge + "</td>" +
+            '<td><span class="ev-cell-title">' + self.esc(dtStr) + '</span><span class="ev-cell-sub">' + self.esc(ev.location || "Location TBA") + "</span></td>" +
+            "<td>" + priceStr + "</td>" +
+            "<td>" + matchPill + "</td>" +
+          "</tr>";
+      });
+      $body.html(html);
+      self.updateImportSelSummary();
+    },
+
+    updateImportSelSummary: function () {
+      const self = this;
+      const items = self.importEventsList || [];
+      let selTotal = 0;
+      let selFresh = 0;
+      let selDup = 0;
+
+      items.forEach(function (ev) {
+        if (ev.item_key && self.importSelectedKeys[ev.item_key]) {
+          selTotal++;
+          if (ev.already_imported) selDup++;
+          else selFresh++;
+        }
+      });
+
+      const visTotal = $(".ev-imp-row-chk").length;
+      const visChecked = $(".ev-imp-row-chk:checked").length;
+      $("#evImpSelectAll").prop("checked", visTotal > 0 && visChecked === visTotal);
+
+      $("#evImpSelSummary").text(
+        selTotal + " selected (" + selFresh + " Fresh, " + selDup + " Duplicate)"
+      );
+      $("#evWizNext2Btn").prop("disabled", selTotal === 0 || self.isImporting);
+    },
+
+    updateImportReview: function () {
+      const self = this;
+      const items = self.importEventsList || [];
+      let selFresh = 0;
+      let selDup = 0;
+
+      items.forEach(function (ev) {
+        if (ev.item_key && self.importSelectedKeys[ev.item_key]) {
+          if (ev.already_imported) selDup++;
+          else selFresh++;
+        }
+      });
+
+      const mode = $('input[name="ev_imp_mode"]:checked').val() || "skip";
+      const status = $('input[name="ev_imp_status"]:checked').val() || "keep";
+
+      $("#evImpRevFreshCount").text(selFresh + " Fresh Event" + (selFresh === 1 ? "" : "s"));
+      $("#evImpRevDupCount").text(selDup + " Duplicate Event" + (selDup === 1 ? "" : "s"));
+      $("#evImpRevDupAction").text(
+        mode === "overwrite" ? "Overwrite existing records" : "Skip duplicates safely"
+      );
+
+      let srcLabel = "All Linked Parent Sites";
+      if (self.importSourceSiteId !== "all") {
+        const match = (self.importParentSites || []).filter(function (ps) {
+          return String(ps.site_id) === String(self.importSourceSiteId);
+        })[0];
+        srcLabel = match ? (match.site_name || match.site_domain) : ("Parent #" + self.importSourceSiteId);
+      }
+      $("#evImpRevSourceText").text(srcLabel);
+
+      const statusLabels = {
+        keep: "Keep Parent Status",
+        published: "Publish Immediately",
+        draft: "Import as Draft",
+      };
+      $("#evImpRevStatusText").text(statusLabels[status] || "Keep Parent Status");
+
+      const totalSel = selFresh + selDup;
+      $("#evImpExecuteBtn").prop("disabled", totalSel === 0 || self.isImporting);
+    },
+
+    runImport: function () {
+      if (this.isImporting) return;
+      const self = this;
+      const mode = $('input[name="ev_imp_mode"]:checked').val() || "skip";
+      const importStatus = $('input[name="ev_imp_status"]:checked').val() || "keep";
+
+      const itemsPayload = [];
+      (self.importEventsList || []).forEach(function (ev) {
+        if (ev.item_key && self.importSelectedKeys[ev.item_key]) {
+          itemsPayload.push(ev.item_key);
+        }
+      });
+
+      if (!itemsPayload.length) {
+        self.notify("Select Events", "Please select at least one event in Step 2.", "warning");
+        return;
+      }
+
+      this.isImporting = true;
+      const $btn = $("#evImpExecuteBtn");
+      $btn.prop("disabled", true);
+      $("#evWizBack4Btn").prop("disabled", true);
+      $("#evImpExecuteLabel").text("Importing...");
+
+      $.ajax({
+        url: "/api/v3/events/import/",
+        method: "POST",
+        contentType: "application/json",
+        data: JSON.stringify({
+          source_site_id: self.importSourceSiteId,
+          mode: mode,
+          import_status: importStatus,
+          items: itemsPayload,
+        }),
+        dataType: "json",
+        success: function (res) {
+          self.isImporting = false;
+          $btn.prop("disabled", false);
+          $("#evWizBack4Btn").prop("disabled", false);
+          $("#evImpExecuteLabel").text("Start Import");
+
+          if (res && res.status === 200) {
+            const d = res.data || {};
+            $("#evImpResultTitle").text("Import Complete");
+            $("#evImpResultMessage").text(res.message || "Parent events processed successfully.");
+            $("#evImpResImported").text(d.imported_count || 0);
+            $("#evImpResUpdated").text(d.updated_count || 0);
+            $("#evImpResSkipped").text(d.skipped_count || 0);
+            $("#evImpResCats").text(d.categories_created || 0);
+            $("#evImpStepper .ev-wiz-step-trigger[data-step=\"4\"]").addClass("completed");
+            $("#evImpReviewCard").addClass("ev-hidden");
+            $("#evImpResultCard").removeClass("ev-hidden");
+            self.notify("Import Complete", res.message || "Parent events imported successfully.", "success");
+          } else {
+            self.notify("Import Error", (res && res.message) || "Unable to import events.", "error");
+          }
+        },
+        error: function (xhr) {
+          self.isImporting = false;
+          $btn.prop("disabled", false);
+          $("#evWizBack4Btn").prop("disabled", false);
+          $("#evImpExecuteLabel").text("Start Import");
+          const msg = (xhr.responseJSON && xhr.responseJSON.message) || "Network error during import.";
+          self.notify("Import Failed", msg, "error");
+        },
+      });
+    },
+
     bindEventsOnce: function () {
       if (this.delegatedBound) return;
       this.delegatedBound = true;
@@ -1934,6 +2333,115 @@
           self.bookingsPage = page;
           self.loadBookings();
         }
+      });
+
+      // Parent Site Events Import Wizard Events
+      $(document).on("click", "#evImpStepper .ev-wiz-step-trigger", function () {
+        const s = Number($(this).data("step"));
+        if (s >= 1 && s <= self.importMaxStep) {
+          self.goToImportStep(s);
+        }
+      });
+
+      $(document).on("change", 'input[name="ev_imp_source_site"]', function () {
+        self.importSourceSiteId = $(this).val() || "all";
+        $("#evImpSourcesGrid .ev-wiz-source-card").removeClass("is-selected");
+        $(this).closest(".ev-wiz-source-card").addClass("is-selected");
+        self.loadImportEvents(false);
+      });
+
+      $(document).on("click", "#evWizNext1Btn", function () {
+        self.goToImportStep(2);
+      });
+
+      $(document).on("click", "#evWizNext2Btn", function () {
+        self.goToImportStep(3);
+      });
+
+      $(document).on("click", "#evWizNext3Btn", function () {
+        self.goToImportStep(4);
+      });
+
+      $(document).on("click", "[data-wiz-prev]", function () {
+        const prev = Number($(this).data("wiz-prev"));
+        self.goToImportStep(prev);
+      });
+
+      $(document).on("click", "#evImpFreshTabs .ev-tab-btn", function () {
+        $("#evImpFreshTabs .ev-tab-btn").removeClass("active");
+        $(this).addClass("active");
+        self.importFreshFilter = $(this).data("fresh-filter") || "all";
+        self.renderImportTable();
+      });
+
+      $(document).on("input", "#evImpSearchInput", function () {
+        const val = $(this).val();
+        clearTimeout(self.importTimer);
+        self.importTimer = setTimeout(function () {
+          self.importSearch = val;
+          self.loadImportEvents(true);
+        }, 280);
+      });
+
+      $(document).on("click", "#evImpPickFreshBtn", function () {
+        self.importSelectedKeys = {};
+        (self.importEventsList || []).forEach(function (ev) {
+          if (!ev.already_imported && ev.item_key) {
+            self.importSelectedKeys[ev.item_key] = true;
+          }
+        });
+        self.renderImportTable();
+      });
+
+      $(document).on("click", "#evImpPickAllBtn", function () {
+        self.getFilteredImportEvents().forEach(function (ev) {
+          if (ev.item_key) {
+            self.importSelectedKeys[ev.item_key] = true;
+          }
+        });
+        self.renderImportTable();
+      });
+
+      $(document).on("click", "#evImpClearSelBtn", function () {
+        self.importSelectedKeys = {};
+        self.renderImportTable();
+      });
+
+      $(document).on("change", "#evImpSelectAll", function () {
+        const checked = $(this).is(":checked");
+        $(".ev-imp-row-chk").each(function () {
+          const k = $(this).val();
+          $(this).prop("checked", checked);
+          if (checked) self.importSelectedKeys[k] = true;
+          else delete self.importSelectedKeys[k];
+        });
+        self.updateImportSelSummary();
+      });
+
+      $(document).on("change", ".ev-imp-row-chk", function () {
+        const k = $(this).val();
+        if ($(this).is(":checked")) self.importSelectedKeys[k] = true;
+        else delete self.importSelectedKeys[k];
+        self.updateImportSelSummary();
+      });
+
+      $(document).on("change", 'input[name="ev_imp_mode"], input[name="ev_imp_status"]', function () {
+        self.syncImportChoiceCards();
+        if (self.importStep === 4) {
+          self.updateImportReview();
+        }
+      });
+
+      $(document).on("click", "#evImpRefreshBtn", function () {
+        self.loadImportEvents(false);
+      });
+
+      $(document).on("click", "#evImpExecuteBtn", function () {
+        self.runImport();
+      });
+
+      $(document).on("click", "#evImpRestartBtn", function () {
+        self.initImport();
       });
     },
   };

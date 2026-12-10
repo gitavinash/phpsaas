@@ -14,10 +14,11 @@ $isDashboardActive = ($currentUrl === '/dashboard/' || $currentUrl === '/dashboa
 
 $evStatusParam  = isset($_GET['status']) ? strtolower((string)$_GET['status']) : '';
 $typeParam      = isset($_GET['type']) ? strtolower((string)$_GET['type']) : '';
-$isEventsRoot   = (strpos($currentUrl, '/events') !== false && strpos($currentUrl, '/bookings') === false && strpos($currentUrl, '/categories') === false && strpos($currentUrl, '/add') === false && strpos($currentUrl, '/edit') === false);
+$isEventsRoot   = (strpos($currentUrl, '/events') !== false && strpos($currentUrl, '/bookings') === false && strpos($currentUrl, '/categories') === false && strpos($currentUrl, '/add') === false && strpos($currentUrl, '/edit') === false && strpos($currentUrl, '/import') === false);
 $isEventsAny    = (strpos($currentUrl, '/events') !== false);
 $isEventsAdd    = (strpos($currentUrl, '/events/add') !== false || strpos($currentUrl, '/events/edit') !== false);
 $isEventsCats   = (strpos($currentUrl, '/events/categories') !== false);
+$isEventsImport = (strpos($currentUrl, '/events/import') !== false);
 $isBookingsAny  = (strpos($currentUrl, '/events/bookings') !== false || strpos($currentUrl, '/orders') !== false);
 $isCouponAny    = (strpos($currentUrl, '/coupon') !== false);
 $isLeadsAny     = (strpos($currentUrl, '/leads') !== false);
@@ -84,6 +85,7 @@ if (!function_exists('evRenderDualSubmenu')) {
         ['href' => '/dashboard/events/?status=draft', 'icon' => 'fi fi-rr-edit', 'label' => 'Drafts & Unpublished', 'active' => ($isEventsRoot && $evStatusParam === 'draft')],
         ['href' => '/dashboard/events/add/', 'icon' => 'fi fi-rr-add', 'label' => 'Create Event', 'active' => $isEventsAdd],
         ['href' => '/dashboard/events/categories/', 'icon' => 'fi fi-rr-tags', 'label' => 'Categories', 'active' => $isEventsCats],
+        ['href' => '/dashboard/events/import/', 'icon' => 'fi fi-rr-cloud-download', 'label' => 'Import Events', 'active' => $isEventsImport],
     ]);
     ?>
 </li>
