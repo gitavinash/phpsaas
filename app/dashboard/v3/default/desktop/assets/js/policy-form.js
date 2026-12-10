@@ -95,7 +95,6 @@
 
       $("#policyFieldId").val("");
       $("#policyFieldStatus").val("1");
-      $('input[name="policy_visibility_choice"][value="1"]').prop("checked", true);
       $("#policyPublishBtnLabel").text("Publish Policy");
       $("#policyViewLiveLink").addClass("ev-hidden").attr("href", "#");
       $("#policyPermalinkLiveBtn").addClass("ev-hidden").attr("href", "#");
@@ -135,7 +134,6 @@
           $("#policyFieldTitle").val(p.title || "");
           $("#policyFieldSlug").val(p.slug || "");
           $("#policyFieldStatus").val(statusVal);
-          $('input[name="policy_visibility_choice"][value="' + statusVal + '"]').prop("checked", true);
           $("#policyPublishBtnLabel").text("Update Policy");
 
           if (p.full_slug) {
@@ -262,7 +260,6 @@
         ? String(forcedStatus)
         : String($("#policyFieldStatus").val() || "1");
       $("#policyFieldStatus").val(finalStatus);
-      $('input[name="policy_visibility_choice"][value="' + finalStatus + '"]').prop("checked", true);
 
       // Default SEO/FB/TW titles to main title if blank
       if (!$("#policyFieldMetaTitle").val().trim()) $("#policyFieldMetaTitle").val(title);
@@ -365,12 +362,6 @@
       });
       $(document).on("input.v3Policy", "#policyFieldTwTitle", function () {
         self.metaEdited.tw = ($(this).val() || "").trim() !== "";
-      });
-
-      // Visibility radio sync
-      $(document).on("change.v3Policy", 'input[name="policy_visibility_choice"]', function () {
-        $("#policyFieldStatus").val($(this).val() || "1");
-        self.updateSharePreview();
       });
 
       // Feature Image preview & removal
@@ -502,7 +493,7 @@
       // Form submit & Save as Draft
       $(document).on("submit.v3Policy", "#v3PolicyForm", function (e) {
         e.preventDefault();
-        self.submitForm();
+        self.submitForm("1");
       });
 
       $(document).on("click.v3Policy", "#policySaveDraftBtn", function (e) {

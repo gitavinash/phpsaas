@@ -190,7 +190,6 @@
 
       $("#pgFieldId").val("");
       $("#pgFieldStatus").val("1");
-      $('input[name="pg_visibility_choice"][value="1"]').prop("checked", true);
       $("#pgPublishBtnLabel").text("Publish Page");
       $("#pgViewLiveLink, #pgPermalinkLiveBtn").addClass("ev-hidden").attr("href", "#");
 
@@ -231,7 +230,6 @@
           $("#pgFieldTitle").val(title);
           $("#pgFieldSlug").val(slug);
           $("#pgFieldStatus").val(statusVal);
-          $('input[name="pg_visibility_choice"][value="' + statusVal + '"]').prop("checked", true);
           $("#pgPublishBtnLabel").text(isDuplicate ? "Publish Page" : "Update Page");
 
           if (!isDuplicate && p.full_url) {
@@ -354,7 +352,6 @@
         ? String(forcedStatus)
         : String($("#pgFieldStatus").val() || "1");
       $("#pgFieldStatus").val(finalStatus);
-      $('input[name="pg_visibility_choice"][value="' + finalStatus + '"]').prop("checked", true);
 
       if (!$("#pgFieldMetaTitle").val().trim()) $("#pgFieldMetaTitle").val(title);
       if (!$("#pgFieldFbTitle").val().trim()) $("#pgFieldFbTitle").val(title);
@@ -518,11 +515,6 @@
         self.updateSharePreview();
       });
 
-      $(document).on("change.v3Pages", 'input[name="pg_visibility_choice"]', function () {
-        $("#pgFieldStatus").val($(this).val() || "1");
-        self.updateSharePreview();
-      });
-
       // Feature / OG / TW image previews
       $(document).on("change.v3Pages", "#pgFieldImage", function () {
         const file = this.files && this.files[0];
@@ -650,7 +642,7 @@
 
       $(document).on("submit.v3Pages", "#v3PageForm", function (e) {
         e.preventDefault();
-        self.submitForm();
+        self.submitForm("1");
       });
 
       $(document).on("click.v3Pages", "#pgSaveDraftBtn", function (e) {

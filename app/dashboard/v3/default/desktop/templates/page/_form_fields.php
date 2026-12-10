@@ -253,23 +253,6 @@ $domainOrigin = defined('SITE_DOMAIN')
             </div>
         </div>
 
-        <!-- Visibility Card -->
-        <div class="ev-cms-card">
-            <div class="ev-cms-card-header">
-                <h3><i class="fi fi-rr-eye"></i> Visibility</h3>
-            </div>
-            <div class="ev-cat-radio-box" id="pgVisibilityList">
-                <label class="ev-cat-radio-item">
-                    <input type="radio" name="pg_visibility_choice" value="1" checked>
-                    <span>Active &amp; Published</span>
-                </label>
-                <label class="ev-cat-radio-item">
-                    <input type="radio" name="pg_visibility_choice" value="0">
-                    <span>Draft / Hidden</span>
-                </label>
-            </div>
-        </div>
-
         <!-- Feature Image Card -->
         <div class="ev-cms-card">
             <div class="ev-cms-card-header">

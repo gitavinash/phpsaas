@@ -1635,8 +1635,32 @@ $(document).ready(function (e) {
   }
   window.refreshDashboardKpis = refreshDashboardKpis;
 
+  function getKanbanBoardStatuses(includeHidden) {
+    const out = [];
+    $("#kanbanWidgetWrapper .kanban-column").each(function () {
+      const $col = $(this);
+      if (!includeHidden && $col.hasClass("is-board-hidden")) return;
+      const st = String($col.attr("data-status") || "").trim();
+      if (st !== "" && out.indexOf(st) === -1) out.push(st);
+    });
+    return out.length ? out : ["0", "2", "19", "3", "1"];
+  }
+
+  function applyKanbanVisibleStatuses(visibleList) {
+    if (!Array.isArray(visibleList) || !visibleList.length) return;
+    const set = visibleList.map(function (v) { return String(v); });
+    $("#kanbanWidgetWrapper .kanban-column").each(function () {
+      const st = String($(this).attr("data-status") || "");
+      $(this).toggleClass("is-board-hidden", set.indexOf(st) === -1);
+    });
+    $("#kanbanBoardsPopoverList .kanban-board-visibility-toggle").each(function () {
+      const st = String($(this).val() || "");
+      $(this).prop("checked", set.indexOf(st) !== -1);
+    });
+  }
+
   function updateKanbanCounts() {
-    const statuses = ["0", "2", "3", "9", "6", "1"];
+    const statuses = getKanbanBoardStatuses(false);
     statuses.forEach((st) => {
       const container = $(`#kanban-container-${st}`);
       if (!container.length) return;
@@ -1647,14 +1671,20 @@ $(document).ready(function (e) {
   }
 
   function checkKanbanEmptyStates() {
-    const statuses = ["0", "2", "3", "9", "6", "1"];
+    const statuses = getKanbanBoardStatuses(false);
     const labelMap = {
-      0: "new leads",
+      0: "new enquiries",
       2: "assigned",
+      19: "contacted",
       3: "follow-up",
       9: "itinerary sent",
       6: "payment requested",
       1: "confirmed",
+      26: "on hold",
+      28: "not interested",
+      17: "lost",
+      5: "duplicate",
+      16: "cancelled",
     };
     statuses.forEach((st) => {
       const container = $(`#kanban-container-${st}`);
@@ -1662,7 +1692,7 @@ $(document).ready(function (e) {
       if (container.find(".kanban-card").length === 0) {
         if (!container.find(".kanban-empty-drop-zone").length) {
           container.html(
-            `<div class="kanban-empty-drop-zone">Drop ${labelMap[st] || "leads"} here</div>`,
+            `<div class="kanban-empty-drop-zone">Drop ${labelMap[st] || "enquiries"} here</div>`,
           );
         }
       } else {
@@ -1676,9 +1706,8 @@ $(document).ready(function (e) {
     if (!$card.length) return;
 
     let st = String(targetStatus);
-    const validStatuses = ["0", "2", "3", "9", "6", "1"];
-    // Never show close / cancelled / lost leads (4, 5, 8) in kanban
-    if (!validStatuses.includes(st) || ["4", "5", "8"].includes(st)) {
+    const validStatuses = getKanbanBoardStatuses(false);
+    if (!validStatuses.includes(st)) {
       removeKanbanCardDom(leadId);
       return;
     }
@@ -1743,17 +1772,12 @@ $(document).ready(function (e) {
 
   function renderKanbanBoardGrouped(boardData, boardCounts) {
     if (!boardData) return;
-    const statuses = ["0", "2", "3", "9", "6", "1"];
+    const statuses = getKanbanBoardStatuses(true);
     statuses.forEach((st) => {
       const container = $(`#kanban-container-${st}`);
       if (!container.length) return;
       const countPill = $(`#kanban-count-${st}`);
-      const rawItems = Array.isArray(boardData[st]) ? boardData[st] : [];
-      // Explicitly filter out closed / cancelled / lost / duplicate leads (statuses 4, 5, 6, 7, 8)
-      const items = rawItems.filter((item) => {
-        const s = parseInt(item.status, 10);
-        return s !== 4 && s !== 5 && s !== 7 && s !== 8 && [0, 1, 2, 3, 6, 9].includes(s);
-      });
+      const items = Array.isArray(boardData[st]) ? boardData[st] : [];
 
       const totalCount =
         boardCounts && boardCounts[st] !== undefined
@@ -1766,15 +1790,21 @@ $(document).ready(function (e) {
 
       if (items.length === 0) {
         const labelMap = {
-          0: "new leads",
+          0: "new enquiries",
           2: "assigned",
+          19: "contacted",
           3: "follow-up",
           9: "itinerary sent",
           6: "payment requested",
           1: "confirmed",
+          26: "on hold",
+          28: "not interested",
+          17: "lost",
+          5: "duplicate",
+          16: "cancelled",
         };
         container.html(
-          `<div class="kanban-empty-drop-zone">Drop ${labelMap[st] || "leads"} here</div>`,
+          `<div class="kanban-empty-drop-zone">Drop ${labelMap[st] || "enquiries"} here</div>`,
         );
       } else {
         items.forEach((item) => {
@@ -1800,19 +1830,11 @@ $(document).ready(function (e) {
       cache: false,
       success: function (res) {
         if (!res) return;
-        let boardData = res.data || res.grouped;
-        let boardCounts = res.counts || null;
-        if (boardData && typeof boardData === "object") {
-          const cleanGrouped = { 0: [], 2: [], 3: [], 9: [], 6: [], 1: [] };
-          ["0", "2", "3", "9", "6", "1"].forEach((k) => {
-            const arr = Array.isArray(boardData[k]) ? boardData[k] : [];
-            cleanGrouped[k] = arr.filter((lead) => {
-              const s = parseInt(lead.status, 10);
-              return s !== 4 && s !== 5 && s !== 7 && s !== 8 && [0, 1, 2, 3, 6, 9].includes(s);
-            });
-          });
-          boardData = cleanGrouped;
+        if (Array.isArray(res.visible_statuses)) {
+          applyKanbanVisibleStatuses(res.visible_statuses);
         }
+        let boardData = res.data || res.grouped || {};
+        let boardCounts = res.counts || null;
         renderKanbanBoardGrouped(boardData, boardCounts);
       },
     });
@@ -1905,10 +1927,7 @@ $(document).ready(function (e) {
       success: function (res) {
         if (res && res.data && Array.isArray(res.data) && res.data.length > 0) {
           res.data.forEach((item) => {
-            const s = parseInt(item.status, 10);
-            if (s !== 4 && s !== 5 && s !== 7 && s !== 8 && [0, 1, 2, 3, 6, 9].includes(s)) {
-              container.append(renderKanbanCard(item, status));
-            }
+            container.append(renderKanbanCard(item, status));
           });
           btn.text("Load More");
         } else {
@@ -2920,58 +2939,10 @@ $(document).ready(function (e) {
       cache: false,
       success: function (res) {
         if (res && res.data) {
-          const statuses = ["0", "2", "3", "9", "6", "1"];
-          statuses.forEach((st) => {
-            const container = $(`#kanban-container-${st}`);
-            if (!container.length) return;
-            const countPill = $(`#kanban-count-${st}`);
-            const rawItems = res.data[st] || [];
-            const items = rawItems.filter((item) => {
-              const s = parseInt(item.status, 10);
-              return s !== 4 && s !== 5 && s !== 7 && s !== 8 && [0, 1, 2, 3, 6, 9].includes(s);
-            });
-
-            const totalCount =
-              res.counts && res.counts[st] !== undefined
-                ? res.counts[st]
-                : items.length;
-            countPill.text(totalCount);
-            container.empty();
-
-            if (items.length === 0) {
-              const labelMap = {
-                0: "new leads",
-                2: "assigned",
-                3: "follow-up",
-                9: "itinerary sent",
-                6: "payment requested",
-                1: "confirmed",
-              };
-              container.html(
-                `<div class="kanban-empty-drop-zone">Drop ${labelMap[st] || "leads"} here</div>`,
-              );
-            } else {
-              items.forEach((item) => {
-                const sourceTag = item.source
-                  ? `<span class="kanban-source-pill">${item.source}</span>`
-                  : "";
-                const cardHtml = `
-                  <div class="kanban-card" draggable="true" data-lead-id="${item.encoded_id}" data-status="${st}">
-                    <div class="kanban-card-head">
-                      <span class="kanban-customer-name">${item.name}</span>
-                      ${sourceTag}
-                    </div>
-                    <div class="kanban-card-subject">${item.subject}</div>
-                    <div class="kanban-card-foot">
-                      <span><i class="fi-rr-clock"></i> ${item.time}</span>
-                      <a href="leads/view/?id=${item.encoded_id}"><i class="fi-rr-eye"></i> View</a>
-                    </div>
-                  </div>
-                `;
-                container.append(cardHtml);
-              });
-            }
-          });
+          if (Array.isArray(res.visible_statuses)) {
+            applyKanbanVisibleStatuses(res.visible_statuses);
+          }
+          renderKanbanBoardGrouped(res.data, res.counts || null);
         }
       },
       error: function (err) {
@@ -3083,7 +3054,7 @@ $(document).ready(function (e) {
       }
 
       // Step 1: Instant Client-Side DOM filter on currently rendered cards
-      const statuses = ["0", "2", "3", "9", "6", "1"];
+      const statuses = getKanbanBoardStatuses(false);
       let totalClientMatches = 0;
       statuses.forEach((st) => {
         const container = $(`#kanban-container-${st}`);
@@ -3193,6 +3164,87 @@ $(document).ready(function (e) {
   );
 
   initKanbanBoard();
+
+  // Kanban Customize Status Boards Popover & Persistence
+  $(document)
+    .off("click.kanbanBoardsCfg", "#btnCustomizeKanbanBoards")
+    .on("click.kanbanBoardsCfg", "#btnCustomizeKanbanBoards", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const $pop = $("#kanbanBoardsPopover");
+      const opening = $pop.hasClass("is-hidden");
+      $pop.toggleClass("is-hidden", !opening);
+      $(this).attr("aria-expanded", opening ? "true" : "false");
+    });
+
+  $(document)
+    .off("click.kanbanBoardsDocClose")
+    .on("click.kanbanBoardsDocClose", function (e) {
+      if (!$(e.target).closest("#kanbanBoardsConfigWrap").length) {
+        $("#kanbanBoardsPopover").addClass("is-hidden");
+        $("#btnCustomizeKanbanBoards").attr("aria-expanded", "false");
+      }
+    });
+
+  $(document)
+    .off("change.kanbanBoardsCfg", ".kanban-board-visibility-toggle")
+    .on("change.kanbanBoardsCfg", ".kanban-board-visibility-toggle", function () {
+      const $allChecks = $("#kanbanBoardsPopoverList .kanban-board-visibility-toggle");
+      const picked = [];
+      $allChecks.each(function () {
+        if ($(this).is(":checked")) {
+          picked.push(parseInt($(this).val(), 10));
+        }
+      });
+
+      if (picked.length === 0) {
+        $(this).prop("checked", true);
+        if (window.Swal && typeof window.Swal.fire === "function") {
+          window.Swal.fire({
+            title: "At least one board required",
+            text: "Please keep at least one status board visible.",
+            icon: "warning",
+            timer: 1800,
+          });
+        }
+        return;
+      }
+
+      applyKanbanVisibleStatuses(picked);
+
+      $.ajax({
+        url: "/api/v3/leads/kanban-boards/",
+        type: "POST",
+        data: { visible_statuses: picked },
+        dataType: "json",
+        success: function (res) {
+          if (res && Array.isArray(res.visible_statuses)) {
+            applyKanbanVisibleStatuses(res.visible_statuses);
+          }
+          const daterange = typeof dateRangeParams !== "undefined" ? dateRangeParams : "";
+          loadDashboardKanban(daterange);
+        },
+      });
+    });
+
+  $(document)
+    .off("click.kanbanBoardsCfg", "#btnResetKanbanBoards")
+    .on("click.kanbanBoardsCfg", "#btnResetKanbanBoards", function (e) {
+      e.preventDefault();
+      $.ajax({
+        url: "/api/v3/leads/kanban-boards/",
+        type: "POST",
+        data: { action: "reset" },
+        dataType: "json",
+        success: function (res) {
+          if (res && Array.isArray(res.visible_statuses)) {
+            applyKanbanVisibleStatuses(res.visible_statuses);
+          }
+          const daterange = typeof dateRangeParams !== "undefined" ? dateRangeParams : "";
+          loadDashboardKanban(daterange);
+        },
+      });
+    });
 
   // Date picker without year
   $("body").on("focus", ".datePickerWithoutYear", function () {
