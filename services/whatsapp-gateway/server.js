@@ -801,6 +801,7 @@ class WhatsAppSession {
     this.lastSyncTime = null;
     this.hasSyncedInitial = false;
     this.reconnectAttempts = 0;
+    this.disconnectNotified = false;
     this.hasBeenLinked = isSessionLinked(this.authDir);
 
     this.chatStore = new Map();
@@ -1689,6 +1690,7 @@ class WhatsAppSession {
             device: "Aleya.in",
             connected_at: this.lastSyncTime,
           };
+          this.disconnectNotified = false;
 
           // Prevent duplicate-phone kick loops: if another active session holds the same WhatsApp number
           // for the same site (or unowned default), retire its local socket cleanly without calling sock.logout().
@@ -1776,16 +1778,19 @@ class WhatsAppSession {
             const closeReason = isConnectionReplaced
               ? "Session replaced by another active connection for this WhatsApp number"
               : (isFatalAuthError ? (errMsg || `Authentication rejected (code ${statusCode})`) : "Device was logged out or unlinked from WhatsApp");
-            this.notify({
-              event: "device_disconnected",
-              session_id: this.sessionId,
-              site_id: this.siteId,
-              phone: oldPhone,
-              name: oldName,
-              status_code: statusCode || 401,
-              reason: closeReason,
-              is_logged_out: isLoggedOut,
-            }).catch(() => {});
+            if (!this.disconnectNotified) {
+              this.disconnectNotified = true;
+              this.notify({
+                event: "device_disconnected",
+                session_id: this.sessionId,
+                site_id: this.siteId,
+                phone: oldPhone,
+                name: oldName,
+                status_code: statusCode || 401,
+                reason: closeReason,
+                is_logged_out: isLoggedOut,
+              }).catch(() => {});
+            }
             try {
               fs.rmSync(this.authDir, { recursive: true, force: true });
             } catch (e) {}
@@ -1811,17 +1816,20 @@ class WhatsAppSession {
                 ["Status", "Maintaining 60s background retry heartbeat. Session preserved."],
               ], COLOR.YELLOW);
 
-              // Notify CRM webhook and site admin email that device is disconnected
-              this.notify({
-                event: "device_disconnected",
-                session_id: this.sessionId,
-                site_id: this.siteId,
-                phone: userPhone,
-                name: userName,
-                status_code: statusCode || 428,
-                reason: errMsg || `Connection dropped with code ${statusCode || 428}`,
-                reconnect_paused: false,
-              }).catch(() => {});
+              // Notify CRM webhook and site admin email that device is disconnected (at most once per disconnect episode)
+              if (!this.disconnectNotified) {
+                this.disconnectNotified = true;
+                this.notify({
+                  event: "device_disconnected",
+                  session_id: this.sessionId,
+                  site_id: this.siteId,
+                  phone: userPhone,
+                  name: userName,
+                  status_code: statusCode || 428,
+                  reason: errMsg || `Connection dropped with code ${statusCode || 428}`,
+                  reconnect_paused: false,
+                }).catch(() => {});
+              }
             }
 
             if (isRestartRequired || this.reconnectAttempts < 5) {
@@ -2163,16 +2171,19 @@ class WhatsAppSession {
 
     const oldPhone = this.connectedUser?.phone || null;
     const oldName = this.connectedUser?.name || null;
-    this.notify({
-      event: "device_disconnected",
-      session_id: this.sessionId,
-      site_id: this.siteId,
-      phone: oldPhone,
-      name: oldName,
-      status_code: 200,
-      reason: "Manual logout from CRM",
-      is_logged_out: true,
-    }).catch(() => {});
+    if (!this.disconnectNotified) {
+      this.disconnectNotified = true;
+      this.notify({
+        event: "device_disconnected",
+        session_id: this.sessionId,
+        site_id: this.siteId,
+        phone: oldPhone,
+        name: oldName,
+        status_code: 200,
+        reason: "Manual logout from CRM",
+        is_logged_out: true,
+      }).catch(() => {});
+    }
 
     this.connectionStatus = "disconnected";
     this.connectedUser = null;

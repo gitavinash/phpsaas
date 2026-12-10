@@ -204,8 +204,9 @@ try {
                 mysqli_query($connection, "INSERT INTO " . TABLE_PREFIX . "site_configuration (site_configuration_site_id, site_configuration_key, site_configuration_value, site_configuration_status) VALUES ({$siteId}, 'whatsapp_web_pushname', '{$escName}', 1) ON DUPLICATE KEY UPDATE site_configuration_value = '{$escName}', site_configuration_status = 1");
             }
 
-            // Clear any previous disconnection alert now that device is successfully connected
+            // Clear any previous disconnection alert and email dedupe marker now that device is successfully connected
             mysqli_query($connection, "DELETE FROM " . TABLE_PREFIX . "site_configuration WHERE site_configuration_site_id = {$siteId} AND site_configuration_key = 'whatsapp_disconnect_alert'");
+            clearWhatsAppDisconnectionAlertState($connection, $siteId, $sessionId, $phone);
 
             echo json_encode(['status' => 'success', 'msg' => 'Device connection recorded.']);
             exit;

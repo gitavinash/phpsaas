@@ -315,7 +315,9 @@ if ($action === 'get_devices' || $action === 'devices') {
                                                   device_last_sync = '{$sync}'
                                               WHERE device_site_id = {$siteId} AND device_session_id = '{$escSess}'");
 
-                    if (($prevDev['device_status'] ?? '') === 'connected' && $stat === 'disconnected') {
+                    if ($stat === 'connected') {
+                        clearWhatsAppDisconnectionAlertState($connection, $siteId, $sess, !empty($rawPhone) ? $rawPhone : ($prevDev['device_phone'] ?? ''));
+                    } elseif (($prevDev['device_status'] ?? '') === 'connected' && $stat === 'disconnected') {
                         handleWhatsAppDeviceDisconnection(
                             $connection,
                             $siteId,
@@ -880,6 +882,7 @@ if ($action === 'check_status' || $action === 'status') {
                                           device_status = 'connected',
                                           device_last_sync = '{$now}'
                                       WHERE device_id = {$targetDev['device_id']} AND device_site_id = {$siteId}");
+            clearWhatsAppDisconnectionAlertState($connection, $siteId, $sessionId, (string)$userPhone);
         } elseif ($gwStatus !== null && ($targetDev['device_status'] ?? '') === 'connected') {
             handleWhatsAppDeviceDisconnection(
                 $connection,
@@ -1007,6 +1010,7 @@ if ($action === 'check_status' || $action === 'status') {
         saveWaWebConfig($connection, $siteId, 'whatsapp_web_status', 'connected');
         saveWaWebConfig($connection, $siteId, 'whatsapp_web_last_sync', $now);
         ensureFirstDeviceIsDefault($connection, $siteId, $escSession);
+        clearWhatsAppDisconnectionAlertState($connection, $siteId, $sessionId, (string)$userPhone);
 
         $chkIsDef = mysqli_query($connection, "SELECT device_id FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} AND device_session_id = '{$escSession}' AND device_is_default = 1 LIMIT 1");
         $isDefDev = ($chkIsDef && mysqli_num_rows($chkIsDef) > 0);
@@ -1083,6 +1087,7 @@ if ($action === 'disconnect' || $action === 'delete_device') {
             $discMeta = mysqli_fetch_assoc($devMetaQ);
         }
     }
+    $discSessionId = trim((string)($discMeta['device_session_id'] ?? $sessionId));
     $discPhone = trim((string)($discMeta['device_phone'] ?? ''));
     $discName  = trim((string)($discMeta['device_name'] ?? ''));
     $discAgent = trim((string)($discMeta['assigned_user_name'] ?? ($discMeta['user_username'] ?? '')));
@@ -1091,8 +1096,6 @@ if ($action === 'disconnect' || $action === 'delete_device') {
     } elseif (!empty($discAgent) && !empty($discName) && strcasecmp($discAgent, $discName) !== 0) {
         $discName = "{$discName} ({$discAgent})";
     }
-
-    @callWaGateway($configs['whatsapp_web_gateway_url'] ?? '', 'logout?session_id=' . urlencode($sessionId));
 
     if ($devId > 0) {
         mysqli_query($connection, "DELETE FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} AND device_id = {$devId}");
@@ -1123,10 +1126,13 @@ if ($action === 'disconnect' || $action === 'delete_device') {
     // Clear any previous disconnect alert on intentional manual disconnect
     mysqli_query($connection, "DELETE FROM " . TABLE_PREFIX . "site_configuration WHERE site_configuration_site_id = {$siteId} AND site_configuration_key = 'whatsapp_disconnect_alert'");
 
-    // Send email alert to site admin with Name, WhatsApp number, and time of disconnect
+    // Send single email alert to site admin BEFORE notifying gateway logout so enriched agent Name is preserved
+    // and gateway logout webhook cannot send a duplicate email.
     if (!empty($discPhone)) {
-        sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $discPhone, 'Disconnected from CRM dashboard', 0, $remCount, $discName, date('Y-m-d H:i:s'));
+        sendWhatsAppDisconnectionEmail($connection, $siteId, $discSessionId, $discPhone, 'Disconnected from CRM dashboard', 0, $remCount, $discName, date('Y-m-d H:i:s'));
     }
+
+    @callWaGateway($configs['whatsapp_web_gateway_url'] ?? '', 'logout?session_id=' . urlencode($sessionId));
 
     echo json_encode([
         'status' => 'success',

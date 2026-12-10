@@ -957,6 +957,183 @@ function dispatchWhatsAppAlertEmail($connection, int $siteId, string $toEmail, s
  * @param string $disconnectedAt
  * @return array|null
  */
+/**
+ * Builds normalized deduplication keys for a WhatsApp session/phone so mismatches in session_id
+ * prefixes (e.g. `device_1` vs `site_53_device_1`) or deleted DB rows still map to the same alert state.
+ *
+ * @param string $canonicalSession
+ * @param string $rawSession
+ * @param string $phone
+ * @return array<int, string>
+ */
+function getWhatsAppDisconnectThrottleKeys(string $canonicalSession, string $rawSession = '', string $phone = ''): array
+{
+    $keys = [];
+    foreach ([$canonicalSession, $rawSession] as $sessCandidate) {
+        $sessCandidate = trim($sessCandidate);
+        if ($sessCandidate === '') {
+            continue;
+        }
+        $keys[] = $sessCandidate;
+        $keys[] = 'sess:' . $sessCandidate;
+        $rawSuffix = preg_replace('/^site_\d+_/', '', $sessCandidate);
+        if ($rawSuffix !== '') {
+            $keys[] = 'sess_raw:' . $rawSuffix;
+        }
+    }
+
+    $cleanPhone = preg_replace('/[^0-9]/', '', trim($phone));
+    if (strlen($cleanPhone) >= 8) {
+        $keys[] = 'phone:' . $cleanPhone;
+        if (strlen($cleanPhone) >= 10) {
+            $keys[] = 'phone10:' . substr($cleanPhone, -10);
+        }
+    }
+
+    $keys = array_values(array_unique(array_filter($keys, static function ($k) {
+        return $k !== '';
+    })));
+
+    return !empty($keys) ? $keys : ['default'];
+}
+
+/**
+ * Reads the persisted per-device disconnect alert state map for a site.
+ *
+ * @param mysqli $connection
+ * @param int $siteId
+ * @return array<string, int>
+ */
+function readWhatsAppDisconnectThrottleMap($connection, int $siteId): array
+{
+    if (!$connection || $siteId <= 0) {
+        return [];
+    }
+    $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
+    $throttleMap = [];
+    $throtQ = mysqli_query($connection, "SELECT site_configuration_value FROM {$prefix}site_configuration 
+        WHERE site_configuration_site_id = {$siteId} AND site_configuration_key = 'whatsapp_disconnect_last_email_time' LIMIT 1");
+    if ($throtQ && $tr = mysqli_fetch_assoc($throtQ)) {
+        $rawVal = trim((string)($tr['site_configuration_value'] ?? ''));
+        $decoded = json_decode($rawVal, true);
+        if (is_array($decoded)) {
+            $throttleMap = $decoded;
+        } elseif (is_numeric($rawVal) && (int)$rawVal > 0) {
+            $throttleMap['default'] = (int)$rawVal;
+        }
+    }
+    return $throttleMap;
+}
+
+/**
+ * Writes the per-device disconnect alert state map back to isw_site_configuration.
+ *
+ * @param mysqli $connection
+ * @param int $siteId
+ * @param array<string, mixed> $throttleMap
+ * @return void
+ */
+function writeWhatsAppDisconnectThrottleMap($connection, int $siteId, array $throttleMap): void
+{
+    if (!$connection || $siteId <= 0) {
+        return;
+    }
+    $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
+    $currentTime = time();
+    // Prune corrupted or very stale entries older than 30 days
+    foreach ($throttleMap as $k => $ts) {
+        if (!is_numeric($ts) || ($currentTime - (int)$ts) > 2592000) {
+            unset($throttleMap[$k]);
+        }
+    }
+    $escThrottleJson = mysqli_real_escape_string($connection, json_encode($throttleMap));
+    mysqli_query($connection, "INSERT INTO {$prefix}site_configuration 
+        (site_configuration_site_id, site_configuration_key, site_configuration_value, site_configuration_status)
+        VALUES ({$siteId}, 'whatsapp_disconnect_last_email_time', '{$escThrottleJson}', 1)
+        ON DUPLICATE KEY UPDATE site_configuration_value = '{$escThrottleJson}', site_configuration_status = 1");
+}
+
+/**
+ * Acquires the short-lived per-site MySQL mutex used around disconnect alert state reads/writes.
+ *
+ * @param mysqli $connection
+ * @param int $siteId
+ * @return string|null Lock name if acquired, null otherwise
+ */
+function acquireWhatsAppDisconnectAlertLock($connection, int $siteId): ?string
+{
+    if (!$connection || $siteId <= 0) {
+        return null;
+    }
+    $lockName = "wa_disc_alert_{$siteId}";
+    $escLock = mysqli_real_escape_string($connection, $lockName);
+    $res = @mysqli_query($connection, "SELECT GET_LOCK('{$escLock}', 5) AS acquired");
+    if ($res && ($row = mysqli_fetch_assoc($res)) && (int)($row['acquired'] ?? 0) === 1) {
+        return $lockName;
+    }
+    return null;
+}
+
+/**
+ * Releases a previously acquired per-site disconnect alert MySQL mutex.
+ *
+ * @param mysqli $connection
+ * @param string|null $lockName
+ * @return void
+ */
+function releaseWhatsAppDisconnectAlertLock($connection, ?string $lockName): void
+{
+    if (!$connection || empty($lockName)) {
+        return;
+    }
+    $escLock = mysqli_real_escape_string($connection, $lockName);
+    @mysqli_query($connection, "DO RELEASE_LOCK('{$escLock}')");
+}
+
+/**
+ * Clears the disconnect email suppression marker for a WhatsApp device when it connects/reconnects,
+ * allowing a fresh single email alert if the device disconnects again later.
+ *
+ * @param mysqli $connection
+ * @param int $siteId
+ * @param string $sessionId
+ * @param string $phone
+ * @return void
+ */
+function clearWhatsAppDisconnectionAlertState($connection, int $siteId, string $sessionId, string $phone = ''): void
+{
+    if (!$connection || $siteId <= 0) {
+        return;
+    }
+    $devRow = lookupWhatsAppDeviceMeta($connection, $siteId, $sessionId, $phone);
+    $canonicalSession = ($devRow && !empty($devRow['device_session_id'])) ? trim((string)$devRow['device_session_id']) : trim($sessionId);
+    $resolvedPhone = trim($phone);
+    if ($resolvedPhone === '' && $devRow && !empty($devRow['device_phone'])) {
+        $resolvedPhone = trim((string)$devRow['device_phone']);
+    }
+
+    $keysToClear = getWhatsAppDisconnectThrottleKeys($canonicalSession, $sessionId, $resolvedPhone);
+    $lockName = acquireWhatsAppDisconnectAlertLock($connection, $siteId);
+    try {
+        $throttleMap = readWhatsAppDisconnectThrottleMap($connection, $siteId);
+        if (empty($throttleMap)) {
+            return;
+        }
+        $changed = false;
+        foreach ($keysToClear as $k) {
+            if (array_key_exists($k, $throttleMap)) {
+                unset($throttleMap[$k]);
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            writeWhatsAppDisconnectThrottleMap($connection, $siteId, $throttleMap);
+        }
+    } finally {
+        releaseWhatsAppDisconnectAlertLock($connection, $lockName);
+    }
+}
+
 function buildWhatsAppDisconnectionEmailPayload($connection, int $siteId, string $sessionId, string $phone = '', string $reason = '', int $statusCode = 0, int $remCount = 0, string $deviceName = '', string $disconnectedAt = ''): ?array
 {
     if (!$connection || $siteId <= 0) {
@@ -966,30 +1143,15 @@ function buildWhatsAppDisconnectionEmailPayload($connection, int $siteId, string
     $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
     applyWhatsAppSiteTimezone($connection, $siteId);
 
-    // Resolve device metadata early so canonical session_id can be used as throttle key
+    // Resolve device metadata & phone early so canonical session/phone keys are checked consistently
     $devRow = lookupWhatsAppDeviceMeta($connection, $siteId, $sessionId, $phone);
     $canonicalSession = ($devRow && !empty($devRow['device_session_id'])) ? trim((string)$devRow['device_session_id']) : trim($sessionId);
-
-    // 1. Per-device throttling check: max 1 email per 30 minutes (1800 seconds) per WhatsApp session/number
-    $throttleKey = $canonicalSession !== '' ? $canonicalSession : (trim($phone) !== '' ? trim($phone) : 'default');
-    $throttleMap = [];
-    $throtQ = mysqli_query($connection, "SELECT site_configuration_value FROM {$prefix}site_configuration 
-        WHERE site_configuration_site_id = {$siteId} AND site_configuration_key = 'whatsapp_disconnect_last_email_time' LIMIT 1");
-    if ($throtQ && $tr = mysqli_fetch_assoc($throtQ)) {
-        $rawVal = trim((string)($tr['site_configuration_value'] ?? ''));
-        $decoded = json_decode($rawVal, true);
-        if (is_array($decoded)) {
-            $throttleMap = $decoded;
-        } elseif (is_numeric($rawVal) && (int)$rawVal > 0 && $throttleKey === 'default') {
-            $throttleMap[$throttleKey] = (int)$rawVal;
-        }
-    }
-    $lastSent = (int)($throttleMap[$throttleKey] ?? 0);
-    if ($lastSent > 0 && (time() - $lastSent) < 1800) {
-        return null;
+    $earlyPhone = trim($phone);
+    if ($earlyPhone === '' && $devRow && !empty($devRow['device_phone'])) {
+        $earlyPhone = trim((string)$devRow['device_phone']);
     }
 
-    // 2. Fetch site configurations for candidate emails and fallback WhatsApp metadata
+    // 1. Fetch site configurations for candidate emails and fallback WhatsApp metadata
     $cfgQ = mysqli_query($connection, "SELECT site_configuration_key, site_configuration_value 
         FROM {$prefix}site_configuration 
         WHERE site_configuration_site_id = {$siteId} 
@@ -1007,20 +1169,28 @@ function buildWhatsAppDisconnectionEmailPayload($connection, int $siteId, string
         }
     }
 
+    $resolvedPhone = $earlyPhone;
+    if (empty($resolvedPhone) && !empty($siteCfg['whatsapp_web_phone'])) {
+        $resolvedPhone = trim((string)$siteCfg['whatsapp_web_phone']);
+    }
+
+    // 2. Single-alert-per-disconnect check: once alerted for this disconnect episode, do not re-alert until reconnected
+    $throttleKey = $canonicalSession !== '' ? $canonicalSession : ($resolvedPhone !== '' ? $resolvedPhone : 'default');
+    $throttleKeys = getWhatsAppDisconnectThrottleKeys($canonicalSession, $sessionId, $resolvedPhone);
+    $throttleMap = readWhatsAppDisconnectThrottleMap($connection, $siteId);
+    foreach ($throttleKeys as $k) {
+        $lastSent = (int)($throttleMap[$k] ?? 0);
+        if ($lastSent > 0) {
+            return null;
+        }
+    }
+
     $primaryAdminEmail = resolveSiteAdminAlertEmail($connection, $siteId, $siteCfg);
     if (empty($primaryAdminEmail)) {
         return null;
     }
 
     // 3. Resolve WhatsApp Name, Number, and Disconnect Time
-    $resolvedPhone = trim($phone);
-    if (empty($resolvedPhone) && $devRow && !empty($devRow['device_phone'])) {
-        $resolvedPhone = trim((string)$devRow['device_phone']);
-    }
-    if (empty($resolvedPhone) && !empty($siteCfg['whatsapp_web_phone'])) {
-        $resolvedPhone = trim((string)$siteCfg['whatsapp_web_phone']);
-    }
-
     $resolvedName = trim($deviceName);
     if (empty($resolvedName) && $devRow) {
         $waProfileName = trim((string)($devRow['device_name'] ?? ''));
@@ -1116,7 +1286,7 @@ function buildWhatsAppDisconnectionEmailPayload($connection, int $siteId, string
             </div>
 
             <p style='color: #64748b; font-size: 12px; margin-bottom: 0;'>
-                Note: This automated alert is throttled per WhatsApp number to at most 1 email every 30 minutes. Please log in to your CRM dashboard to scan the QR code and re-establish the connection.
+                Note: Only a single alert email is sent when this WhatsApp number disconnects. Please log in to your CRM dashboard to scan the QR code and re-establish the connection.
             </p>
         </div>
         <div style='background-color: #f1f5f9; padding: 14px 24px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0;'>
@@ -1143,13 +1313,16 @@ function buildWhatsAppDisconnectionEmailPayload($connection, int $siteId, string
         'html'            => $htmlContent,
         'alt_body'        => $altBody,
         'throttle_key'    => $throttleKey,
+        'throttle_keys'   => $throttleKeys,
         'throttle_map'    => $throttleMap
     ];
 }
 
 /**
- * Sends a throttled email notification to the site administrator when a WhatsApp connection drops.
- * Throttled per device/session to at most 1 alert per 30 minutes (1800s) to prevent spamming admin inbox during reconnection retries.
+ * Sends a single email notification to the site administrator when a WhatsApp connection drops.
+ * Uses a short-lived MySQL mutex and optimistic claim across session + phone keys so concurrent
+ * triggers (e.g. manual logout + async gateway webhook, or multiple close retries) send at most
+ * 1 email per disconnect episode until the device reconnects.
  *
  * @param mysqli $connection
  * @param int $siteId
@@ -1165,19 +1338,39 @@ function buildWhatsAppDisconnectionEmailPayload($connection, int $siteId, string
 function sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $phone = '', $reason = '', $statusCode = 0, $remCount = 0, $deviceName = '', $disconnectedAt = '')
 {
     $siteId = (int)$siteId;
-    $payload = buildWhatsAppDisconnectionEmailPayload(
-        $connection,
-        $siteId,
-        (string)$sessionId,
-        (string)$phone,
-        (string)$reason,
-        (int)$statusCode,
-        (int)$remCount,
-        (string)$deviceName,
-        (string)$disconnectedAt
-    );
-    if (!$payload) {
+    if (!$connection || $siteId <= 0) {
         return false;
+    }
+
+    $payload = null;
+    $claimTime = time();
+    $lockName = acquireWhatsAppDisconnectAlertLock($connection, $siteId);
+    try {
+        $payload = buildWhatsAppDisconnectionEmailPayload(
+            $connection,
+            $siteId,
+            (string)$sessionId,
+            (string)$phone,
+            (string)$reason,
+            (int)$statusCode,
+            (int)$remCount,
+            (string)$deviceName,
+            (string)$disconnectedAt
+        );
+        if (!$payload) {
+            return false;
+        }
+
+        // Optimistically claim all normalized session & phone keys before slow SMTP I/O
+        // so any concurrent trigger sees the claim immediately.
+        $throttleMap = $payload['throttle_map'];
+        $throttleKeys = $payload['throttle_keys'] ?? [$payload['throttle_key']];
+        foreach ($throttleKeys as $k) {
+            $throttleMap[$k] = $claimTime;
+        }
+        writeWhatsAppDisconnectThrottleMap($connection, $siteId, $throttleMap);
+    } finally {
+        releaseWhatsAppDisconnectAlertLock($connection, $lockName);
     }
 
     $mailDispatched = dispatchWhatsAppAlertEmail(
@@ -1191,22 +1384,24 @@ function sendWhatsAppDisconnectionEmail($connection, $siteId, $sessionId, $phone
         $payload['site_name']
     );
 
-    if ($mailDispatched) {
-        $prefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
-        $currentTime = time();
-        $throttleMap = $payload['throttle_map'];
-        $throttleMap[$payload['throttle_key']] = $currentTime;
-        // Prune stale throttle entries older than 24 hours
-        foreach ($throttleMap as $k => $ts) {
-            if (!is_numeric($ts) || ($currentTime - (int)$ts) > 86400) {
-                unset($throttleMap[$k]);
+    if (!$mailDispatched) {
+        // Release our optimistic claim on transient SMTP failure so a later legitimate attempt can retry
+        $rollbackLock = acquireWhatsAppDisconnectAlertLock($connection, $siteId);
+        try {
+            $currentMap = readWhatsAppDisconnectThrottleMap($connection, $siteId);
+            $changed = false;
+            foreach ($payload['throttle_keys'] ?? [$payload['throttle_key']] as $k) {
+                if (isset($currentMap[$k]) && (int)$currentMap[$k] === $claimTime) {
+                    unset($currentMap[$k]);
+                    $changed = true;
+                }
             }
+            if ($changed) {
+                writeWhatsAppDisconnectThrottleMap($connection, $siteId, $currentMap);
+            }
+        } finally {
+            releaseWhatsAppDisconnectAlertLock($connection, $rollbackLock);
         }
-        $escThrottleJson = mysqli_real_escape_string($connection, json_encode($throttleMap));
-        mysqli_query($connection, "INSERT INTO {$prefix}site_configuration 
-            (site_configuration_site_id, site_configuration_key, site_configuration_value, site_configuration_status)
-            VALUES ({$siteId}, 'whatsapp_disconnect_last_email_time', '{$escThrottleJson}', 1)
-            ON DUPLICATE KEY UPDATE site_configuration_value = '{$escThrottleJson}'");
     }
 
     return $mailDispatched;
