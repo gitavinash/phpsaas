@@ -2819,6 +2819,9 @@ app.post("/send-message", async (req, res) => {
     return res.status(400).json({ status: "error", message: "Missing recipient (to) or message content" });
   }
 
+  // Set when the number lookup explicitly says the recipient is not on WhatsApp.
+  let lookupSaysMissing = false;
+
   try {
     let cleanNumber = String(to).replace(/[^0-9]/g, "");
     if (cleanNumber.startsWith("0")) {
@@ -2838,14 +2841,33 @@ app.post("/send-message", async (req, res) => {
     s.recentOutgoingMap.set(outPhone, Date.now());
 
     let targetJid = `${cleanNumber}@s.whatsapp.net`;
+    // LID to fall back to when WhatsApp rejects the phone-number JID (Baileys v7 "bad-request").
+    let lidTargetJid = null;
+
+    // The CRM sometimes stores a privacy LID as the chat "phone" (from incoming LID messages).
+    // Sending to "<lid>@s.whatsapp.net" is rejected, so address the real number / LID instead.
+    const knownPnForLid = s.lidPhoneMap.get(`${cleanNumber}@lid`);
+    if (typeof knownPnForLid === "string" && knownPnForLid) {
+      lidTargetJid = `${cleanNumber}@lid`;
+      const pnDigits = knownPnForLid.replace(/[^0-9]/g, "");
+      if (pnDigits.length >= 8 && pnDigits !== cleanNumber) {
+        targetJid = `${pnDigits}@s.whatsapp.net`;
+      }
+    }
+
     try {
       if (typeof s.sock.onWhatsApp === "function") {
-        const results = await s.sock.onWhatsApp(cleanNumber);
+        const lookupNumber = targetJid.split("@")[0];
+        const results = await s.sock.onWhatsApp(lookupNumber);
+        if (Array.isArray(results) && !lidTargetJid && (results.length === 0 || results[0].exists === false)) {
+          lookupSaysMissing = true;
+        }
         if (results && results.length > 0 && results[0].exists && results[0].jid) {
           if (!results[0].jid.endsWith("@lid")) {
             targetJid = results[0].jid;
           }
           if (results[0].lid) {
+            if (!lidTargetJid) lidTargetJid = jidNormalizedUser(results[0].lid);
             const normLid = jidNormalizedUser(results[0].lid);
             const lidDec = jidDecode(normLid);
             s.lidPhoneMap.set(normLid, outPhone);
@@ -2872,6 +2894,7 @@ app.post("/send-message", async (req, res) => {
         const mappedLid = await s.sock.signalRepository.lidMapping.getLIDForPN(normTarget);
         if (mappedLid) {
           const normLid = jidNormalizedUser(mappedLid);
+          if (!lidTargetJid) lidTargetJid = normLid;
           const lidDec = jidDecode(normLid);
           s.lidPhoneMap.set(normLid, outPhone);
           s.lidPhoneMap.set(mappedLid, outPhone);
@@ -2978,11 +3001,25 @@ app.post("/send-message", async (req, res) => {
       sendContent = { text: message || "" };
     }
 
-    const sent = await s.sock.sendMessage(targetJid, sendContent);
+    const isBadRequest = (e) => e?.data === 400 || /bad-request/i.test(String(e?.message || ""));
+    let sentJid = targetJid;
+    let sent;
+    try {
+      sent = await s.sock.sendMessage(targetJid, sendContent);
+    } catch (firstErr) {
+      if (!isBadRequest(firstErr) || !lidTargetJid || lidTargetJid === targetJid) {
+        throw firstErr;
+      }
+      // WhatsApp rejected the phone-number JID while fetching encryption sessions;
+      // contacts migrated to LID addressing often only accept the LID.
+      console.warn(`[WhatsApp Gateway:${s.sessionId}] Send to ${targetJid} rejected (bad-request); retrying via ${lidTargetJid}`);
+      sent = await s.sock.sendMessage(lidTargetJid, sendContent);
+      sentJid = lidTargetJid;
+    }
 
     if (docFollowUp) {
       try {
-        await s.sock.sendMessage(targetJid, { text: docFollowUp });
+        await s.sock.sendMessage(sentJid, { text: docFollowUp });
       } catch (fErr) {}
     }
 
@@ -3012,6 +3049,7 @@ app.post("/send-message", async (req, res) => {
       s.messageStore.set(`${targetJid}:${msgId}`, msgPayload);
       s.messageStore.set(`${normJid}:${msgId}`, msgPayload);
       s.messageStore.set(`${cleanNumber}:${msgId}`, msgPayload);
+      if (sentJid !== targetJid) s.messageStore.set(`${sentJid}:${msgId}`, msgPayload);
       if (s.messageStore.size > 3000) {
         const firstK = s.messageStore.keys().next().value;
         s.messageStore.delete(firstK);
@@ -3047,7 +3085,15 @@ app.post("/send-message", async (req, res) => {
     });
   } catch (err) {
     console.error(`[WhatsApp Gateway:${s.sessionId}] Failed to send message:`, err);
-    res.status(500).json({ status: "error", message: err.message || "Failed to send message via WhatsApp." });
+    const badRequest = err?.data === 400 || /bad-request/i.test(String(err?.message || ""));
+    const toLabel = "+" + String(to).replace(/[^0-9]/g, "");
+    let friendly = err.message || "Failed to send message via WhatsApp.";
+    if (badRequest) {
+      friendly = lookupSaysMissing
+        ? `The number ${toLabel} is not registered on WhatsApp. Please check the number.`
+        : `WhatsApp rejected the recipient ${toLabel}. Check that the number is correct and on WhatsApp; if it is, ask the customer to send you a message first and then retry.`;
+    }
+    res.status(badRequest ? 400 : 500).json({ status: "error", message: friendly });
   }
 });
 
