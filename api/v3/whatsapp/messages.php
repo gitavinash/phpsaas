@@ -679,6 +679,19 @@ if ($method === 'GET') {
 // 2. POST: Send Outgoing Message from CRM
 // --------------------------------------------------------------------------
 if ($method === 'POST') {
+    // Upload exceeded post_max_size: PHP silently drops $_POST and $_FILES.
+    if (empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0
+        && stripos($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') !== false) {
+        http_response_code(413);
+        echo json_encode(['status' => 'error', 'msg' => 'Attachment is too large (server limit ' . ini_get('post_max_size') . ').']);
+        exit;
+    }
+    if (!empty($_FILES['media']) && ($_FILES['media']['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK && ($_FILES['media']['error'] ?? 0) !== UPLOAD_ERR_NO_FILE) {
+        http_response_code(413);
+        echo json_encode(['status' => 'error', 'msg' => 'Attachment upload failed (server limit ' . ini_get('upload_max_filesize') . ').']);
+        exit;
+    }
+
     $rawInput = file_get_contents('php://input');
     $jsonData = json_decode($rawInput, true) ?? [];
     $data = !empty($_POST) ? $_POST : $jsonData;
@@ -995,6 +1008,7 @@ if ($method === 'POST') {
 
     $targetGwEndpoint = rtrim($gwUrl, '/') . '/send-message';
     $gwRawRes = false;
+    @set_time_limit(90); // longer than the gateway timeouts below, so PHP never aborts mid-dispatch
 
     if (function_exists('curl_init')) {
         $ch = curl_init();
@@ -1002,7 +1016,9 @@ if ($method === 'POST') {
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+        // Gateway may wait ~5s for a session reconnect, then look up the number and
+        // upload media (PDF itineraries); 8s was too short and reported false failures.
+        curl_setopt($ch, CURLOPT_TIMEOUT, !empty($mediaUrl) ? 45 : 20);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
         curl_setopt($ch, CURLOPT_HTTPHEADER, [
             'Content-Type: application/json',
@@ -1018,7 +1034,7 @@ if ($method === 'POST') {
                 'method'        => 'POST',
                 'header'        => "Content-Type: application/json\r\n",
                 'content'       => $payload,
-                'timeout'       => 8,
+                'timeout'       => !empty($mediaUrl) ? 45 : 20,
                 'ignore_errors' => true
             ]
         ];

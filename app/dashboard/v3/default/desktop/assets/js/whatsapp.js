@@ -2172,10 +2172,23 @@
         }
       };
 
-      ajaxOptions.error = function () {
+      ajaxOptions.error = function (xhr) {
         self.isSending = false;
         $btn.prop("disabled", false).find("i").attr("class", "fi fi-rr-paper-plane");
-        self.showAlert("Network error sending WhatsApp message.", "Connection Error", "error");
+
+        // The API returns 4xx with a JSON body explaining the failure
+        // (device disconnected, gateway timeout, file too large, ...). Surface it.
+        let serverMsg = xhr && xhr.responseJSON && xhr.responseJSON.msg;
+        if (!serverMsg && xhr && xhr.status === 413) {
+          serverMsg = "The attached file is too large to upload.";
+        }
+        if (serverMsg) {
+          self.showAlert(serverMsg, "Message Error", "error");
+          // The message row is saved (as failed) before dispatch; refresh so it shows.
+          if (self.activeChatId) self.loadMessages(self.activeChatId, true);
+        } else {
+          self.showAlert("Network error sending WhatsApp message.", "Connection Error", "error");
+        }
       };
 
       $.ajax(ajaxOptions);
