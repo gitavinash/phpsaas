@@ -2320,6 +2320,11 @@ if (!empty($cleanOverview)) {
                     </div>
 
                     <div class="box">
+                        <p>No. of Persons</p>
+                        <p><strong><?php echo htmlspecialchars($paxSummaryText); ?></strong></p>
+                    </div>
+
+                    <div class="box">
                         <p>Theme / Style</p>
                         <p><strong><?php echo htmlspecialchars(cleanProposalLabel($pkgTheme)); ?></strong></p>
                     </div>

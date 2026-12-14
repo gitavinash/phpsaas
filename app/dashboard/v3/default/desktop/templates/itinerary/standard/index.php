@@ -837,17 +837,17 @@ $checkTransitOrTripEnd = function ($d, $idx, $total, $title, $overview) {
             margin: 8px auto 0 auto;
         }
 
-        /* Segmented Ledger Grid (Duration, Location, Theme, Stay) */
+        /* Segmented Ledger Grid (Duration, Location, Travelers, Theme, Stay) */
         .stats {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(5, 1fr);
             gap: 10px;
             margin-top: 14px;
             margin-bottom: 18px;
         }
 
         .stats.has-travel-date {
-            grid-template-columns: repeat(5, 1fr);
+            grid-template-columns: repeat(3, 1fr);
         }
 
         .stats .box {
@@ -1903,6 +1903,11 @@ $checkTransitOrTripEnd = function ($d, $idx, $total, $title, $overview) {
                     <div class="box">
                         <p>Location</p>
                         <p><strong><?php echo htmlspecialchars(cleanProposalLabel($pkgCity)); ?></strong></p>
+                    </div>
+
+                    <div class="box">
+                        <p>No. of Persons</p>
+                        <p><strong><?php echo htmlspecialchars($paxSummaryText); ?></strong></p>
                     </div>
 
                     <div class="box">
