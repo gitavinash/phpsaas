@@ -63,12 +63,15 @@ function logCrmOutboundEmail(
 
     // Resolve agent from lead if not explicitly provided
     if ($agentId <= 0 && $leadId > 0) {
-        $aq = @mysqli_query(
-            $connection,
-            "SELECT enquiry_agent FROM `{$prefix}enquiry` WHERE enquiry_site_id = {$siteId} AND enquiry_id = {$leadId} LIMIT 1"
-        );
-        if ($aq && $ar = mysqli_fetch_assoc($aq)) {
-            $agentId = (int)($ar['enquiry_agent'] ?? 0);
+        try {
+            $aq = @mysqli_query(
+                $connection,
+                "SELECT enquiry_agent FROM `{$prefix}enquiry` WHERE enquiry_site_id = {$siteId} AND enquiry_id = {$leadId} LIMIT 1"
+            );
+            if ($aq && $ar = mysqli_fetch_assoc($aq)) {
+                $agentId = (int)($ar['enquiry_agent'] ?? 0);
+            }
+        } catch (\Throwable $e) {
         }
     }
 
@@ -87,5 +90,10 @@ function logCrmOutboundEmail(
         ON DUPLICATE KEY UPDATE
             email_zepto_request_id = COALESCE(VALUES(email_zepto_request_id), email_zepto_request_id)";
 
-    return (bool)@mysqli_query($connection, $sql);
+    try {
+        return (bool)@mysqli_query($connection, $sql);
+    } catch (\Throwable $e) {
+        error_log('[logCrmOutboundEmail] Error: ' . $e->getMessage());
+        return false;
+    }
 }

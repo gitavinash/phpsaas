@@ -248,31 +248,41 @@ function longToShortUrl($connection, $longUrl)
         return '';
     }
 
-    $escapedUrl = mysqli_real_escape_string($connection, trim($longUrl));
+    $trimmedUrl = trim((string)$longUrl);
+    if ($trimmedUrl === '' || strlen($trimmedUrl) > 255) {
+        return '';
+    }
+
+    $escapedUrl = mysqli_real_escape_string($connection, $trimmedUrl);
     $ownerId = defined('USER_ID') ? (int)USER_ID : 0;
     $siteId = defined('SITE_ID') ? (int)SITE_ID : 0;
     $tablePrefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
 
-    // Check if an active short link already exists for this exact destination to reuse clean short links
-    $checkSql = "SELECT redirection_id FROM {$tablePrefix}redirection 
-                 WHERE redirection_to = '{$escapedUrl}' AND redirection_from = '#' AND redirection_status = 1 
-                 ORDER BY redirection_id DESC LIMIT 1";
-    $checkRes = mysqli_query($connection, $checkSql);
-    if ($checkRes && mysqli_num_rows($checkRes) > 0) {
-        $existing = mysqli_fetch_assoc($checkRes);
-        $shortId = (int)$existing['redirection_id'];
-    } else {
-        $insertSql = "INSERT INTO {$tablePrefix}redirection(redirection_from, redirection_to, redirection_http_status, redirection_owner_id, redirection_site_id, redirection_status, redirection_generated, redirection_update) 
-                      VALUES('#', '{$escapedUrl}', 301, {$ownerId}, {$siteId}, 1, NOW(), NOW())";
-        if (mysqli_query($connection, $insertSql)) {
-            $shortId = (int)mysqli_insert_id($connection);
+    try {
+        // Check if an active short link already exists for this exact destination to reuse clean short links
+        $checkSql = "SELECT redirection_id FROM {$tablePrefix}redirection 
+                     WHERE redirection_to = '{$escapedUrl}' AND redirection_from = '#' AND redirection_status = 1 
+                     ORDER BY redirection_id DESC LIMIT 1";
+        $checkRes = mysqli_query($connection, $checkSql);
+        if ($checkRes && mysqli_num_rows($checkRes) > 0) {
+            $existing = mysqli_fetch_assoc($checkRes);
+            $shortId = (int)$existing['redirection_id'];
         } else {
-            return '';
+            $insertSql = "INSERT INTO {$tablePrefix}redirection(redirection_parent_id, redirection_from, redirection_to, redirection_http_status, redirection_owner_id, redirection_site_id, redirection_status, redirection_generated, redirection_update) 
+                          VALUES(0, '#', '{$escapedUrl}', 301, {$ownerId}, {$siteId}, 1, NOW(), NOW())";
+            if (mysqli_query($connection, $insertSql)) {
+                $shortId = (int)mysqli_insert_id($connection);
+            } else {
+                return '';
+            }
         }
-    }
 
-    $baseUrl = getLinkShortenerBaseUrl($connection);
-    return $baseUrl . '/' . base64_encode((string)$shortId) . '/';
+        $baseUrl = getLinkShortenerBaseUrl($connection);
+        return $baseUrl . '/' . base64_encode((string)$shortId) . '/';
+    } catch (\Throwable $e) {
+        error_log('[longToShortUrl] Error: ' . $e->getMessage());
+        return '';
+    }
 }
 
 function shortToLongUrl($connection, $shortUrl)

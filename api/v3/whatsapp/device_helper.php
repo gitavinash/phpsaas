@@ -350,40 +350,96 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
     $cleanRecipientPhone = '+' . $rDigits;
     $escRecipientPhone = mysqli_real_escape_string($connection, $cleanRecipientPhone);
 
-    // 3. Resolve or create chat conversation
+    // 3. Resolve or create chat conversation (strictly scoped by sender device to honor uq_site_dev_phone)
+    @set_time_limit(90);
     $leadId = isset($options['lead_id']) ? (int)$options['lead_id'] : (isset($options['enquiry_id']) ? (int)$options['enquiry_id'] : 0);
     $chatId = isset($options['chat_id']) ? (int)$options['chat_id'] : 0;
+    $escSenderPhone = mysqli_real_escape_string($connection, $senderPhone);
+    $normRecipientPhone = normalizeWhatsAppPhone($cleanRecipientPhone);
+    $strictRecipientCond = buildStrictPhoneCondition($connection, 'chat_phone', $normRecipientPhone);
+    $matchedChatDevPhone = null;
 
     if ($chatId <= 0) {
-        $normRecipientPhone = normalizeWhatsAppPhone($cleanRecipientPhone);
-        $strictRecipientCond = buildStrictPhoneCondition($connection, 'chat_phone', $normRecipientPhone);
-        $leadSqlCond = $leadId > 0 ? " OR chat_lead_id = {$leadId}" : "";
-        $chatQ = mysqli_query($connection, "SELECT chat_id, chat_device_phone, chat_lead_id FROM {$prefix}whatsapp_chat 
-            WHERE chat_site_id = {$siteId} 
-              AND ({$strictRecipientCond}{$leadSqlCond}) 
-            ORDER BY (chat_phone = '{$escRecipientPhone}') DESC, chat_id DESC 
-            LIMIT 1");
-        if ($chatQ && mysqli_num_rows($chatQ) > 0) {
-            $cRow = mysqli_fetch_assoc($chatQ);
-            $chatId = (int)$cRow['chat_id'];
-        } else {
-            $escSenderPhone = mysqli_real_escape_string($connection, $senderPhone);
+        try {
+            $chatQ = mysqli_query($connection, "SELECT chat_id, chat_device_phone, chat_lead_id FROM {$prefix}whatsapp_chat 
+                WHERE chat_site_id = {$siteId} 
+                  AND {$strictRecipientCond}
+                  AND (chat_device_phone = '{$escSenderPhone}' OR chat_device_phone IS NULL OR chat_device_phone = '' OR chat_device_phone = 'CRM')
+                ORDER BY (chat_device_phone = '{$escSenderPhone}') DESC, (chat_phone = '{$escRecipientPhone}') DESC, chat_id DESC 
+                LIMIT 1");
+            if ($chatQ && mysqli_num_rows($chatQ) > 0) {
+                $cRow = mysqli_fetch_assoc($chatQ);
+                $chatId = (int)$cRow['chat_id'];
+                $matchedChatDevPhone = $cRow['chat_device_phone'] ?? null;
+            }
+        } catch (\Throwable $e) {
+            error_log("[Aleya V3 WhatsApp] Chat lookup warning: " . $e->getMessage());
+        }
+
+        if ($chatId <= 0) {
             $leadSql = $leadId > 0 ? $leadId : "NULL";
-            mysqli_query($connection, "INSERT INTO {$prefix}whatsapp_chat 
-                (chat_site_id, chat_phone, chat_name, chat_device_phone, chat_lead_id) 
-                VALUES ({$siteId}, '{$escRecipientPhone}', '{$escRecipientPhone}', '{$escSenderPhone}', {$leadSql})");
-            $chatId = (int)mysqli_insert_id($connection);
+            try {
+                mysqli_query($connection, "INSERT INTO {$prefix}whatsapp_chat 
+                    (chat_site_id, chat_phone, chat_name, chat_device_phone, chat_lead_id) 
+                    VALUES ({$siteId}, '{$escRecipientPhone}', '{$escRecipientPhone}', '{$escSenderPhone}', {$leadSql})
+                    ON DUPLICATE KEY UPDATE chat_id = LAST_INSERT_ID(chat_id), chat_updated_at = NOW()");
+                $chatId = (int)mysqli_insert_id($connection);
+                $matchedChatDevPhone = $senderPhone;
+            } catch (\Throwable $e) {
+                // Fallback lookup if duplicate key or concurrent insert occurred
+                try {
+                    $fallbackChatQ = mysqli_query($connection, "SELECT chat_id, chat_device_phone FROM {$prefix}whatsapp_chat 
+                        WHERE chat_site_id = {$siteId} AND {$strictRecipientCond} AND chat_device_phone = '{$escSenderPhone}' 
+                        ORDER BY chat_id DESC LIMIT 1");
+                    if ($fallbackChatQ && $fRow = mysqli_fetch_assoc($fallbackChatQ)) {
+                        $chatId = (int)$fRow['chat_id'];
+                        $matchedChatDevPhone = $fRow['chat_device_phone'] ?? $senderPhone;
+                    }
+                } catch (\Throwable $e2) {
+                    error_log("[Aleya V3 WhatsApp] Chat create fallback error: " . $e2->getMessage());
+                }
+            }
         }
     }
 
-    // Associate lead and heal chat_device_phone if needed
+    // Associate lead and heal chat_device_phone safely (never colliding with uq_site_dev_phone)
     if ($chatId > 0) {
-        $escSenderPhone = mysqli_real_escape_string($connection, $senderPhone);
-        $leadUpdateSql = $leadId > 0 ? "chat_lead_id = IF(chat_lead_id IS NULL OR chat_lead_id = 0, {$leadId}, chat_lead_id)," : "";
-        mysqli_query($connection, "UPDATE {$prefix}whatsapp_chat 
-            SET {$leadUpdateSql}
-                chat_device_phone = IF(chat_device_phone IS NULL OR chat_device_phone = '' OR chat_device_phone = 'CRM', '{$escSenderPhone}', chat_device_phone) 
-            WHERE chat_id = {$chatId}");
+        $isLegacyDev = ($matchedChatDevPhone === null || $matchedChatDevPhone === '' || $matchedChatDevPhone === 'CRM');
+        if ($isLegacyDev) {
+            try {
+                $dupDevQ = mysqli_query($connection, "SELECT chat_id FROM {$prefix}whatsapp_chat 
+                    WHERE chat_site_id = {$siteId} AND {$strictRecipientCond} AND chat_device_phone = '{$escSenderPhone}' AND chat_id != {$chatId} 
+                    LIMIT 1");
+                if ($dupDevQ && $dupRow = mysqli_fetch_assoc($dupDevQ)) {
+                    $chatId = (int)$dupRow['chat_id'];
+                    $isLegacyDev = false;
+                }
+            } catch (\Throwable $e) {
+                // Safe to continue without switching
+            }
+        }
+
+        try {
+            $updateParts = [];
+            if ($leadId > 0) {
+                $updateParts[] = "chat_lead_id = IF(chat_lead_id IS NULL OR chat_lead_id = 0, {$leadId}, chat_lead_id)";
+            }
+            if ($isLegacyDev) {
+                $updateParts[] = "chat_device_phone = IF(chat_device_phone IS NULL OR chat_device_phone = '' OR chat_device_phone = 'CRM', '{$escSenderPhone}', chat_device_phone)";
+            }
+            if (!empty($updateParts)) {
+                mysqli_query($connection, "UPDATE {$prefix}whatsapp_chat SET " . implode(', ', $updateParts) . " WHERE chat_id = {$chatId}");
+            }
+        } catch (\Throwable $e) {
+            if ($leadId > 0) {
+                try {
+                    mysqli_query($connection, "UPDATE {$prefix}whatsapp_chat 
+                        SET chat_lead_id = IF(chat_lead_id IS NULL OR chat_lead_id = 0, {$leadId}, chat_lead_id) 
+                        WHERE chat_id = {$chatId}");
+                } catch (\Throwable $e2) {
+                }
+            }
+        }
     }
 
     $type = trim($options['type'] ?? 'text');
@@ -400,31 +456,44 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
     $escType = mysqli_real_escape_string($connection, $type);
 
     // 4. Record outgoing message in database
-    $msgSql = "INSERT INTO {$prefix}whatsapp_message 
-               (message_site_id, message_chat_id, message_wa_id, message_direction, message_sender, message_receiver, message_type, message_text, message_media_url, message_status, message_created_at)
-               VALUES ({$siteId}, {$chatId}, '{$waMsgId}', 'outgoing', '{$escSender}', '{$escReceiver}', '{$escType}', '{$escText}', '{$escMedia}', 'sent', '{$now}')";
-    mysqli_query($connection, $msgSql);
-    $msgId = (int)mysqli_insert_id($connection);
+    $msgId = 0;
+    try {
+        $msgSql = "INSERT INTO {$prefix}whatsapp_message 
+                   (message_site_id, message_chat_id, message_wa_id, message_direction, message_sender, message_receiver, message_type, message_text, message_media_url, message_status, message_created_at)
+                   VALUES ({$siteId}, {$chatId}, '{$waMsgId}', 'outgoing', '{$escSender}', '{$escReceiver}', '{$escType}', '{$escText}', '{$escMedia}', 'sent', '{$now}')";
+        mysqli_query($connection, $msgSql);
+        $msgId = (int)mysqli_insert_id($connection);
+    } catch (\Throwable $e) {
+        error_log("[Aleya V3 WhatsApp] Message log insert failed: " . $e->getMessage());
+    }
 
-    // 5. Update chat thread summary
-    $previewText = !empty($messageText) ? $messageText : (!empty($mediaUrl) ? ($type === 'document' ? '📄 Document' : '📷 Photo') : '[Attachment]');
-    $escPreview = mysqli_real_escape_string($connection, $previewText);
-    mysqli_query($connection, "UPDATE {$prefix}whatsapp_chat 
-        SET chat_last_message = '{$escPreview}', 
-            chat_last_message_time = '{$now}',
-            chat_updated_at = '{$now}',
-            chat_device_phone = '{$escSender}'
-        WHERE chat_id = {$chatId} AND chat_site_id = {$siteId}");
+    // 5. Update chat thread summary (do not overwrite another device's chat_device_phone)
+    if ($chatId > 0) {
+        $previewText = !empty($messageText) ? $messageText : (!empty($mediaUrl) ? ($type === 'document' ? '📄 Document' : '📷 Photo') : '[Attachment]');
+        $escPreview = mysqli_real_escape_string($connection, $previewText);
+        try {
+            mysqli_query($connection, "UPDATE {$prefix}whatsapp_chat 
+                SET chat_last_message = '{$escPreview}', 
+                    chat_last_message_time = '{$now}',
+                    chat_updated_at = '{$now}'
+                WHERE chat_id = {$chatId} AND chat_site_id = {$siteId}");
+        } catch (\Throwable $e) {
+            error_log("[Aleya V3 WhatsApp] Chat summary update warning: " . $e->getMessage());
+        }
+    }
 
     // 6. Forward payload to WhatsApp Gateway daemon
     $gwUrl = 'http://127.0.0.1:3001';
-    $gwQ = mysqli_query($connection, "SELECT site_configuration_value FROM {$prefix}site_configuration 
-        WHERE site_configuration_site_id = {$siteId} AND site_configuration_key = 'whatsapp_web_gateway_url' LIMIT 1");
-    if ($gwQ && mysqli_num_rows($gwQ) > 0) {
-        $gwRow = mysqli_fetch_assoc($gwQ);
-        if (!empty($gwRow['site_configuration_value'])) {
-            $gwUrl = trim($gwRow['site_configuration_value']);
+    try {
+        $gwQ = mysqli_query($connection, "SELECT site_configuration_value FROM {$prefix}site_configuration 
+            WHERE site_configuration_site_id = {$siteId} AND site_configuration_key = 'whatsapp_web_gateway_url' LIMIT 1");
+        if ($gwQ && mysqli_num_rows($gwQ) > 0) {
+            $gwRow = mysqli_fetch_assoc($gwQ);
+            if (!empty($gwRow['site_configuration_value'])) {
+                $gwUrl = trim($gwRow['site_configuration_value']);
+            }
         }
+    } catch (\Throwable $e) {
     }
 
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -447,7 +516,10 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
         'file_name'   => $fileName,
         'fileName'    => $fileName,
         'msg_id'      => $waMsgId
-    ]);
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($gwPayload === false) {
+        $gwPayload = '{}';
+    }
 
     $gwEndpoint = rtrim($gwUrl, '/') . '/send-message';
     $gwRawRes = false;
@@ -458,8 +530,8 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $gwPayload);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 45);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
         curl_setopt($ch, CURLOPT_HTTPHEADER, [
             'Content-Type: application/json',
             'Content-Length: ' . strlen($gwPayload)
@@ -474,7 +546,7 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
                 'method'        => 'POST',
                 'header'        => "Content-Type: application/json\r\n",
                 'content'       => $gwPayload,
-                'timeout'       => 45,
+                'timeout'       => 30,
                 'ignore_errors' => true
             ]
         ];
@@ -489,11 +561,14 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
         $gwResData = json_decode($gwRawRes, true);
         if (isset($gwResData['status']) && $gwResData['status'] === 'success') {
             $gwSuccess = true;
-            if (!empty($gwResData['msg_id'])) {
+            if (!empty($gwResData['msg_id']) && $msgId > 0) {
                 $realWaId = mysqli_real_escape_string($connection, $gwResData['msg_id']);
-                mysqli_query($connection, "UPDATE {$prefix}whatsapp_message 
-                    SET message_wa_id = '{$realWaId}', message_status = 'sent' 
-                    WHERE message_id = {$msgId}");
+                try {
+                    mysqli_query($connection, "UPDATE {$prefix}whatsapp_message 
+                        SET message_wa_id = '{$realWaId}', message_status = 'sent' 
+                        WHERE message_id = {$msgId}");
+                } catch (\Throwable $e) {
+                }
             }
         } else {
             $gwErrorMsg = $gwResData['message'] ?? 'WhatsApp device was unable to deliver message.';
@@ -503,9 +578,14 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
     }
 
     if (!$gwSuccess) {
-        mysqli_query($connection, "UPDATE {$prefix}whatsapp_message 
-            SET message_status = 'failed' 
-            WHERE message_id = {$msgId}");
+        if ($msgId > 0) {
+            try {
+                mysqli_query($connection, "UPDATE {$prefix}whatsapp_message 
+                    SET message_status = 'failed' 
+                    WHERE message_id = {$msgId}");
+            } catch (\Throwable $e) {
+            }
+        }
         return [
             'status'  => 'error',
             'msg'     => $gwErrorMsg ?: 'Failed to send WhatsApp message.',

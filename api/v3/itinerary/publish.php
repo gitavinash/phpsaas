@@ -7,6 +7,7 @@
  */
 
 header("Content-type: application/json; charset=utf-8");
+@set_time_limit(120);
 
 $docRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
 if (!isset($connection)) {
@@ -23,7 +24,7 @@ if (file_exists(LOGIN_CHECK)) {
     require_once LOGIN_CHECK;
 }
 
-$tblPrefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : '';
+$tblPrefix = (defined('TABLE_PREFIX') && TABLE_PREFIX !== '') ? TABLE_PREFIX : 'isw_';
 $siteId    = defined('SITE_ID')      ? (int) SITE_ID : 0;
 $userId    = defined('USER_ID')      ? (int) USER_ID : 0;
 
@@ -143,8 +144,13 @@ $content['child_per_person'] = $childPrice;
 $content['infant_per_person'] = $infantPrice;
 $content['total_price'] = $totalPrice;
 
-$itineraryJson = mysqli_real_escape_string($connection, json_encode($content, JSON_UNESCAPED_UNICODE));
+$encodedContentJson = json_encode($content, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+if ($encodedContentJson === false) {
+    $encodedContentJson = '{}';
+}
+$itineraryJson = mysqli_real_escape_string($connection, $encodedContentJson);
 
+try {
 // Check if previous quotation exists to establish parent relationship
 $parentCheckQuery = "
     SELECT quotation_id AS itineraryParentId 
@@ -159,10 +165,14 @@ $parentCheckQuery = "
 ";
 
 $itineraryParentId = 0;
-$checkParentRes = mysqli_query($connection, $parentCheckQuery);
-if ($checkParentRes && mysqli_num_rows($checkParentRes) > 0) {
-    $pRow = mysqli_fetch_assoc($checkParentRes);
-    $itineraryParentId = (int)($pRow['itineraryParentId'] ?? 0);
+try {
+    $checkParentRes = mysqli_query($connection, $parentCheckQuery);
+    if ($checkParentRes && mysqli_num_rows($checkParentRes) > 0) {
+        $pRow = mysqli_fetch_assoc($checkParentRes);
+        $itineraryParentId = (int)($pRow['itineraryParentId'] ?? 0);
+    }
+} catch (\Throwable $e) {
+    error_log("[Aleya V3 Itinerary Publish] Parent check warning: " . $e->getMessage());
 }
 
 // Insert new quotation record
@@ -207,40 +217,49 @@ if (mysqli_query($connection, $insertQuery)) {
     $encodedId = base64_encode((string)$quotationId);
 
     // Deactivate previous quotations for this lead/package
-    mysqli_query($connection, "
-        UPDATE {$tblPrefix}quotation 
-        SET quotation_status = 2 
-        WHERE quotation_id != {$quotationId} 
-          AND quotation_ref_id = '{$refId}' 
-          AND quotation_ref_type = '{$refType}' 
-          AND quotation_type = 'tour_package' 
-          " . ($siteId > 0 ? "AND quotation_site_id = {$siteId}" : "") . "
-    ");
+    try {
+        mysqli_query($connection, "
+            UPDATE {$tblPrefix}quotation 
+            SET quotation_status = 2 
+            WHERE quotation_id != {$quotationId} 
+              AND quotation_ref_id = '{$refId}' 
+              AND quotation_ref_type = '{$refType}' 
+              AND quotation_type = 'tour_package' 
+              " . ($siteId > 0 ? "AND quotation_site_id = {$siteId}" : "") . "
+        ");
+    } catch (\Throwable $e) {
+        error_log("[Aleya V3 Itinerary Publish] Deactivate old quotations warning: " . $e->getMessage());
+    }
 
     // Log in enquiry_notes
-    mysqli_query($connection, "
-        INSERT INTO {$tblPrefix}enquiry_notes (
-            enquiry_notes_ref_id, 
-            enquiry_notes_user_id, 
-            enquiry_notes_meta_type, 
-            enquiry_notes_meta_value
-        ) VALUES (
-            {$refId}, 
-            {$userId}, 
-            'itinerary', 
-            '{$quotationId}'
-        )
-    ");
+    try {
+        mysqli_query($connection, "
+            INSERT INTO {$tblPrefix}enquiry_notes (
+                enquiry_notes_ref_id, 
+                enquiry_notes_user_id, 
+                enquiry_notes_meta_type, 
+                enquiry_notes_meta_value
+            ) VALUES (
+                {$refId}, 
+                {$userId}, 
+                'itinerary', 
+                '{$quotationId}'
+            )
+        ");
+    } catch (\Throwable $e) {
+        error_log("[Aleya V3 Itinerary Publish] Enquiry note insert warning: " . $e->getMessage());
+    }
 
     // If requested, save customized itinerary as a new tour package template
     $newPackageId = 0;
     if ($saveAsNewPackage) {
+        try {
         $rawPkgTitle = !empty($data['package_name']) ? trim((string)$data['package_name']) : (!empty($content['new_package_title']) ? trim((string)$content['new_package_title']) : trim((string)($content['title'] ?? 'Custom Tour Package')));
-        $pkgTitle = mysqli_real_escape_string($connection, $rawPkgTitle);
-        $pkgTheme = mysqli_real_escape_string($connection, trim((string)($content['travel_theme'] ?? ($content['theme'] ?? 'standard'))));
-        $pkgTemplate = mysqli_real_escape_string($connection, trim((string)($content['template'] ?? 'mit')));
-        $pkgStartFrom = mysqli_real_escape_string($connection, trim((string)($content['pickup_location'] ?? '')));
-        $pkgEndTo = mysqli_real_escape_string($connection, trim((string)($content['drop_location'] ?? '')));
+        $pkgTitle = mysqli_real_escape_string($connection, mb_substr($rawPkgTitle, 0, 255));
+        $pkgTheme = mysqli_real_escape_string($connection, mb_substr(trim((string)($content['travel_theme'] ?? ($content['theme'] ?? 'standard'))), 0, 20));
+        $pkgTemplate = mysqli_real_escape_string($connection, mb_substr(trim((string)($content['template'] ?? 'mit')), 0, 50));
+        $pkgStartFrom = mysqli_real_escape_string($connection, mb_substr(trim((string)($content['pickup_location'] ?? '')), 0, 255));
+        $pkgEndTo = mysqli_real_escape_string($connection, mb_substr(trim((string)($content['drop_location'] ?? '')), 0, 255));
 
         $destRaw = trim((string)($content['location'] ?? ($content['city'] ?? ($content['destination'] ?? ($content['itinerary_city'] ?? ($content['tour_package_city'] ?? ''))))));
         $destParts = array_filter(array_map('trim', explode(',', $destRaw)));
@@ -278,18 +297,19 @@ if (mysqli_query($connection, $insertQuery)) {
         $pkgOverview = mysqli_real_escape_string($connection, trim((string)($content['overview'] ?? '')));
 
         $pkgItinArr = is_array($content['itinerary'] ?? null) ? $content['itinerary'] : [];
-        $pkgItinJson = mysqli_real_escape_string($connection, json_encode($pkgItinArr, JSON_UNESCAPED_UNICODE));
+        $pkgItinEncoded = json_encode($pkgItinArr, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        $pkgItinJson = mysqli_real_escape_string($connection, $pkgItinEncoded !== false ? $pkgItinEncoded : '[]');
 
         $pkgInclusions = mysqli_real_escape_string($connection, trim((string)($content['inclusions'] ?? '')));
         $pkgExclusions = mysqli_real_escape_string($connection, trim((string)($content['exclusions'] ?? '')));
-        $pkgHotel = mysqli_real_escape_string($connection, trim((string)($content['hotel'] ?? '')));
-        $pkgVehicle = mysqli_real_escape_string($connection, trim((string)($content['vehicle'] ?? ($content['outstation_vehicle'] ?? ''))));
+        $pkgHotel = mysqli_real_escape_string($connection, mb_substr(trim((string)($content['hotel'] ?? '')), 0, 255));
+        $pkgVehicle = mysqli_real_escape_string($connection, mb_substr(trim((string)($content['vehicle'] ?? ($content['outstation_vehicle'] ?? ''))), 0, 20));
 
         $pkgImage = '';
         if (!empty($pkgItinArr[0]['image'])) {
             $pkgImage = trim((string)$pkgItinArr[0]['image']);
         }
-        $pkgImageEscaped = mysqli_real_escape_string($connection, $pkgImage);
+        $pkgImageEscaped = mysqli_real_escape_string($connection, mb_substr($pkgImage, 0, 255));
 
         $pkgType = (stripos($countryName, 'india') !== false || empty($countryName)) ? 'domestic' : 'international';
 
@@ -393,22 +413,36 @@ if (mysqli_query($connection, $insertQuery)) {
             // Insert link & meta
             $slug = preg_replace('/[^A-Za-z0-9\s]/', '_', (string)($content['title'] ?? 'package'));
             $slug = strtolower('/' . preg_replace('/\s+/', '_', trim($slug)) . '-' . time() . '/');
+            $slugEsc = mysqli_real_escape_string($connection, mb_substr($slug, 0, 255));
             $insertLink = "
                 INSERT INTO {$tblPrefix}link (
-                    link_url, link_relation_id, link_status, link_type, link_owner_id, link_site_id, link_creation, link_published
+                    link_url, link_relation_id, link_status, link_type, link_is_featured, link_index, link_owner_id, link_site_id, link_creation, link_published
                 ) VALUES (
-                    '{$slug}', {$newPackageId}, 200, 'tour_package', {$userId}, {$siteId}, NOW(), NOW()
+                    '{$slugEsc}', {$newPackageId}, 200, 'tour_package', 0, '', {$userId}, {$siteId}, NOW(), NOW()
                 )
             ";
             if (mysqli_query($connection, $insertLink)) {
                 $linkId = (int)mysqli_insert_id($connection);
                 if ($linkId > 0) {
-                    mysqli_query($connection, "INSERT INTO {$tblPrefix}meta (meta_relation_id, meta_site_id, meta_type, meta_robots) VALUES ({$linkId}, {$siteId}, 'tour_package', 'index, follow')");
+                    mysqli_query($connection, "INSERT INTO {$tblPrefix}meta (
+                        meta_relation_id, meta_relation_tag, meta_site_id, meta_type,
+                        meta_title, meta_description, meta_canonical, meta_keyword, meta_robots,
+                        meta_geo_position, meta_geo_place_name, meta_geo_region,
+                        fb_img, fb_title, fb_desc, tw_img, tw_title, tw_desc
+                    ) VALUES (
+                        {$linkId}, '', {$siteId}, 'tour_package',
+                        '{$pkgTitle}', '', '{$slugEsc}', '', 'index, follow',
+                        '', '', '',
+                        '', '', '', '', '', ''
+                    )");
                 }
             }
 
             // Update quotation type id to point to the newly created package
             mysqli_query($connection, "UPDATE {$tblPrefix}quotation SET quotation_type_id = {$newPackageId} WHERE quotation_id = {$quotationId}");
+        }
+        } catch (\Throwable $e) {
+            error_log("[Aleya V3 Itinerary Publish] Save as new package warning: " . $e->getMessage());
         }
     }
 
@@ -490,19 +524,23 @@ if (mysqli_query($connection, $insertQuery)) {
             $updateFields[] = "enquiry_update = NOW()";
         }
         if (empty($customerData['enquiry_email']) && !empty($enquiryEmail)) {
-            $escEmail = mysqli_real_escape_string($connection, $enquiryEmail);
+            $escEmail = mysqli_real_escape_string($connection, substr($enquiryEmail, 0, 255));
             $updateFields[] = "enquiry_email = '{$escEmail}'";
         }
         if (empty($customerData['enquiry_mobile']) && !empty($enquiryMobile)) {
-            $escMobile = mysqli_real_escape_string($connection, $enquiryMobile);
+            $escMobile = mysqli_real_escape_string($connection, substr($enquiryMobile, 0, 50));
             $updateFields[] = "enquiry_mobile = '{$escMobile}'";
         }
         if (!empty($updateFields)) {
-            mysqli_query($connection, "
-                UPDATE {$tblPrefix}enquiry 
-                SET " . implode(', ', $updateFields) . " 
-                WHERE enquiry_id = {$refId}
-            ");
+            try {
+                mysqli_query($connection, "
+                    UPDATE {$tblPrefix}enquiry 
+                    SET " . implode(', ', $updateFields) . " 
+                    WHERE enquiry_id = {$refId}
+                ");
+            } catch (\Throwable $e) {
+                error_log("[Aleya V3 Itinerary Publish] Enquiry update warning: " . $e->getMessage());
+            }
         }
     }
 
@@ -595,10 +633,16 @@ if (mysqli_query($connection, $insertQuery)) {
                         'category' => 'itinerary',
                     ];
                     // Buffer output to catch any PHPMailer / echo outputs and prevent corrupting JSON
+                    unset($emailIsNotDelivered);
                     ob_start();
                     try {
                         require_once $emailTemplateFile;
-                        $emailSent = true;
+                        if (!empty($emailIsNotDelivered)) {
+                            $emailSent = false;
+                            $emailError = (string)$emailIsNotDelivered;
+                        } else {
+                            $emailSent = true;
+                        }
                     } catch (\Throwable $e) {
                         $emailError = $e->getMessage();
                     }
@@ -701,6 +745,7 @@ if (mysqli_query($connection, $insertQuery)) {
                 }
 
                 // Resolve or generate physical PDF document for WhatsApp attachment
+                $hasValidPdf = false;
                 $uploadDir = $docRoot . '/upload/itineraries';
                 if (!is_dir($uploadDir)) {
                     @mkdir($uploadDir, 0777, true);
@@ -711,7 +756,7 @@ if (mysqli_query($connection, $insertQuery)) {
                 $pdfRelUrl   = '/upload/itineraries/' . $pdfFileName;
 
                 // 0. Accept client-rendered PDF data (Fastest & 100% reliable across all hosting environments)
-                $clientPdf = $data['pdf_data'] ?? ($postData['pdf_data'] ?? ($data['pdf_base64'] ?? ($postData['pdf_base64'] ?? ($_POST['pdf_data'] ?? ''))));
+                $clientPdf = $data['pdf_data'] ?? ($data['pdf_base64'] ?? ($_POST['pdf_data'] ?? ''));
                 if (!empty($clientPdf) && is_string($clientPdf)) {
                     if (strpos($clientPdf, 'base64,') !== false) {
                         $clientPdf = substr($clientPdf, strpos($clientPdf, 'base64,') + 7);
@@ -751,7 +796,16 @@ if (mysqli_query($connection, $insertQuery)) {
                     }
                 }
 
-                if (!$hasValidPdf && function_exists('generateHeadlessPdf')) {
+                $hasConnectedWaDev = false;
+                try {
+                    $connDevQ = mysqli_query($connection, "SELECT device_id FROM {$tblPrefix}whatsapp_device WHERE device_site_id = {$siteId} AND device_status = 'connected' LIMIT 1");
+                    if ($connDevQ && mysqli_num_rows($connDevQ) > 0) {
+                        $hasConnectedWaDev = true;
+                    }
+                } catch (\Throwable $e) {
+                }
+
+                if (!$hasValidPdf && $hasConnectedWaDev && function_exists('generateHeadlessPdf')) {
                     try {
                         // 1. Direct Local HTML Render (Bypasses Cloudflare, NAT loopbacks, and domain SSL issues on production)
                         $renderedProposalHtml = '';
@@ -832,45 +886,57 @@ if (mysqli_query($connection, $insertQuery)) {
                     $waText .= "\n\n🌐 *View / Download Proposal:* {$viewUrl}";
                 }
 
-                $waRes = sendWhatsAppDirectMessage(
-                    $connection,
-                    $siteId,
-                    $userId,
-                    $mobile,
-                    $waText,
-                    [
-                        'lead_id'   => $refId,
-                        'type'      => $waMsgType,
-                        'media_url' => $waMediaUrl,
-                        'disk_path' => ($hasValidPdf ? $pdfDiskPath : ''),
-                        'file_name' => $docAttachmentName
-                    ]
-                );
+                $waRes = ['status' => 'error', 'msg' => 'WhatsApp dispatch failed.'];
+                try {
+                    $waRes = sendWhatsAppDirectMessage(
+                        $connection,
+                        $siteId,
+                        $userId,
+                        $mobile,
+                        $waText,
+                        [
+                            'lead_id'   => $refId,
+                            'type'      => $waMsgType,
+                            'media_url' => $waMediaUrl,
+                            'disk_path' => ($hasValidPdf ? $pdfDiskPath : ''),
+                            'file_name' => $docAttachmentName
+                        ]
+                    );
+                } catch (\Throwable $e) {
+                    $waRes = ['status' => 'error', 'msg' => 'WhatsApp dispatch error: ' . $e->getMessage()];
+                    error_log("[Aleya V3 Itinerary Publish] WhatsApp dispatch exception: " . $e->getMessage());
+                }
 
                 if (isset($waRes['status']) && $waRes['status'] === 'success') {
                     $whatsappSent = true;
                     $whatsappError = null;
                 } else {
+                    $whatsappError = $waRes['msg'] ?? 'WhatsApp device error.';
                     // Fallback to legacy BhashSMS only if site has NO WhatsApp Web devices configured
                     $hasAnyWaWebDev = false;
-                    $devChkQ = mysqli_query($connection, "SELECT device_id FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} LIMIT 1");
-                    if ($devChkQ && mysqli_num_rows($devChkQ) > 0) {
-                        $hasAnyWaWebDev = true;
+                    try {
+                        $devChkQ = mysqli_query($connection, "SELECT device_id FROM {$tblPrefix}whatsapp_device WHERE device_site_id = {$siteId} LIMIT 1");
+                        if ($devChkQ && mysqli_num_rows($devChkQ) > 0) {
+                            $hasAnyWaWebDev = true;
+                        }
+                    } catch (\Throwable $e) {
                     }
 
                     $whatsappTemplateFile = '';
-                    if (!$hasAnyWaWebDev && defined('WHATSAPP_TEMPLATE_USER') && file_exists(WHATSAPP_TEMPLATE_USER . 'send-itinerary.php')) {
-                        $whatsappTemplateFile = WHATSAPP_TEMPLATE_USER . 'send-itinerary.php';
-                    } elseif (defined('WHATSAPP_TEMPLATE')) {
-                        $siteApp = defined('SITE_APP') ? SITE_APP : 'aleya';
-                        $waCands = [
-                            WHATSAPP_TEMPLATE . $siteApp . '/agent/send-itinerary.php',
-                            WHATSAPP_TEMPLATE . $siteApp . '/administrator/send-itinerary.php',
-                        ];
-                        foreach ($waCands as $cand) {
-                            if (file_exists($cand)) {
-                                $whatsappTemplateFile = $cand;
-                                break;
+                    if (!$hasAnyWaWebDev) {
+                        if (defined('WHATSAPP_TEMPLATE_USER') && file_exists(WHATSAPP_TEMPLATE_USER . 'send-itinerary.php')) {
+                            $whatsappTemplateFile = WHATSAPP_TEMPLATE_USER . 'send-itinerary.php';
+                        } elseif (defined('WHATSAPP_TEMPLATE')) {
+                            $siteApp = defined('SITE_APP') ? SITE_APP : 'aleya';
+                            $waCands = [
+                                WHATSAPP_TEMPLATE . $siteApp . '/agent/send-itinerary.php',
+                                WHATSAPP_TEMPLATE . $siteApp . '/administrator/send-itinerary.php',
+                            ];
+                            foreach ($waCands as $cand) {
+                                if (file_exists($cand)) {
+                                    $whatsappTemplateFile = $cand;
+                                    break;
+                                }
                             }
                         }
                     }
@@ -914,24 +980,34 @@ if (mysqli_query($connection, $insertQuery)) {
             'channels'       => $sentChannels,
             'sent_at'        => date('Y-m-d H:i:s')
         ];
-        $updDescJson = mysqli_real_escape_string($connection, json_encode($content));
-        mysqli_query($connection, "UPDATE {$tblPrefix}quotation SET quotation_description = '{$updDescJson}' WHERE quotation_id = {$quotationId}");
+        $encodedUpdDesc = json_encode($content, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($encodedUpdDesc !== false) {
+            $updDescJson = mysqli_real_escape_string($connection, $encodedUpdDesc);
+            try {
+                mysqli_query($connection, "UPDATE {$tblPrefix}quotation SET quotation_description = '{$updDescJson}' WHERE quotation_id = {$quotationId}");
+            } catch (\Throwable $e) {
+                error_log("[Aleya V3 Itinerary Publish] Delivery metadata update warning: " . $e->getMessage());
+            }
+        }
 
         // Record timeline note for delivery
         if (!empty($sentChannels)) {
             $summaryNote = "Itinerary proposal sent to customer via " . implode(' & ', $sentChannels);
             $escSummaryNote = mysqli_real_escape_string($connection, $summaryNote);
-            @mysqli_query($connection, "INSERT INTO {$tblPrefix}enquiry_notes (
-                enquiry_notes_ref_id,
-                enquiry_notes_user_id,
-                enquiry_notes_meta_type,
-                enquiry_notes_meta_value
-            ) VALUES (
-                {$refId},
-                {$userId},
-                'itinerary_sent',
-                '{$escSummaryNote}'
-            )");
+            try {
+                mysqli_query($connection, "INSERT INTO {$tblPrefix}enquiry_notes (
+                    enquiry_notes_ref_id,
+                    enquiry_notes_user_id,
+                    enquiry_notes_meta_type,
+                    enquiry_notes_meta_value
+                ) VALUES (
+                    {$refId},
+                    {$userId},
+                    'itinerary_sent',
+                    '{$escSummaryNote}'
+                )");
+            } catch (\Throwable $e) {
+            }
         }
     }
 
@@ -981,5 +1057,17 @@ if (mysqli_query($connection, $insertQuery)) {
         'status'     => 'error',
         'httpStatus' => 500,
         'msg'        => (defined('DEVELOPMENT_MODE') && DEVELOPMENT_MODE) ? mysqli_error($connection) : 'Failed to publish itinerary.'
+    ]);
+}
+} catch (\Throwable $e) {
+    error_log("[Aleya V3 Itinerary Publish] Fatal exception: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
+    if (!headers_sent()) {
+        header("Content-type: application/json; charset=utf-8");
+        http_response_code(500);
+    }
+    echo json_encode([
+        'status'     => 'error',
+        'httpStatus' => 500,
+        'msg'        => (defined('DEVELOPMENT_MODE') && DEVELOPMENT_MODE) ? ('Failed to publish itinerary: ' . $e->getMessage()) : 'Failed to publish itinerary. Please try again.'
     ]);
 }
