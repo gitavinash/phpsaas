@@ -240,7 +240,16 @@ for ($i = 0; $i < $totalDays; $i++) {
     ];
 }
 
-$chatGPTKey = defined('CHAT_GPT_API') ? CHAT_GPT_API : '';
+$chatGptHelperPath = $_SERVER['DOCUMENT_ROOT'] . '/lib/modules/chatgpt.php';
+if (file_exists($chatGptHelperPath)) {
+    require_once $chatGptHelperPath;
+    $resolvedChatGpt = iswResolveChatGptConfig($connection ?? null, defined('SITE_ID') ? (int)SITE_ID : 0);
+    $chatGPTKey = $resolvedChatGpt['api_key'];
+    $chatGPTModel = $resolvedChatGpt['model'];
+} else {
+    $chatGPTKey = defined('CHAT_GPT_API') ? CHAT_GPT_API : '';
+    $chatGPTModel = 'gpt-4o-mini';
+}
 $tripData = null;
 
 if (!empty($chatGPTKey)) {
@@ -337,7 +346,7 @@ if (!empty($chatGPTKey)) {
     $promptContent .= "7. ZERO DUPLICATION GUARANTEE: Every day title MUST be unique and specifically describe the planned activity and landmarks (NEVER repeat generic titles like 'Highlights & Local Experiences' across multiple days). Every day overview narrative MUST be completely unique with authentic day-by-day itineraries. NEVER repeat boilerplate phrases or closing sentences across days.\n";
 
     $data = [
-        "model" => "gpt-4o-mini",
+        "model" => $chatGPTModel,
         "response_format" => [
             "type" => "json_schema",
             "json_schema" => $schema

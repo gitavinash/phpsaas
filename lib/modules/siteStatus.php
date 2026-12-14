@@ -22,9 +22,22 @@ if ($_SERVER['REQUEST_METHOD'] != 'POST') {
 
 if (isset($site_id)) {
 
+	/** Resolve ChatGPT API key (custom tenant override takes priority over default) */
+
+	$chatGptHelperPath = __DIR__ . '/chatgpt.php';
+	if (file_exists($chatGptHelperPath)) {
+		require_once $chatGptHelperPath;
+		$resolvedChatGpt = iswResolveChatGptConfig($connection, (int)$site_id);
+		if (!defined('CHAT_GPT_API') && $resolvedChatGpt['api_key'] !== '') {
+			define('CHAT_GPT_API', $resolvedChatGpt['api_key']);
+		}
+	}
+
 	/** Fetch global website configuration settings */
 
-	if ($websiteConfigutration = mysqli_query($connection, "SELECT site_configuration_key, site_configuration_value FROM " . TABLE_PREFIX . "site_configuration WHERE site_configuration_status=1 AND ( site_configuration_site_id={$site_id} OR site_configuration_site_id={$site_owner_id})")) {
+	$siteIdInt = (int)$site_id;
+	$siteOwnerIdInt = isset($site_owner_id) ? (int)$site_owner_id : 0;
+	if ($websiteConfigutration = mysqli_query($connection, "SELECT site_configuration_key, site_configuration_value FROM " . TABLE_PREFIX . "site_configuration WHERE site_configuration_status=1 AND ( site_configuration_site_id={$siteIdInt} OR site_configuration_site_id={$siteOwnerIdInt}) ORDER BY (site_configuration_site_id = {$siteIdInt}) DESC, site_configuration_id ASC")) {
 
 		if (mysqli_num_rows($websiteConfigutration) != 0) {
 

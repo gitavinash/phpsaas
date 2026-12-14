@@ -1,6 +1,15 @@
 <?php
 
-$chatGPTKey = (defined('CHAT_GPT_API') ? CHAT_GPT_API : '');
+$chatGptHelperPath = dirname(__DIR__) . '/chatgpt.php';
+if (file_exists($chatGptHelperPath)) {
+    require_once $chatGptHelperPath;
+    $resolvedChatGpt = iswResolveChatGptConfig($connection ?? null, defined('SITE_ID') ? (int)SITE_ID : 0);
+    $chatGPTKey = $resolvedChatGpt['api_key'];
+    $chatGPTModel = $resolvedChatGpt['model'];
+} else {
+    $chatGPTKey = (defined('CHAT_GPT_API') ? CHAT_GPT_API : '');
+    $chatGPTModel = 'gpt-4o-mini';
+}
 
 if ($chatGPTKey != '') {
     $endpoint = "https://api.openai.com/v1/chat/completions";
@@ -18,7 +27,7 @@ if ($chatGPTKey != '') {
     // Prepare the data to send in the API request
     $data = [
         // Prepare the data to send in the API request
-        "model" => "gpt-4o-mini",
+        "model" => $chatGPTModel,
         "response_format" => [
             "type" => "json_schema",
             "json_schema" => [

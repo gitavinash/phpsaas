@@ -126,6 +126,7 @@ $isSmtpActive      = (!defined('ENABLE_SMTP_EMAIL') || ENABLE_SMTP_EMAIL == '1' 
 $isUpiActive       = (!defined('ENABLE_UPI') || ENABLE_UPI == '1' || ENABLE_UPI === 1);
 $isWhActive        = (!defined('ENABLE_WEBHOOKS') || ENABLE_WEBHOOKS == '1' || ENABLE_WEBHOOKS === 1);
 $isWorkflowsActive = (!defined('ENABLE_WORKFLOWS') || ENABLE_WORKFLOWS == '1' || ENABLE_WORKFLOWS === 1);
+$isChatgptActive   = (defined('ENABLE_CHATGPT_API') && (ENABLE_CHATGPT_API == '1' || ENABLE_CHATGPT_API === 1));
 
 $activePluginDefs = [
     ['slug' => 'facebook',         'label' => 'Facebook Ads',    'href' => '/dashboard/integration/facebook/',         'icon' => 'fi fi-rr-bullseye-arrow',      'active' => $isFbActive],
@@ -136,6 +137,7 @@ $activePluginDefs = [
     ['slug' => 'smtp',             'label' => 'SMTP Email',      'href' => '/dashboard/integration/smtp/',             'icon' => 'fi fi-rr-envelope',            'active' => $isSmtpActive],
     ['slug' => 'workflows',        'label' => 'Workflows',       'href' => '/dashboard/integration/workflows/',        'icon' => 'fi fi-rr-code-branch',         'active' => $isWorkflowsActive],
     ['slug' => 'webhooks',         'label' => 'Webhooks',        'href' => '/dashboard/integration/webhooks/',         'icon' => 'fi fi-rr-plug-connection',     'active' => $isWhActive],
+    ['slug' => 'chatgpt',          'label' => 'ChatGPT API',     'href' => '/dashboard/integration/chatgpt/',          'icon' => 'fi fi-rr-sparkles',            'active' => $isChatgptActive],
 ];
 
 if (!$isDigitalMarketingOnly) {

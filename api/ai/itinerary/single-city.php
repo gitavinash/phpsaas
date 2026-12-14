@@ -1,6 +1,13 @@
 <?php
 
-$chatGPTKey = (defined('CHAT_GPT_API') ? CHAT_GPT_API : '');
+$chatGptHelperPath = dirname(__DIR__, 3) . '/lib/modules/chatgpt.php';
+if (file_exists($chatGptHelperPath)) {
+    require_once $chatGptHelperPath;
+    $resolvedChatGpt = iswResolveChatGptConfig($connection ?? null, defined('SITE_ID') ? (int)SITE_ID : 0);
+    $chatGPTKey = $resolvedChatGpt['api_key'];
+} else {
+    $chatGPTKey = (defined('CHAT_GPT_API') ? CHAT_GPT_API : '');
+}
 
 if ($chatGPTKey != '') {
     $endpoint = "https://api.openai.com/v1/chat/completions";

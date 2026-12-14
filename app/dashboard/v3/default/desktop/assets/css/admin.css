@@ -41533,4 +41533,62 @@ nav.side-nav ul li.aside-overview-standalone {
   border-bottom: 1px solid var(--slate-100, #f1f5f9) !important;
 }
 
+/* Connect with ChatGPT API Integration */
+.integration-brand-logo.brand-chatgpt,
+.aside-plugin-icon-wrap.brand-chatgpt {
+  background: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+  color: #10a37f !important;
+}
+
+.package-header-icon.brand-chatgpt {
+  background: linear-gradient(135deg, #10a37f 0%, #059669 100%) !important;
+  color: #ffffff !important;
+}
+
+.v3-chatgpt-header-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.v3-chatgpt-info-banner {
+  margin-bottom: 18px;
+}
+
+.v3-chatgpt-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.v3-btn-restore-default {
+  color: #b91c1c !important;
+  border-color: #fecaca !important;
+  background: #fef2f2 !important;
+}
+
+.v3-btn-restore-default:hover {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+}
+
+.v3-btn-restore-default.is-hidden {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+  .v3-chatgpt-header-status {
+    gap: 8px;
+  }
+
+  #pluginChatgptApp .v3-form-actions-bar {
+    flex-wrap: wrap;
+    justify-content: space-between !important;
+  }
+}
+
+
 

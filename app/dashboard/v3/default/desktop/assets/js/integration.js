@@ -69,6 +69,7 @@
         upi: "brand-upi",
         webhooks: "brand-webhooks",
         workflows: "brand-workflows",
+        chatgpt: "brand-chatgpt",
       };
       return map[slug] || "brand-web-forms";
     },
@@ -425,6 +426,7 @@
       this.initSmtpPlugin();
       this.initGoogleAdsPlugin();
       this.initWebhooksPlugin();
+      this.initChatgptPlugin();
       // Payment Gateways
       this.initRazorpayPlugin();
       this.initInstamojoPlugin();
@@ -2291,6 +2293,303 @@
           },
         });
       });
+    },
+
+    // Connect with ChatGPT API
+    initChatgptPlugin: function () {
+      const self = this;
+      const $app = $("#pluginChatgptApp");
+      const $form = $("#pluginChatgptForm");
+      if (!$app.length || !$form.length) return;
+
+      let hadSavedCustomKey = false;
+      let userToggledManually = false;
+
+      const updateSourceBadge = function (data) {
+        const $badge = $("#chatgptKeySourceBadge");
+        const $hint = $("#chatgptSavedKeyHint");
+        const $restoreBtn = $("#btnRestoreDefaultChatgpt");
+        if (!$badge.length) return;
+
+        const isActive = data && data.enable_chatgpt_api === "1";
+        const hasCustom = !!(data && data.has_custom_key);
+
+        if (isActive && hasCustom) {
+          $badge
+            .removeClass("v3-badge-amber v3-badge-red")
+            .addClass("v3-badge-green")
+            .text("Custom API Key Active");
+          $hint.text("Saved custom key (" + (data.masked_api_key || "sk-...") + ") is actively replacing the default ChatGPT API.");
+        } else if (hasCustom) {
+          $badge
+            .removeClass("v3-badge-green v3-badge-red")
+            .addClass("v3-badge-amber")
+            .text("Paused · Using Default API");
+          $hint.text("Custom key (" + (data.masked_api_key || "sk-...") + ") is saved but paused. Enable the toggle above to replace the default API.");
+        } else {
+          $badge
+            .removeClass("v3-badge-green v3-badge-red")
+            .addClass("v3-badge-amber")
+            .text("Using Default API");
+          $hint.text("Paste an API key generated from platform.openai.com. Leave disabled to continue using the default key.");
+        }
+
+        if (hasCustom) {
+          $restoreBtn.removeClass("is-hidden");
+        } else {
+          $restoreBtn.addClass("is-hidden");
+        }
+      };
+
+      $.ajax({
+        url: "/api/v3/integration/chatgpt/",
+        method: "GET",
+        dataType: "json",
+        success: function (res) {
+          if (res && res.status === "success" && res.data) {
+            const d = res.data;
+            hadSavedCustomKey = !!d.has_custom_key;
+            $("#chatgptActiveToggle").prop("checked", d.enable_chatgpt_api === "1");
+            $("#chatgptApiKey").val(d.chatgpt_custom_api_key || "");
+            if (d.chatgpt_model) {
+              $("#chatgptModel").val(d.chatgpt_model);
+            }
+            updateSourceBadge(d);
+          }
+        },
+        error: function () {
+          self.showToast("Failed to load ChatGPT integration settings.", "error");
+        },
+      });
+
+      $(document)
+        .off("change.chatgptPlugin", "#chatgptActiveToggle")
+        .on("change.chatgptPlugin", "#chatgptActiveToggle", function () {
+          userToggledManually = true;
+        });
+
+      $(document)
+        .off("input.chatgptPlugin", "#chatgptApiKey")
+        .on("input.chatgptPlugin", "#chatgptApiKey", function () {
+          const val = ($(this).val() || "").trim();
+          if (!hadSavedCustomKey && !userToggledManually && val.length >= 10) {
+            $("#chatgptActiveToggle").prop("checked", true);
+          }
+        });
+
+      $(document)
+        .off("click.chatgptPlugin", "#btnToggleChatgptKey")
+        .on("click.chatgptPlugin", "#btnToggleChatgptKey", function (e) {
+          e.preventDefault();
+          const $inp = $("#chatgptApiKey");
+          const $icon = $(this).find("i");
+          if ($inp.attr("type") === "password") {
+            $inp.attr("type", "text");
+            $icon.removeClass("fi-rr-eye").addClass("fi-rr-eye-crossed");
+            $(this).attr("title", "Hide API key");
+          } else {
+            $inp.attr("type", "password");
+            $icon.removeClass("fi-rr-eye-crossed").addClass("fi-rr-eye");
+            $(this).attr("title", "Show API key");
+          }
+        });
+
+      $(document)
+        .off("click.chatgptPlugin", "#btnTestChatgptConnection")
+        .on("click.chatgptPlugin", "#btnTestChatgptConnection", function (e) {
+          e.preventDefault();
+          const apiKey = ($("#chatgptApiKey").val() || "").trim();
+          if (!apiKey) {
+            self.showToast("Please paste your ChatGPT (OpenAI) API key first.", "error");
+            $("#chatgptApiKey").focus();
+            return;
+          }
+
+          const $testBtn = $(this);
+          const originalBtnHtml = '<i class="fi fi-rr-check-circle"></i> <span>Verify API Key</span>';
+          $testBtn
+            .prop("disabled", true)
+            .addClass("is-loading")
+            .html('<i class="fi fi-rr-spinner animate-spin"></i> <span>Verifying Key...</span>');
+          $("#chatgptTestBadge")
+            .removeClass("v3-badge-green v3-badge-red")
+            .addClass("v3-badge-amber")
+            .html('<i class="fi fi-rr-spinner animate-spin"></i> Checking...');
+          $("#chatgptTestFeedback").html(
+            '<div class="v3-alert-inline process"><i class="fi fi-rr-spinner animate-spin"></i> <span>Validating API key against OpenAI servers...</span></div>'
+          );
+
+          $.ajax({
+            url: "/api/v3/integration/chatgpt/",
+            method: "POST",
+            data: JSON.stringify({
+              action: "test_connection",
+              chatgpt_custom_api_key: apiKey,
+              chatgpt_model: $("#chatgptModel").val() || "gpt-4o-mini",
+            }),
+            contentType: "application/json",
+            dataType: "json",
+            success: function (res) {
+              $testBtn.prop("disabled", false).removeClass("is-loading");
+              if (res && res.status === "success") {
+                $testBtn.html('<i class="fi fi-rr-check"></i> <span>Key Verified!</span>');
+                $("#chatgptTestBadge")
+                  .removeClass("v3-badge-amber v3-badge-red")
+                  .addClass("v3-badge-green")
+                  .html('<i class="fi fi-rr-check"></i> Verified');
+                $("#chatgptTestFeedback").html(
+                  '<div class="v3-alert-inline info"><i class="fi fi-rr-check"></i> <span>' +
+                    self.esc(res.msg || "OpenAI API key verified!") +
+                    "</span></div>"
+                );
+                self.showToast(res.msg || "OpenAI API key verified!", "success");
+                setTimeout(function () {
+                  $testBtn.html(originalBtnHtml);
+                }, 4000);
+              } else {
+                $testBtn.html('<i class="fi fi-rr-check-circle"></i> <span>Retry Verification</span>');
+                $("#chatgptTestBadge")
+                  .removeClass("v3-badge-amber v3-badge-green")
+                  .addClass("v3-badge-red")
+                  .html('<i class="fi fi-rr-cross"></i> Invalid');
+                $("#chatgptTestFeedback").html(
+                  '<div class="v3-alert-inline error"><i class="fi fi-rr-cross"></i> <span>' +
+                    self.esc((res && res.msg) || "Verification failed.") +
+                    "</span></div>"
+                );
+                self.showToast((res && res.msg) || "Verification failed.", "error");
+              }
+            },
+            error: function () {
+              $testBtn.prop("disabled", false).removeClass("is-loading").html(originalBtnHtml);
+              $("#chatgptTestBadge")
+                .removeClass("v3-badge-amber v3-badge-green")
+                .addClass("v3-badge-red")
+                .html('<i class="fi fi-rr-cross"></i> Error');
+              $("#chatgptTestFeedback").html(
+                '<div class="v3-alert-inline error"><i class="fi fi-rr-cross"></i> <span>Network error communicating with verification endpoint.</span></div>'
+              );
+              self.showToast("Network error verifying OpenAI API key.", "error");
+            },
+          });
+        });
+
+      $(document)
+        .off("click.chatgptPlugin", "#btnRestoreDefaultChatgpt")
+        .on("click.chatgptPlugin", "#btnRestoreDefaultChatgpt", function (e) {
+          e.preventDefault();
+          const $btn = $(this);
+
+          const executeRestore = function () {
+            $btn.prop("disabled", true).addClass("is-loading");
+            $.ajax({
+              url: "/api/v3/integration/chatgpt/",
+              method: "POST",
+              data: JSON.stringify({ action: "restore_default" }),
+              contentType: "application/json",
+              dataType: "json",
+              success: function (res) {
+                $btn.prop("disabled", false).removeClass("is-loading");
+                if (res && res.status === "success") {
+                  hadSavedCustomKey = false;
+                  userToggledManually = false;
+                  $("#chatgptActiveToggle").prop("checked", false);
+                  $("#chatgptApiKey").val("");
+                  $("#chatgptTestFeedback").empty();
+                  $("#chatgptTestBadge")
+                    .removeClass("v3-badge-red v3-badge-amber")
+                    .addClass("v3-badge-green")
+                    .text("Ready to Verify");
+                  updateSourceBadge(res.data || { enable_chatgpt_api: "0", has_custom_key: false });
+                  self.updateAsidePluginState("chatgpt", false);
+                  self.showToast(res.msg || "Restored default ChatGPT API.", "success");
+                } else {
+                  self.showToast((res && res.msg) || "Failed to restore default ChatGPT API.", "error");
+                }
+              },
+              error: function () {
+                $btn.prop("disabled", false).removeClass("is-loading");
+                self.showToast("Network error restoring default ChatGPT API.", "error");
+              },
+            });
+          };
+
+          if (typeof Swal !== "undefined" && typeof Swal.fire === "function") {
+            const isV9Plus = Swal.version && parseInt(String(Swal.version).split(".")[0], 10) >= 9;
+            const opts = {
+              title: "Restore Default ChatGPT API?",
+              text: "Your custom OpenAI API key will be removed and AI features will fall back to the default ChatGPT API.",
+              showCancelButton: true,
+              confirmButtonText: "Yes, Restore Default",
+              cancelButtonText: "Keep Custom Key",
+            };
+            opts[isV9Plus ? "icon" : "type"] = "warning";
+            Swal.fire(opts).then(function (result) {
+              if (result && (result.isConfirmed || result.value === true)) {
+                executeRestore();
+              }
+            });
+          } else if (window.confirm("Remove your custom OpenAI API key and restore the default ChatGPT API?")) {
+            executeRestore();
+          }
+        });
+
+      $(document)
+        .off("submit.chatgptPlugin", "#pluginChatgptForm")
+        .on("submit.chatgptPlugin", "#pluginChatgptForm", function (e) {
+          e.preventDefault();
+          const isActive = $("#chatgptActiveToggle").is(":checked");
+          const apiKey = ($("#chatgptApiKey").val() || "").trim();
+          const model = $("#chatgptModel").val() || "gpt-4o-mini";
+
+          if (apiKey !== "" && (apiKey.indexOf("sk-") !== 0 || apiKey.length < 20 || /\s/.test(apiKey))) {
+            self.showToast('Invalid OpenAI API key format. Keys must start with "sk-" and contain no spaces.', "error");
+            $("#chatgptApiKey").focus();
+            return;
+          }
+
+          if (isActive && apiKey === "") {
+            self.showToast("Please paste your ChatGPT (OpenAI) API key before activating.", "error");
+            $("#chatgptApiKey").focus();
+            return;
+          }
+
+          const $btn = $("#btnSaveChatgptPlugin");
+          $btn.prop("disabled", true).addClass("is-loading");
+
+          $.ajax({
+            url: "/api/v3/integration/chatgpt/",
+            method: "POST",
+            data: JSON.stringify({
+              action: "save",
+              enable_chatgpt_api: isActive ? "1" : "0",
+              chatgpt_custom_api_key: apiKey,
+              chatgpt_model: model,
+            }),
+            contentType: "application/json",
+            dataType: "json",
+            success: function (res) {
+              $btn.prop("disabled", false).removeClass("is-loading");
+              if (res && res.status === "success") {
+                const d = res.data || {};
+                hadSavedCustomKey = !!d.has_custom_key;
+                updateSourceBadge(d);
+                self.updateAsidePluginState("chatgpt", d.enable_chatgpt_api === "1");
+                self.showToast(res.msg || "ChatGPT API configuration saved.", "success");
+              } else {
+                self.showToast((res && res.msg) || "Failed to save ChatGPT API settings.", "error");
+              }
+            },
+            error: function (xhr) {
+              $btn.prop("disabled", false).removeClass("is-loading");
+              let errMsg = "Network error saving ChatGPT API settings.";
+              if (xhr && xhr.responseJSON && xhr.responseJSON.msg) {
+                errMsg = xhr.responseJSON.msg;
+              }
+              self.showToast(errMsg, "error");
+            },
+          });
+        });
     },
 
 

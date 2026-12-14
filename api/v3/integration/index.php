@@ -154,6 +154,7 @@ if ($method === 'GET') {
         'cashfree'         => '/app/dashboard/v3/default/desktop/assets/images/integration/cashfree.svg',
         'upi'              => '/app/dashboard/v3/default/desktop/assets/images/integration/upi.svg',
         'webhooks'         => '/app/dashboard/v3/default/desktop/assets/images/integration/webhooks.svg',
+        'chatgpt'          => '/app/dashboard/v3/default/desktop/assets/images/integration/chatgpt.svg',
         'social_video_hub' => '',
         'workflows'        => '',
     ];
@@ -493,6 +494,28 @@ if ($method === 'GET') {
                 'HMAC SHA-256 webhook secret verification',
                 'Plug-and-play Zapier & Make integration'
             ]
+        ],
+        [
+            'id'            => 'chatgpt',
+            'slug'          => 'chatgpt',
+            'title'         => 'Connect with ChatGPT API',
+            'category'      => 'developer',
+            'category_name' => 'AI & Automation',
+            'description'   => 'Paste your own OpenAI ChatGPT API key to replace the default platform ChatGPT API for AI itinerary generation and smart tools.',
+            'icon'          => 'chatgpt',
+            'config_url'    => '/dashboard/integration/chatgpt/',
+            'toggle_key'    => 'enable_chatgpt_api',
+            'is_active'     => ($configMap['enable_chatgpt_api'] ?? '0') === '1',
+            'status_label'  => ($configMap['enable_chatgpt_api'] ?? '0') === '1'
+                ? (!empty(trim((string)($configMap['chatgpt_custom_api_key'] ?? ''))) ? 'Custom Key Active' : 'Needs API Key')
+                : (!empty(trim((string)($configMap['chatgpt_custom_api_key'] ?? ''))) ? 'Configured · Paused' : 'Available'),
+            'is_connected'  => !empty(trim((string)($configMap['chatgpt_custom_api_key'] ?? ''))),
+            'is_configured' => !empty(trim((string)($configMap['chatgpt_custom_api_key'] ?? ''))),
+            'features'      => [
+                'Use your own OpenAI API key & billing',
+                'Replaces default ChatGPT API automatically',
+                'Live API key verification & model selector'
+            ]
         ]
     ];
 
@@ -557,7 +580,8 @@ if ($method === 'POST' || $method === 'PUT') {
             'smtp'                => 'enable_smtp_email',
             'upi'                 => 'enable_upi',
             'webhooks'            => 'enable_webhooks',
-            'workflows'           => 'enable_workflows'
+            'workflows'           => 'enable_workflows',
+            'chatgpt'             => 'enable_chatgpt_api'
         ], $paymentGateways);
         $toggleKey = $slugMap[$pluginSlug] ?? '';
     }
@@ -626,6 +650,13 @@ if ($method === 'POST' || $method === 'PUT') {
             'active_slug'       => $pluginSlug,
             'deactivated_slugs' => $deactivatedSlugs
         ];
+        if ($pluginSlug === 'chatgpt' || $toggleKey === 'enable_chatgpt_api') {
+            $chatGptHelperPath = (defined('ROOT') ? ROOT : dirname(__DIR__, 3)) . '/lib/modules/chatgpt.php';
+            if (file_exists($chatGptHelperPath)) {
+                require_once $chatGptHelperPath;
+                iswSyncChatGptConfigState($connection, $siteId, $isActive === 1);
+            }
+        }
         if ($pluginSlug === 'whatsapp_web') {
             $chkDevQ = @mysqli_query($connection, "SELECT device_id FROM " . TABLE_PREFIX . "whatsapp_device WHERE device_site_id = {$siteId} AND device_status = 'connected' LIMIT 1");
             $resPayload['has_connected_device'] = ($chkDevQ && mysqli_num_rows($chkDevQ) > 0);
