@@ -3657,16 +3657,37 @@
               ${isAssigned ? responseTrackerSidebarHtml : ""}
 
               <!-- 2. Quick Actions Sidebar for Telecallers (2nd Priority) -->
+              ${(() => {
+                const isConfirmedSale = st === 1;
+                const isClosedOutcome = [5, 16, 17, 28, 29].includes(st);
+                const proposalPrimaryClass = (!hasItinerarySent && !isConfirmedSale && !isClosedOutcome) ? "is-primary-cta" : "";
+                const headerSubtitle = isConfirmedSale
+                  ? "Booking confirmed &amp; fulfillment"
+                  : isClosedOutcome
+                    ? "Closed lead actions"
+                    : hasItinerarySent
+                      ? "Collect payment &amp; close deal"
+                      : "Connect &amp; share proposal";
+                const statusPillHtml = isConfirmedSale
+                  ? '<span class="v3-fa-status-pill pill-sent"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> Confirmed</span>'
+                  : isClosedOutcome
+                    ? '<span class="v3-fa-status-pill pill-closed"><i class="fi fi-rr-cross-circle" aria-hidden="true"></i> Closed</span>'
+                    : hasItinerarySent
+                      ? '<span class="v3-fa-status-pill pill-quote"><i class="fi fi-rr-paper-plane" aria-hidden="true"></i> Quote Sent</span>'
+                      : '<span class="v3-fa-status-pill pill-neutral"><i class="fi fi-rr-clock" aria-hidden="true"></i> Needs Quote</span>';
+                const hasPaymentSection = !self.isPackageSix && (hasItinerarySent || isOperationsUser) && (self.leadViewOptions.show_payment_link !== false || self.leadViewOptions.show_record_payment !== false);
+
+                return `
               <div class="v3-sidebar-card v3-fast-actions-card">
                 <div class="v3-fa-header">
                   <div class="v3-fa-title-group">
-                    <span class="v3-fa-title-icon"><i class="fi fi-rr-bolt"></i></span>
+                    <span class="v3-fa-title-icon" aria-hidden="true"><i class="fi fi-rr-bolt"></i></span>
                     <div>
                       <h4 class="v3-fa-title">Quick Actions</h4>
-                      <span class="v3-fa-subtitle">Engagement &amp; closing</span>
+                      <span class="v3-fa-subtitle">${headerSubtitle}</span>
                     </div>
                   </div>
-                  ${hasItinerarySent ? '<span class="v3-fa-status-pill pill-sent"><i class="fi fi-rr-check"></i> Itinerary Sent</span>' : '<span class="v3-fa-status-pill pill-neutral"><i class="fi fi-rr-clock"></i> New Lead</span>'}
+                  ${statusPillHtml}
                 </div>
 
                 ${
@@ -3681,8 +3702,8 @@
                             const targetAttr = waAct.is_wame ? 'target="_blank" rel="noopener noreferrer"' : '';
                             return `
                               <a href="${waAct.target_url}" ${targetAttr} class="v3-fa-contact-btn btn-wa" data-tooltip="${waAct.tooltip}" data-phone="${lead.wa_mobile}" data-name="${encodeURIComponent(lead.first_name || lead.name || '')}" data-lead-id="${self.leadId || ''}" data-chat-id="${waAct.existing_chat_id || ''}" data-is-wame="${waAct.is_wame ? '1' : '0'}">
-                                ${WA_SVG}
-                                <span>WhatsApp</span>
+                                <span class="v3-fa-contact-icon" aria-hidden="true">${WA_SVG}</span>
+                                <span class="v3-fa-contact-label">WhatsApp</span>
                               </a>
                             `;
                           })()
@@ -3693,41 +3714,44 @@
                       lead.mobile && self.leadViewOptions.show_call_button
                         ? `
                       <a href="tel:${lead.mobile}" class="v3-fa-contact-btn btn-call" data-tooltip="Call ${lead.mobile}">
-                        <i class="fi fi-rr-phone-call"></i>
-                        <span>Call</span>
+                        <span class="v3-fa-contact-icon" aria-hidden="true"><i class="fi fi-rr-phone-call"></i></span>
+                        <span class="v3-fa-contact-label">Call</span>
                       </a>
                     `
                         : ""
                     }
 
                     <button type="button" class="v3-fa-contact-btn btn-followup" id="btnSideSetFollowUp" data-tooltip="Schedule next reminder or task">
-                      <i class="fi fi-rr-alarm-clock"></i>
-                      <span>Follow-Up</span>
+                      <span class="v3-fa-contact-icon" aria-hidden="true"><i class="fi fi-rr-alarm-clock"></i></span>
+                      <span class="v3-fa-contact-label">Follow-Up</span>
                     </button>
                   </div>
 
-                  <!-- Deal Progression Section -->
+                  <!-- Proposal Section -->
+                  ${
+                    !self.isPackageSix
+                      ? `
                   <div class="v3-fa-section">
-                    <div class="v3-fa-section-label">Deal Progression</div>
+                    <div class="v3-fa-section-label">
+                      <span class="v3-fa-dot dot-blue" aria-hidden="true"></span>
+                      <span>Proposal</span>
+                    </div>
                     <div class="v3-fa-deal-actions">
                       ${
-                        !self.isPackageSix
+                        self.isTransporter
                           ? `
-                        ${
-                          self.isTransporter
-                            ? `
                             ${
                               self.leadViewOptions.show_send_quotation
                                 ? `
-                            <button type="button" class="v3-fa-row-action action-itinerary" id="btnSideSendQuotation" data-tooltip="Build & send quotation">
+                            <button type="button" class="v3-fa-row-action action-itinerary ${proposalPrimaryClass}" id="btnSideSendQuotation" data-tooltip="Build & send quotation">
                               <div class="v3-fa-row-left">
-                                <span class="v3-fa-row-icon icon-cyan"><i class="fi fi-rr-document"></i></span>
+                                <span class="v3-fa-row-icon icon-cyan" aria-hidden="true"><i class="fi fi-rr-document"></i></span>
                                 <div class="v3-fa-row-text">
                                   <span class="v3-fa-row-title">Send Quotation</span>
-                                  <span class="v3-fa-row-sub">${hasItinerarySent ? (quotePrice > 0 ? "Active Quote: ₹" + quotePrice.toLocaleString("en-IN") + " · Click to revise" : "Quotation sent · Click to customize") : "Vehicle &amp; route proposal"}</span>
+                                  <span class="v3-fa-row-sub">${hasItinerarySent ? (quotePrice > 0 ? "Quote: ₹" + quotePrice.toLocaleString("en-IN") + " · Revise" : "Quotation sent · Revise") : "Create vehicle &amp; route quote"}</span>
                                 </div>
                               </div>
-                              ${hasItinerarySent ? '<span class="v3-fa-row-badge badge-sky"><i class="fi fi-rr-check"></i> Sent</span>' : '<i class="fi fi-rr-angle-right v3-fa-row-arrow"></i>'}
+                              <i class="fi fi-rr-angle-right v3-fa-row-arrow" aria-hidden="true"></i>
                             </button>
                             `
                                 : ""
@@ -3737,49 +3761,64 @@
                                 ? `
                             <button type="button" class="v3-fa-row-action action-vehicle-photos" id="btnSideSendVehiclePhotos" data-tooltip="Select & send vehicle photos">
                               <div class="v3-fa-row-left">
-                                <span class="v3-fa-row-icon icon-amber"><i class="fi fi-rr-camera"></i></span>
+                                <span class="v3-fa-row-icon icon-amber" aria-hidden="true"><i class="fi fi-rr-camera"></i></span>
                                 <div class="v3-fa-row-text">
                                   <span class="v3-fa-row-title">Send Vehicle Photos</span>
-                                  <span class="v3-fa-row-sub">Share vehicle photos &amp; profile with client</span>
+                                  <span class="v3-fa-row-sub">Share vehicle photos &amp; profile</span>
                                 </div>
                               </div>
-                              <i class="fi fi-rr-angle-right v3-fa-row-arrow"></i>
+                              <i class="fi fi-rr-angle-right v3-fa-row-arrow" aria-hidden="true"></i>
                             </button>
                             `
                                 : ""
                             }
-                            `
-                            : (self.leadViewOptions.show_send_itinerary
-                                ? `
-                            <button type="button" class="v3-fa-row-action action-itinerary" id="btnSideSendItinerary" data-tooltip="${hasItinerarySent ? "Review, customize or revise itinerary" : "Create & send tour itinerary"}">
+                          `
+                          : (self.leadViewOptions.show_send_itinerary
+                              ? `
+                            <button type="button" class="v3-fa-row-action action-itinerary ${proposalPrimaryClass}" id="btnSideSendItinerary" data-tooltip="${hasItinerarySent ? "Review, customize or revise itinerary" : "Create & send tour itinerary"}">
                               <div class="v3-fa-row-left">
-                                <span class="v3-fa-row-icon icon-cyan"><i class="fi fi-rr-paper-plane"></i></span>
+                                <span class="v3-fa-row-icon icon-cyan" aria-hidden="true"><i class="fi fi-rr-paper-plane"></i></span>
                                 <div class="v3-fa-row-text">
                                   <span class="v3-fa-row-title">Send Itinerary</span>
-                                  <span class="v3-fa-row-sub">${hasItinerarySent ? (quotePrice > 0 ? "Active Quote: ₹" + quotePrice.toLocaleString("en-IN") + " · Click to revise" : "Quotation sent · Click to customize / revise") : "Build quotation and share with client"}</span>
+                                  <span class="v3-fa-row-sub">${hasItinerarySent ? (quotePrice > 0 ? "Quote: ₹" + quotePrice.toLocaleString("en-IN") + " · Revise" : "Itinerary sent · Revise") : "Build &amp; share tour quote"}</span>
                                 </div>
                               </div>
-                              ${hasItinerarySent ? '<span class="v3-fa-row-badge badge-sky"><i class="fi fi-rr-check"></i> Sent</span>' : '<i class="fi fi-rr-angle-right v3-fa-row-arrow"></i>'}
+                              <i class="fi fi-rr-angle-right v3-fa-row-arrow" aria-hidden="true"></i>
                             </button>
-                            `
-                                : "")
-                        }
-                      `
-                          : ""
+                          `
+                              : "")
                       }
+                    </div>
+                  </div>
+                  `
+                      : ""
+                  }
 
+                  <!-- Payments & Close Section -->
+                  ${
+                    hasPaymentSection || (!isConfirmedSale && self.leadViewOptions.show_convert_sale !== false)
+                      ? `
+                  <div class="v3-fa-section">
+                    <div class="v3-fa-section-label">
+                      <span class="v3-fa-dot ${hasPaymentSection ? "dot-purple" : "dot-green"}" aria-hidden="true"></span>
+                      <span>${hasPaymentSection ? "Payments &amp; Close" : "Close Deal"}</span>
+                    </div>
+                    <div class="v3-fa-deal-actions">
                       ${
-                        !self.isPackageSix && (hasItinerarySent || isOperationsUser)
+                        hasPaymentSection
                           ? `
                         <div class="v3-fa-split-row">
                           ${
                             self.leadViewOptions.show_payment_link !== false
                               ? `
                             <button type="button" class="v3-fa-compact-action action-paylink" id="btnSideSendPaymentLink" data-tooltip="Generate & send online deposit link">
-                              <span class="v3-fa-compact-icon icon-purple"><i class="fi fi-rr-link"></i></span>
+                              <div class="v3-fa-compact-top">
+                                <span class="v3-fa-compact-icon icon-purple" aria-hidden="true"><i class="fi fi-rr-link"></i></span>
+                                <span class="v3-fa-compact-tag">Online</span>
+                              </div>
                               <div class="v3-fa-compact-text">
                                 <span class="v3-fa-compact-label">Payment Link</span>
-                                <span class="v3-fa-compact-sub">Online UPI &amp; Cards</span>
+                                <span class="v3-fa-compact-sub">UPI &amp; Cards</span>
                               </div>
                             </button>
                             `
@@ -3790,10 +3829,13 @@
                             self.leadViewOptions.show_record_payment !== false
                               ? `
                             <button type="button" class="v3-fa-compact-action action-recordpay" id="btnSideRecordPayment" data-tooltip="Log cash, UPI, or transfer received">
-                              <span class="v3-fa-compact-icon icon-teal"><i class="fi fi-rr-indian-rupee-sign"></i></span>
+                              <div class="v3-fa-compact-top">
+                                <span class="v3-fa-compact-icon icon-purple" aria-hidden="true"><i class="fi fi-rr-indian-rupee-sign"></i></span>
+                                <span class="v3-fa-compact-tag">Manual</span>
+                              </div>
                               <div class="v3-fa-compact-text">
                                 <span class="v3-fa-compact-label">Record Payment</span>
-                                <span class="v3-fa-compact-sub">Cash · NEFT · Manual</span>
+                                <span class="v3-fa-compact-sub">Cash · NEFT · UPI</span>
                               </div>
                             </button>
                             `
@@ -3805,10 +3847,10 @@
                       }
 
                       ${
-                        st !== 1 && self.leadViewOptions.show_convert_sale !== false
+                        !isConfirmedSale && self.leadViewOptions.show_convert_sale !== false
                           ? `
                         <button type="button" class="v3-fa-convert-btn" id="btnSideConvertToSale" data-tooltip="Mark lead as confirmed sale & convert to booking">
-                          <i class="fi fi-rr-check-circle"></i>
+                          <i class="fi fi-rr-check-circle" aria-hidden="true"></i>
                           <span>Convert to Confirmed Sale</span>
                         </button>
                       `
@@ -3816,57 +3858,73 @@
                       }
                     </div>
                   </div>
+                  `
+                      : ""
+                  }
 
                   ${
                     isOperationsUser
                       ? `
                   <!-- Operations & Fulfillment Section -->
-                  <div class="v3-fa-section">
-                    <div class="v3-fa-section-label">Operations Fulfillment</div>
-                    <div class="v3-fa-deal-actions">
+                  <details class="v3-fa-ops-details" ${isConfirmedSale ? "open" : ""}>
+                    <summary class="v3-fa-ops-summary">
+                      <span class="v3-fa-ops-summary-left">
+                        <span class="v3-fa-dot dot-teal" aria-hidden="true"></span>
+                        <span>Operations Fulfillment</span>
+                        <span class="v3-fa-ops-count">5</span>
+                      </span>
+                      <i class="fi fi-rr-angle-small-down v3-fa-ops-chevron" aria-hidden="true"></i>
+                    </summary>
+                    <div class="v3-fa-deal-actions v3-fa-ops-list">
                       <button type="button" class="v3-fa-row-action action-booking btn-open-booking-modal" id="btnSideBookingRequest" data-id="${lead.id}" data-tooltip="Dispatch Vendor / Hotel / Cab Booking Request">
                         <div class="v3-fa-row-left">
-                          <span class="v3-fa-row-icon icon-blue"><i class="fi fi-rr-paper-plane"></i></span>
+                          <span class="v3-fa-row-icon icon-blue" aria-hidden="true"><i class="fi fi-rr-paper-plane"></i></span>
                           <div class="v3-fa-row-text">
                             <span class="v3-fa-row-title">Send Booking Request</span>
-                            <span class="v3-fa-row-sub">Dispatch vendor, hotel or cab reservation</span>
+                            <span class="v3-fa-row-sub">Vendor, hotel or cab reservation</span>
                           </div>
                         </div>
-                        <i class="fi fi-rr-angle-right v3-fa-row-arrow"></i>
+                        <i class="fi fi-rr-angle-right v3-fa-row-arrow" aria-hidden="true"></i>
                       </button>
 
                       <button type="button" class="v3-fa-row-action action-voucher btn-open-voucher-modal" id="btnSideIssueVoucher" data-id="${lead.id}" data-tooltip="Issue Confirmation Voucher for Guest">
                         <div class="v3-fa-row-left">
-                          <span class="v3-fa-row-icon icon-gold"><i class="fi fi-rr-ticket"></i></span>
+                          <span class="v3-fa-row-icon icon-gold" aria-hidden="true"><i class="fi fi-rr-ticket"></i></span>
                           <div class="v3-fa-row-text">
                             <span class="v3-fa-row-title">Issue Voucher</span>
-                            <span class="v3-fa-row-sub">Hotel ref numbers, driver &amp; guest voucher</span>
+                            <span class="v3-fa-row-sub">Hotel ref, driver &amp; guest voucher</span>
                           </div>
                         </div>
-                        <i class="fi fi-rr-angle-right v3-fa-row-arrow"></i>
+                        <i class="fi fi-rr-angle-right v3-fa-row-arrow" aria-hidden="true"></i>
                       </button>
 
                       <button type="button" class="v3-fa-row-action action-dispatch btn-open-driver-dispatch" id="btnSideDriverDispatch" data-id="${lead.id}" data-tooltip="Assign Chauffeur &amp; Pre-Trip WhatsApp Dispatch">
                         <div class="v3-fa-row-left">
-                          <span class="v3-fa-row-icon icon-teal"><i class="fi fi-rr-car"></i></span>
+                          <span class="v3-fa-row-icon icon-teal" aria-hidden="true"><i class="fi fi-rr-car"></i></span>
                           <div class="v3-fa-row-text">
                             <span class="v3-fa-row-title">Trip Planner &amp; Dispatch</span>
-                            <span class="v3-fa-row-sub">Assign chauffeur, vehicle &amp; pre-trip info</span>
+                            <span class="v3-fa-row-sub">Assign chauffeur &amp; pre-trip info</span>
                           </div>
                         </div>
-                        <i class="fi fi-rr-angle-right v3-fa-row-arrow"></i>
+                        <i class="fi fi-rr-angle-right v3-fa-row-arrow" aria-hidden="true"></i>
                       </button>
 
                       <div class="v3-fa-split-row">
                         <button type="button" class="v3-fa-compact-action action-invoice btn-open-invoice-modal" id="btnSideInvoice" data-id="${lead.id}" data-tooltip="Generate Proforma / Invoice">
-                          <span class="v3-fa-compact-icon icon-purple"><i class="fi fi-rr-document-signed"></i></span>
+                          <div class="v3-fa-compact-top">
+                            <span class="v3-fa-compact-icon icon-purple" aria-hidden="true"><i class="fi fi-rr-document-signed"></i></span>
+                            <span class="v3-fa-compact-tag">Billing</span>
+                          </div>
                           <div class="v3-fa-compact-text">
                             <span class="v3-fa-compact-label">Invoice</span>
                             <span class="v3-fa-compact-sub">Proforma / Bill</span>
                           </div>
                         </button>
                         <button type="button" class="v3-fa-compact-action action-feedback btn-lead-trigger-feedback" data-lead-id="${lead.id}" data-tooltip="Send Review / Feedback via WhatsApp">
-                          <span class="v3-fa-compact-icon icon-amber"><i class="fi fi-rr-star"></i></span>
+                          <div class="v3-fa-compact-top">
+                            <span class="v3-fa-compact-icon icon-amber" aria-hidden="true"><i class="fi fi-rr-star"></i></span>
+                            <span class="v3-fa-compact-tag">Review</span>
+                          </div>
                           <div class="v3-fa-compact-text">
                             <span class="v3-fa-compact-label">Feedback</span>
                             <span class="v3-fa-compact-sub">Post-Trip Review</span>
@@ -3874,27 +3932,29 @@
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </details>
                   `
                       : ""
                   }
 
                   <!-- Management / Secondary Actions -->
                   <div class="v3-fa-footer-row">
-                    <button type="button" class="v3-fa-subtle-btn btn-danger-subtle btn-full-width" id="btnSideCloseLeadModal" title="Mark as lost or archive lead">
-                      <i class="fi fi-rr-cross-circle"></i> <span>Lost / Close Lead</span>
+                    <button type="button" class="v3-fa-subtle-btn btn-danger-subtle btn-full-width" id="btnSideCloseLeadModal" data-tooltip="Mark as lost or archive lead">
+                      <i class="fi fi-rr-cross-circle" aria-hidden="true"></i> <span>Lost / Close Lead</span>
                     </button>
                   </div>
                 `
                     : `
                   <div class="v3-unassigned-lead-banner">
-                    <div class="v3-unassigned-icon"><i class="fi fi-rr-lock"></i></div>
+                    <div class="v3-unassigned-icon" aria-hidden="true"><i class="fi fi-rr-lock"></i></div>
                     <h5 class="v3-unassigned-title">Lead Unassigned</h5>
                     <p class="v3-unassigned-desc">Quick Actions will be visible and enabled once this lead is assigned to a representative.</p>
                   </div>
                 `
                 }
               </div>
+              `;
+              })()}
             </div>
           </div>
         </div>
@@ -11009,19 +11069,15 @@
             );
         }
         if ($sideBtn.length) {
-          if (!$sideBtn.data("orig-title")) {
-            $sideBtn.data(
-              "orig-title",
-              $sideBtn.find(".fast-tile-title").text(),
-            );
-            $sideBtn.data("orig-sub", $sideBtn.find(".fast-tile-sub").text());
+          if (!$sideBtn.data("orig-html")) {
+            $sideBtn.data("orig-html", $sideBtn.html());
           }
-          $sideBtn.prop("disabled", true).addClass("is-loading disabled");
           $sideBtn
-            .find(".fast-tile-icon")
-            .html('<i class="fi fi-rr-spinner fi-rr-spin"></i>');
-          $sideBtn.find(".fast-tile-title").text("Converting...");
-          $sideBtn.find(".fast-tile-sub").text("Please wait...");
+            .prop("disabled", true)
+            .addClass("is-loading disabled")
+            .html(
+              '<i class="fi fi-rr-spinner fi-rr-spin" aria-hidden="true"></i> <span>Converting...</span>',
+            );
         }
       };
 
@@ -11033,13 +11089,11 @@
             .removeClass("is-loading disabled")
             .html($heroBtn.data("orig-html"));
         }
-        if ($sideBtn.length && $sideBtn.data("orig-title")) {
-          $sideBtn.prop("disabled", false).removeClass("is-loading disabled");
+        if ($sideBtn.length && $sideBtn.data("orig-html")) {
           $sideBtn
-            .find(".fast-tile-icon")
-            .html('<i class="fi fi-rr-check-circle"></i>');
-          $sideBtn.find(".fast-tile-title").text($sideBtn.data("orig-title"));
-          $sideBtn.find(".fast-tile-sub").text($sideBtn.data("orig-sub"));
+            .prop("disabled", false)
+            .removeClass("is-loading disabled")
+            .html($sideBtn.data("orig-html"));
         }
       };
 
