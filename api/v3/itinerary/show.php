@@ -15,6 +15,13 @@ if (!isset($connection)) {
     }
 }
 
+if (!function_exists('generateInlineQrDataUri')) {
+    $utilPath = defined('UTIL_FUNCTIONS') ? UTIL_FUNCTIONS : (dirname(__DIR__, 3) . '/lib/functions/utils.php');
+    if (file_exists($utilPath)) {
+        require_once $utilPath;
+    }
+}
+
 $tblPrefix = defined('TABLE_PREFIX') && !empty(TABLE_PREFIX) ? TABLE_PREFIX : (defined('DB_CUSTOM_PREFIX') ? DB_CUSTOM_PREFIX : 'isw_');
 $siteId    = defined('SITE_ID') ? (int) SITE_ID : (int)($_SESSION['site_id'] ?? 0);
 
@@ -30,7 +37,7 @@ if (isset($connection) && $siteId > 0) {
               'company_name', 'site_mobile', 'company_mobile', 'site_email', 'company_email', 
               'company_whatsapp_number', 'company_address', 'company_site_domain', 'company_social_media',
               'bank_name', 'bank_ac_name', 'bank_ac_number', 'bank_ifsc', 'bank_address', 'bank_details', 
-              'upi_id', 'upi_details', 'pg_upi_address',
+              'upi_id', 'upi_details', 'pg_upi_address', 'company_upi_id',
               'payment_policy', 'cancellation_policy', 'terms_and_conditions'
           )
           AND site_configuration_status = 1
@@ -66,8 +73,14 @@ if (isset($connection) && $siteId > 0) {
     if (!defined('COMPANY_BANK_ADDRESS') && !empty($dbConfigMap['bank_address'])) define('COMPANY_BANK_ADDRESS', $dbConfigMap['bank_address']);
     if (!defined('COMPANY_BANK_DETAILS') && !empty($dbConfigMap['bank_details'])) define('COMPANY_BANK_DETAILS', $dbConfigMap['bank_details']);
     
-    $resolvedUpi = $dbConfigMap['upi_id'] ?? ($dbConfigMap['upi_details'] ?? ($dbConfigMap['pg_upi_address'] ?? ''));
-    if (!defined('COMPANY_UPI_ID') && !empty($resolvedUpi)) define('COMPANY_UPI_ID', $resolvedUpi);
+    $resolvedUpi = '';
+    foreach (['company_upi_id', 'upi_id', 'upi_details', 'pg_upi_address'] as $upiKey) {
+        if (!empty($dbConfigMap[$upiKey]) && trim((string)$dbConfigMap[$upiKey]) !== '') {
+            $resolvedUpi = trim((string)$dbConfigMap[$upiKey]);
+            break;
+        }
+    }
+    if (!defined('COMPANY_UPI_ID') && $resolvedUpi !== '') define('COMPANY_UPI_ID', $resolvedUpi);
 
     // Standard Policies from site configuration
     if (!defined('COMPANY_PAYMENT_POLICY') && !empty($dbConfigMap['payment_policy'])) define('COMPANY_PAYMENT_POLICY', $dbConfigMap['payment_policy']);

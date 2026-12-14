@@ -342,3 +342,79 @@ function createLog($connection, $refId, $refType, $logType, $description, $inter
 
     return $result;
 }
+
+if (!function_exists('generateInlineQrDataUri')) {
+    /**
+     * Generates a self-contained data URI (PNG via phpqrcode+GD, or SVG fallback)
+     * so QR codes render offline and inside html2canvas/headless PDF exports without CORS failures.
+     */
+    function generateInlineQrDataUri(string $payload, int $size = 6, int $margin = 2): string
+    {
+        $payload = trim($payload);
+        if ($payload === '') {
+            return '';
+        }
+
+        if (!class_exists('QRcode')) {
+            $qrLibPath = defined('QR_CODE') ? (QR_CODE . 'qrlib.php') : (dirname(__DIR__) . '/resource/qrcode/qrlib.php');
+            if (file_exists($qrLibPath)) {
+                $prevErr = error_reporting();
+                error_reporting($prevErr & ~E_DEPRECATED & ~E_NOTICE & ~E_WARNING);
+                try {
+                    require_once $qrLibPath;
+                } finally {
+                    error_reporting($prevErr);
+                }
+            }
+        }
+
+        if (!class_exists('QRcode')) {
+            return '';
+        }
+
+        $prevErr = error_reporting();
+        error_reporting($prevErr & ~E_DEPRECATED & ~E_NOTICE & ~E_WARNING);
+        try {
+            if (function_exists('imagecreate') && function_exists('imagepng')) {
+                ob_start();
+                QRcode::png($payload, false, defined('QR_ECLEVEL_M') ? QR_ECLEVEL_M : 1, $size, $margin);
+                $pngBytes = ob_get_clean();
+                if (is_string($pngBytes) && strlen($pngBytes) > 24 && substr($pngBytes, 0, 8) === "\x89PNG\r\n\x1a\n") {
+                    return 'data:image/png;base64,' . base64_encode($pngBytes);
+                }
+            }
+
+            // Pure-PHP SVG fallback when GD is unavailable
+            $grid = QRcode::text($payload, false, defined('QR_ECLEVEL_M') ? QR_ECLEVEL_M : 1);
+            if (is_array($grid) && !empty($grid)) {
+                $rows = count($grid);
+                $cols = strlen((string)$grid[0]);
+                $dim = $cols + ($margin * 2);
+                $paths = '';
+                for ($y = 0; $y < $rows; $y++) {
+                    $line = (string)$grid[$y];
+                    for ($x = 0; $x < $cols; $x++) {
+                        if ($line[$x] === '1') {
+                            $px = $x + $margin;
+                            $py = $y + $margin;
+                            $paths .= "M{$px},{$py}h1v1h-1z";
+                        }
+                    }
+                }
+                $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $dim . ' ' . $dim . '" shape-rendering="crispEdges">'
+                    . '<rect width="' . $dim . '" height="' . $dim . '" fill="#ffffff"/>'
+                    . '<path d="' . $paths . '" fill="#000000"/></svg>';
+                return 'data:image/svg+xml;base64,' . base64_encode($svg);
+            }
+        } catch (\Throwable $e) {
+            if (ob_get_level() > 0) {
+                @ob_end_clean();
+            }
+            error_log('[generateInlineQrDataUri] Error: ' . $e->getMessage());
+        } finally {
+            error_reporting($prevErr);
+        }
+
+        return '';
+    }
+}

@@ -276,7 +276,23 @@ $companyBankAcNumber  = defined('COMPANY_BANK_AC_NUMBER') ? COMPANY_BANK_AC_NUMB
 $companyBankIfsc      = defined('COMPANY_BANK_IFSC') ? COMPANY_BANK_IFSC : ($bank_ifsc ?? ($bankDetailsMap['bank_ifsc'] ?? ''));
 $companyBankAddress   = defined('COMPANY_BANK_ADDRESS') ? COMPANY_BANK_ADDRESS : ($bank_address ?? ($bankDetailsMap['bank_address'] ?? ''));
 $companyBankDetails   = defined('COMPANY_BANK_DETAILS') ? COMPANY_BANK_DETAILS : ($bank_details ?? ($bankDetailsMap['bank_details'] ?? ''));
-$companyUpiId         = defined('COMPANY_UPI_ID') ? COMPANY_UPI_ID : ($upi_id ?? ($bankDetailsMap['upi_id'] ?? ($upi_details ?? ($bankDetailsMap['upi_details'] ?? ''))));
+$companyUpiId = '';
+foreach ([
+    defined('COMPANY_UPI_ID') ? COMPANY_UPI_ID : '',
+    $upi_id ?? '',
+    $bankDetailsMap['upi_id'] ?? '',
+    $upi_details ?? '',
+    $bankDetailsMap['upi_details'] ?? '',
+    $pg_upi_address ?? '',
+    defined('UPI_DETAILS') ? UPI_DETAILS : '',
+    defined('PG_UPI_ADDRESS') ? PG_UPI_ADDRESS : '',
+] as $upiCand) {
+    $upiCand = trim((string)$upiCand);
+    if ($upiCand !== '') {
+        $companyUpiId = $upiCand;
+        break;
+    }
+}
 $hasRealBankDetails   = !empty($companyBankAcNumber) || !empty($companyBankName) || !empty($companyBankDetails);
 $hasUpiDetails        = !empty($companyUpiId);
 
@@ -286,7 +302,10 @@ $upiPayAmt    = ($advance30Percent > 0) ? $advance30Percent : ($finalPriceVal > 
 $upiQrUrl     = '';
 if ($hasUpiDetails) {
     $upiPayload = "upi://pay?pa=" . rawurlencode($companyUpiId) . "&pn=" . rawurlencode($upiPayeeName) . "&am=" . number_format($upiPayAmt, 2, '.', '') . "&cu=INR&tn=" . rawurlencode("Quote " . $cleanQuoteRef);
-    $upiQrUrl   = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=2&data=" . urlencode($upiPayload);
+    $upiQrUrl   = function_exists('generateInlineQrDataUri') ? generateInlineQrDataUri($upiPayload) : '';
+    if ($upiQrUrl === '') {
+        $upiQrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=2&data=" . urlencode($upiPayload);
+    }
 }
 
 // Validity & Pax Summary
@@ -2515,7 +2534,10 @@ $checkTransitOrTripEnd = function($d, $idx, $total, $title, $overview) {
                         onclone: function (clonedDoc) {
                             const imgs = clonedDoc.querySelectorAll('img');
                             imgs.forEach(function (img) {
-                                img.crossOrigin = 'anonymous';
+                                const srcVal = img.getAttribute('src') || '';
+                                if (srcVal && !srcVal.startsWith('data:')) {
+                                    img.crossOrigin = 'anonymous';
+                                }
                                 img.loading = 'eager';
                             });
                         }
