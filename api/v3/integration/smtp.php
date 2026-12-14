@@ -107,6 +107,17 @@ if ($method === 'GET') {
         $data['email_smtp_ssl'] = 'tls';
     }
 
+    $notifHelperPath = dirname(__DIR__) . '/notifications/read_notification_helper.php';
+    if (file_exists($notifHelperPath)) {
+        require_once $notifHelperPath;
+        $universalSecret = getUniversalZeptoWebhookSecret($connection);
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+        $host = $_SERVER['HTTP_HOST'] ?? (defined('SITE_DOMAIN') ? SITE_DOMAIN : '');
+        $baseOrigin = $host !== '' ? ($scheme . $host) : (defined('SITE_URL') ? rtrim((string)SITE_URL, '/') : '');
+        $data['zepto_webhook_secret'] = $universalSecret;
+        $data['zepto_webhook_url'] = $baseOrigin . '/api/v3/notifications/zeptomail-webhook/?token=' . urlencode($universalSecret);
+    }
+
     echo json_encode(['status' => 'success', 'data' => $data]);
     exit;
 }

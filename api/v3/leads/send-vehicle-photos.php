@@ -335,6 +335,12 @@ if ($sendEmail) {
         ";
 
         if (defined('SEND_EMAIL') && file_exists(SEND_EMAIL)) {
+            $crmTrackingContext = [
+                'site_id'  => (int)$leadSiteId,
+                'lead_id'  => (int)$leadId,
+                'agent_id' => (int)($lead['enquiry_agent'] ?? 0),
+                'category' => 'vehicle_photos',
+            ];
             ob_start();
             try {
                 require SEND_EMAIL;

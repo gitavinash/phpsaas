@@ -238,9 +238,86 @@ try {
             $escStat = mysqli_real_escape_string($connection, $status);
 
             if ($escStat === 'read') {
-                mysqli_query($connection, "UPDATE " . TABLE_PREFIX . "whatsapp_message 
-                SET message_status = 'read' 
+                $notifHelperPath = dirname(__DIR__) . '/notifications/read_notification_helper.php';
+                $prevMsgRow = null;
+                if (file_exists($notifHelperPath)) {
+                    require_once $notifHelperPath;
+                    initReadNotificationsSchema($connection);
+                    $msgLookupQ = @mysqli_query(
+                        $connection,
+                        "SELECT m.message_id, m.message_chat_id, m.message_direction, m.message_status, m.message_type, m.message_text,
+                                c.chat_phone, c.chat_name, c.chat_pushname, c.chat_lead_id, c.chat_device_phone
+                         FROM `" . TABLE_PREFIX . "whatsapp_message` m
+                         INNER JOIN `" . TABLE_PREFIX . "whatsapp_chat` c
+                            ON c.chat_id = m.message_chat_id AND c.chat_site_id = m.message_site_id
+                         WHERE m.message_site_id = {$siteId} AND m.message_wa_id = '{$escWaId}'
+                         LIMIT 1"
+                    );
+                    if ($msgLookupQ && mysqli_num_rows($msgLookupQ) > 0) {
+                        $prevMsgRow = mysqli_fetch_assoc($msgLookupQ);
+                    }
+                }
+
+                mysqli_query($connection, "UPDATE `" . TABLE_PREFIX . "whatsapp_message`
+                SET message_status = 'read',
+                    message_read_at = COALESCE(message_read_at, NOW())
                 WHERE message_site_id = {$siteId} AND message_wa_id = '{$escWaId}'");
+
+                if ($prevMsgRow && ($prevMsgRow['message_direction'] ?? '') === 'outgoing' && ($prevMsgRow['message_status'] ?? '') !== 'read' && function_exists('recordAgentReadNotification')) {
+                    $waChatId = (int)$prevMsgRow['message_chat_id'];
+                    $waChatPhone = trim((string)($prevMsgRow['chat_phone'] ?? ''));
+                    $waLeadId = (int)($prevMsgRow['chat_lead_id'] ?? 0);
+                    $waResolved = resolveLeadAndAgentForContact($connection, $siteId, $waLeadId, '', $waChatPhone);
+                    $resolvedLeadId = $waLeadId > 0 ? $waLeadId : (int)$waResolved['lead_id'];
+                    $resolvedAgentId = (int)$waResolved['agent_id'];
+
+                    // Fallback to assigned device owner if lead has no assigned agent
+                    if ($resolvedAgentId <= 0 && !empty($prevMsgRow['chat_device_phone'])) {
+                        $devDigits = preg_replace('/[^0-9]/', '', (string)$prevMsgRow['chat_device_phone']);
+                        $devLast10 = mysqli_real_escape_string($connection, substr($devDigits, -10));
+                        if (strlen($devLast10) >= 8) {
+                            $devOwnerQ = @mysqli_query(
+                                $connection,
+                                "SELECT device_assigned_user_id FROM `" . TABLE_PREFIX . "whatsapp_device`
+                                 WHERE device_site_id = {$siteId}
+                                   AND device_assigned_user_id > 0
+                                   AND device_phone LIKE '%{$devLast10}'
+                                 LIMIT 1"
+                            );
+                            if ($devOwnerQ && $devOwnerRow = mysqli_fetch_assoc($devOwnerQ)) {
+                                $resolvedAgentId = (int)($devOwnerRow['device_assigned_user_id'] ?? 0);
+                            }
+                        }
+                    }
+
+                    $waCustomerName = $waResolved['customer_name'] !== ''
+                        ? $waResolved['customer_name']
+                        : (trim((string)($prevMsgRow['chat_name'] ?: ($prevMsgRow['chat_pushname'] ?? ''))) ?: $waChatPhone);
+
+                    $rawMsgText = trim((string)($prevMsgRow['message_text'] ?? ''));
+                    $msgType = trim((string)($prevMsgRow['message_type'] ?? 'text'));
+                    $previewSnippet = $rawMsgText !== ''
+                        ? (mb_strlen($rawMsgText) > 90 ? mb_substr($rawMsgText, 0, 87) . '...' : $rawMsgText)
+                        : ('[' . ucfirst($msgType) . ' message]');
+
+                    $waTargetUrl = '/dashboard/whatsapp/?chat_id=' . $waChatId
+                        . ($waChatPhone !== '' ? '&phone=' . urlencode($waChatPhone) : '')
+                        . ($resolvedLeadId > 0 ? '&lead_id=' . urlencode(base64_encode((string)$resolvedLeadId)) : '');
+
+                    recordAgentReadNotification($connection, [
+                        'site_id'          => $siteId,
+                        'target_user_id'   => $resolvedAgentId,
+                        'lead_id'          => $resolvedLeadId,
+                        'chat_id'          => $waChatId,
+                        'channel'          => 'whatsapp',
+                        'source_ref'       => 'chat_' . $waChatId,
+                        'customer_name'    => $waCustomerName,
+                        'customer_contact' => $waChatPhone,
+                        'title'            => "{$waCustomerName} read your WhatsApp message",
+                        'preview_text'     => $previewSnippet,
+                        'target_url'       => $waTargetUrl,
+                    ]);
+                }
             } elseif ($escStat === 'delivered') {
                 mysqli_query($connection, "UPDATE " . TABLE_PREFIX . "whatsapp_message 
                 SET message_status = 'delivered' 

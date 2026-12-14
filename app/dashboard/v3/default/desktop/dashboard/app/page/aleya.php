@@ -136,6 +136,7 @@ if (isset($daterange) && !empty($daterange)) {
 <!-- Operational Data Tables Stack -->
 <div class="tables-stack">
     <?php
+    require_once ADMIN_PATH . 'dashboard/widgets/read-activity-widget.php';
     // if ($site_access_type == 'agent') {
     //     require_once ADMIN_PATH . 'dashboard/widgets/recent-followup-enquiry.php';
     // }

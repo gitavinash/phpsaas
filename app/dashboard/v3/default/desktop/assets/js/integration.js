@@ -1453,8 +1453,28 @@
             $("#smtpName").val(d.email_smtp_name || "");
             $("#smtpReplyEmail").val(d.email_smtp_reply_email || "");
             $("#smtpReplyName").val(d.email_smtp_reply_name || "");
+            if (d.zepto_webhook_url) {
+              $("#zeptoUniversalWebhookUrl").val(d.zepto_webhook_url);
+            }
           }
         },
+      });
+
+      // Copy Universal ZeptoMail Open Webhook URL
+      $("#btnCopyZeptoWebhookUrl").off("click").on("click", function (e) {
+        e.preventDefault();
+        const urlVal = $("#zeptoUniversalWebhookUrl").val() || "";
+        if (!urlVal) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(urlVal).then(function () {
+            self.showToast("Universal ZeptoMail webhook URL copied.", "success");
+          });
+        } else {
+          const $inp = $("#zeptoUniversalWebhookUrl");
+          $inp.trigger("select");
+          document.execCommand("copy");
+          self.showToast("Universal ZeptoMail webhook URL copied.", "success");
+        }
       });
 
       // Port input event -> auto select protocol

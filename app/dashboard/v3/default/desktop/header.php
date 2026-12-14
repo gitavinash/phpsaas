@@ -77,6 +77,7 @@ if (isset($daterange)) {
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>coupons.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>subscribers.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>media-upload.css?v=<?php echo time(); ?>">
+    <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>read-notifications.css?v=<?php echo time(); ?>">
     <?php if ((int) date('n') === 12) { ?>
         <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>year-recap.css?v=<?php echo time(); ?>">
     <?php } ?>
@@ -161,6 +162,42 @@ if (isset($daterange)) {
                     <span class="yr-header-text"><?php echo date('Y'); ?> Recap</span>
                     <span class="yr-header-badge">Story</span>
                 </button>
+            <?php } ?>
+            <?php
+            $canSeeReadNotifs = in_array($userRole, ['administrator', 'admin', 'operations', 'operation', 'agent', 'calling_agent', 'sales_executive'], true);
+            if ($canSeeReadNotifs) { ?>
+                <div class="v3-read-notif-wrap" id="v3ReadNotifWrap">
+                    <button type="button" class="v3-read-notif-bell-btn" id="v3ReadNotifBellBtn" title="Email &amp; WhatsApp Read Alerts" aria-label="Email and WhatsApp Read Notifications" aria-expanded="false">
+                        <i class="fi fi-rr-bell"></i>
+                        <span class="v3-read-notif-badge is-hidden" id="v3ReadNotifBadge">0</span>
+                    </button>
+                    <div class="v3-read-notif-dropdown" id="v3ReadNotifDropdown" role="region" aria-label="Customer Read Notifications">
+                        <div class="v3-read-notif-dd-head">
+                            <div class="v3-read-notif-dd-title">
+                                <span>Read Alerts</span>
+                                <span class="v3-read-notif-dd-sub" id="v3ReadNotifUnreadSub">All caught up</span>
+                            </div>
+                            <button type="button" class="v3-read-notif-mark-all" id="v3ReadNotifMarkAllBtn">Mark all read</button>
+                        </div>
+                        <div class="v3-read-notif-tabs">
+                            <button type="button" class="v3-read-notif-tab is-active" data-channel="all">
+                                All <span class="v3-read-notif-tab-count" id="v3BellCountAll">0</span>
+                            </button>
+                            <button type="button" class="v3-read-notif-tab" data-channel="email">
+                                Email <span class="v3-read-notif-tab-count" id="v3BellCountEmail">0</span>
+                            </button>
+                            <button type="button" class="v3-read-notif-tab" data-channel="whatsapp">
+                                WhatsApp <span class="v3-read-notif-tab-count" id="v3BellCountWhatsapp">0</span>
+                            </button>
+                        </div>
+                        <div class="v3-read-notif-list" id="v3ReadNotifList">
+                            <div class="v3-read-notif-empty">
+                                <i class="fi fi-rr-bell"></i>
+                                <div>Loading read alerts...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             <?php } ?>
             <ul>
                 <li>

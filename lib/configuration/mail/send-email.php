@@ -87,9 +87,46 @@ if (EMAIL_ENABLE == 1) {
         $mail->Body    = $email_body;
         $mail->AltBody = strip_tags($email_body);
 
+        $crmClientRef = '';
+        if (!isset($connection) && isset($GLOBALS['connection'])) {
+            $connection = $GLOBALS['connection'];
+        }
+        $hasCrmTracking = isset($crmTrackingContext) && is_array($crmTrackingContext) && isset($connection) && $connection;
+        if ($hasCrmTracking) {
+            $emailLogHelperPath = dirname(__DIR__, 3) . '/api/v3/notifications/email_log_helper.php';
+            if (file_exists($emailLogHelperPath)) {
+                require_once $emailLogHelperPath;
+                $ctxSiteId = (int)($crmTrackingContext['site_id'] ?? (defined('SITE_ID') ? SITE_ID : 0));
+                $ctxLeadId = (int)($crmTrackingContext['lead_id'] ?? 0);
+                if ($ctxSiteId > 0) {
+                    $crmClientRef = !empty($crmTrackingContext['client_ref'])
+                        ? trim((string)$crmTrackingContext['client_ref'])
+                        : generateCrmEmailClientRef($ctxSiteId, $ctxLeadId);
+                    $mail->addCustomHeader('X-Zepto-Client-Reference', $crmClientRef);
+                }
+            }
+        }
+
         if (!$mail->send()) {
             $emailIsNotDelivered = 'Mailer Error: ' . $mail->ErrorInfo;
             error_log('Mailer Error: ' . $mail->ErrorInfo);
+            if ($hasCrmTracking) {
+                unset($crmTrackingContext);
+            }
+        } elseif ($hasCrmTracking && $crmClientRef !== '' && function_exists('logCrmOutboundEmail')) {
+            $ctxSiteId = (int)($crmTrackingContext['site_id'] ?? (defined('SITE_ID') ? SITE_ID : 0));
+            $ctxLeadId = (int)($crmTrackingContext['lead_id'] ?? 0);
+            $ctxAgentId = (int)($crmTrackingContext['agent_id'] ?? 0);
+            $ctxCategory = trim((string)($crmTrackingContext['category'] ?? 'crm'));
+            foreach ($mail->getToAddresses() as $addrPair) {
+                $recipAddr = trim((string)($addrPair[0] ?? ''));
+                if ($recipAddr !== '') {
+                    logCrmOutboundEmail($connection, $ctxSiteId, $ctxLeadId, $ctxAgentId, $recipAddr, $subject, $ctxCategory, $crmClientRef);
+                }
+            }
+            unset($crmTrackingContext);
+        } elseif ($hasCrmTracking) {
+            unset($crmTrackingContext);
         }
     } catch (Exception $e) {
         if (SITE_ID == 17) {

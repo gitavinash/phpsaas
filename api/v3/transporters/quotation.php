@@ -1483,6 +1483,12 @@ if ($method === 'POST') {
                 ";
 
                 if (defined('SEND_EMAIL') && file_exists(SEND_EMAIL)) {
+                    $crmTrackingContext = [
+                        'site_id'  => !empty($qRow['quotation_site_id']) ? (int)$qRow['quotation_site_id'] : (int)$siteId,
+                        'lead_id'  => (int)$leadId,
+                        'agent_id' => 0,
+                        'category' => 'quotation',
+                    ];
                     ob_start();
                     try {
                         require SEND_EMAIL;

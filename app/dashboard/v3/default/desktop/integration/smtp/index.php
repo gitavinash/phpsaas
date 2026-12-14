@@ -206,6 +206,26 @@
                     </div>
                 </div>
 
+                <!-- Universal ZeptoMail Open Tracking Webhook Card -->
+                <div class="v3-card-section v3-card-p20 mb-16">
+                    <div class="v3-sidebar-header-row">
+                        <span class="v3-sidebar-header-badge">Email Read Tracking</span>
+                        <span class="v3-badge v3-badge-green status-sm">Universal URL</span>
+                    </div>
+                    <h4 class="v3-sidebar-box-title">ZeptoMail Open Webhook</h4>
+                    <p class="v3-sidebar-desc mb-14">
+                        Use this single universal webhook URL across all sites sharing ZeptoMail credentials. Enable <strong>Open Tracking</strong> and subscribe to the <code>email_open</code> event in ZeptoMail.
+                    </p>
+                    <div class="v3-zepto-webhook-box">
+                        <div class="v3-zepto-url-row">
+                            <input type="text" id="zeptoUniversalWebhookUrl" class="v3-form-input v3-input-sm v3-zepto-url-input" readonly value="/api/v3/notifications/zeptomail-webhook/">
+                            <button type="button" id="btnCopyZeptoWebhookUrl" class="v3-btn-secondary v3-zepto-copy-btn" title="Copy Universal ZeptoMail Webhook URL">
+                                <i class="fi fi-rr-copy"></i> <span>Copy</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Provider Quick Setup Reference Card -->
                 <div class="v3-card-section v3-card-p20">
                     <h4 class="v3-sidebar-box-title mb-10">Popular SMTP Settings</h4>

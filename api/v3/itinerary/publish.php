@@ -588,6 +588,12 @@ if (mysqli_query($connection, $insertQuery)) {
                 }
 
                 if (!empty($emailTemplateFile)) {
+                    $crmTrackingContext = [
+                        'site_id'  => !empty($customerData['enquiry_site_id']) ? (int)$customerData['enquiry_site_id'] : (int)$siteId,
+                        'lead_id'  => (int)$refId,
+                        'agent_id' => (int)($customerData['enquiry_agent'] ?? 0),
+                        'category' => 'itinerary',
+                    ];
                     // Buffer output to catch any PHPMailer / echo outputs and prevent corrupting JSON
                     ob_start();
                     try {

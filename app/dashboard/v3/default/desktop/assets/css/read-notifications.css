@@ -1,0 +1,483 @@
+/* ==========================================================================
+   Dashboard V3: Sales Agent Read Notifications (Header Bell + Overview Widget)
+   ========================================================================== */
+
+.v3-read-notif-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.v3-read-notif-bell-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--slate-200, #e2e8f0);
+  background: #ffffff;
+  color: var(--slate-700, #334155);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  padding: 0;
+}
+
+.v3-read-notif-bell-btn:hover,
+.v3-read-notif-wrap.is-open .v3-read-notif-bell-btn {
+  border-color: #6366f1;
+  color: #4f46e5;
+  background: #eef2ff;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.14);
+}
+
+.v3-read-notif-bell-btn i {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.v3-read-notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
+}
+
+.v3-read-notif-badge.is-hidden {
+  display: none;
+}
+
+/* Header Dropdown Panel */
+.v3-read-notif-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 380px;
+  max-width: calc(100vw - 24px);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 18px 40px -10px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.06);
+  z-index: 10050;
+  overflow: hidden;
+}
+
+.v3-read-notif-wrap.is-open .v3-read-notif-dropdown {
+  display: block;
+}
+
+.v3-read-notif-dd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #f8fafc;
+}
+
+.v3-read-notif-dd-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.v3-read-notif-dd-sub {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.v3-read-notif-mark-all {
+  border: none;
+  background: transparent;
+  color: #4f46e5;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: background 0.15s ease;
+}
+
+.v3-read-notif-mark-all:hover {
+  background: #eef2ff;
+}
+
+.v3-read-notif-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
+}
+
+.v3-read-notif-tab {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.v3-read-notif-tab:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.v3-read-notif-tab.is-active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.v3-read-notif-tab-count {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+}
+
+.v3-read-notif-tab.is-active .v3-read-notif-tab-count {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.v3-read-notif-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.v3-read-notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  position: relative;
+}
+
+.v3-read-notif-item:last-child {
+  border-bottom: none;
+}
+
+.v3-read-notif-item:hover {
+  background: #f8fafc;
+}
+
+.v3-read-notif-item.is-unread {
+  background: #f5f7ff;
+}
+
+.v3-read-notif-item.is-unread:hover {
+  background: #eef2ff;
+}
+
+.v3-read-notif-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 15px;
+}
+
+.v3-read-notif-icon.is-email {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.v3-read-notif-icon.is-whatsapp {
+  background: #dcfce7;
+  color: #059669;
+}
+
+.v3-read-notif-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.v3-read-notif-item-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.35;
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.v3-read-notif-item-preview {
+  font-size: 11.5px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+
+.v3-read-notif-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.v3-read-notif-channel-pill {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.v3-read-notif-channel-pill.is-email {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.v3-read-notif-channel-pill.is-whatsapp {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.v3-read-notif-unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4f46e5;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+.v3-read-notif-empty {
+  padding: 28px 18px;
+  text-align: center;
+  color: #64748b;
+  font-size: 12.5px;
+}
+
+.v3-read-notif-empty i {
+  display: block;
+  font-size: 24px;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+}
+
+/* ==========================================================================
+   Dashboard Overview Widget: Live Customer Read Activity
+   ========================================================================== */
+
+.v3-read-widget-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+
+.v3-read-widget-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #f8fafc;
+}
+
+.v3-read-widget-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v3-read-widget-title-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #4f46e5, #059669);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.v3-read-widget-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.v3-read-widget-subtitle {
+  margin: 2px 0 0 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.v3-read-widget-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.v3-read-widget-agent-select {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #334155;
+  background: #ffffff;
+}
+
+.v3-read-widget-agent-select.is-hidden {
+  display: none;
+}
+
+.v3-read-widget-btn {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.v3-read-widget-btn:hover {
+  border-color: #6366f1;
+  color: #4f46e5;
+  background: #eef2ff;
+}
+
+.v3-read-widget-body {
+  padding: 0;
+}
+
+.v3-read-widget-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+.v3-read-widget-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.v3-read-widget-item:hover {
+  border-color: #a5b4fc;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.08);
+  transform: translateY(-1px);
+}
+
+.v3-read-widget-item.is-unread {
+  border-color: #c7d2fe;
+  background: #f8faff;
+}
+
+.v3-read-widget-item-action {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4f46e5;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* SMTP Integration Universal Webhook Box */
+.v3-zepto-webhook-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.v3-zepto-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v3-zepto-url-input {
+  flex: 1;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.v3-zepto-copy-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .v3-read-notif-dropdown {
+    width: calc(100vw - 24px);
+    right: -46px;
+  }
+
+  .v3-read-widget-grid {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+}
