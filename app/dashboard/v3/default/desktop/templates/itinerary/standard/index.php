@@ -1446,6 +1446,27 @@ $checkTransitOrTripEnd = function ($d, $idx, $total, $title, $overview) {
             margin-top: 4px;
         }
 
+        .qr-advance-pill {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #ecfdf5;
+            border: 1px solid #6ee7b7;
+            color: #065f46;
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+        }
+
+        .qr-advance-note {
+            font-size: 8.5px;
+            line-height: 1.35;
+            color: #475569;
+            max-width: 210px;
+            margin: 3px auto 5px;
+        }
+
         .upi-address-text {
             font-size: 11px;
             font-weight: 700;
@@ -2347,13 +2368,13 @@ $checkTransitOrTripEnd = function ($d, $idx, $total, $title, $overview) {
                                             <i class="ri-qr-code-line" style="font-size: 40px; color: var(--std-navy-900);"></i>
                                         <?php endif; ?>
                                     </div>
-                                    <div class="qr-title"><?php echo ($advance30Percent > 0 && $finalPriceVal > $advance30Percent) ? 'Pay 30% Booking Advance' : 'Instant UPI Transfer'; ?></div>
+                                    <div class="qr-title"><?php echo ($advance30Percent > 0 && $finalPriceVal > $advance30Percent) ? 'Book Now &bull; 30% Advance' : 'Instant UPI Transfer'; ?></div>
                                     <?php if ($advance30Percent > 0 && $finalPriceVal > $advance30Percent): ?>
-                                        <div style="font-size:10.5px;font-weight:800;color:#0f766e;margin-top:2px;">
-                                            Advance to Book: ₹<?php echo number_format($advance30Percent, 2); ?>
+                                        <div class="qr-advance-pill">
+                                            Pay &#8377;<?php echo number_format($advance30Percent, 2); ?> to Book
                                         </div>
-                                        <div style="font-size:8.5px;line-height:1.35;color:#475569;max-width:205px;margin:2px auto 4px;">
-                                            QR pre-filled with 30% advance (of ₹<?php echo number_format($finalPriceVal, 2); ?> total) to confirm your trip. Balance payable later.
+                                        <div class="qr-advance-note">
+                                            30% booking advance of &#8377;<?php echo number_format($finalPriceVal, 2); ?> total. Balance &#8377;<?php echo number_format($balance70Percent, 2); ?> due later.
                                         </div>
                                     <?php endif; ?>
                                     <div class="upi-address-text" title="<?php echo htmlspecialchars($companyUpiId); ?>">

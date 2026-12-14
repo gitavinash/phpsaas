@@ -1378,6 +1378,28 @@ $checkTransitOrTripEnd = function($d, $idx, $total, $title, $overview) {
             letter-spacing: 0.3px;
         }
 
+        .modern-advance-pill {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #ecfdf5;
+            border: 1px solid #6ee7b7;
+            color: #065f46;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+        }
+
+        .modern-advance-note {
+            font-size: 8.5px;
+            line-height: 1.35;
+            color: #475569;
+            max-width: 205px;
+            margin: 3px auto 0;
+            text-align: center;
+        }
+
         /* INCLUSIONS & EXCLUSIONS: Modern Bento Deck */
         .modern-inclusions-grid,
         .modern-exclusions-grid {
@@ -2044,7 +2066,7 @@ $checkTransitOrTripEnd = function($d, $idx, $total, $title, $overview) {
 
                 <!-- Instant UPI Terminal -->
                 <div class="modern-upi-card">
-                    <div class="modern-bank-tag" style="margin-bottom:8px;"><i class="ri-qr-code-line"></i> <?php echo ($advance30Percent > 0 && $finalPriceVal > $advance30Percent) ? 'Pay 30% Booking Advance' : 'Instant UPI Pay'; ?></div>
+                    <div class="modern-bank-tag" style="margin-bottom:8px;"><i class="ri-qr-code-line"></i> <?php echo ($advance30Percent > 0 && $finalPriceVal > $advance30Percent) ? 'Book Now &bull; 30% Advance' : 'Instant UPI Pay'; ?></div>
                     <div class="modern-qr-frame">
                         <?php if (!empty($upiQrUrl)): ?>
                             <img src="<?php echo htmlspecialchars($upiQrUrl); ?>" alt="Scan to Pay">
@@ -2056,11 +2078,11 @@ $checkTransitOrTripEnd = function($d, $idx, $total, $title, $overview) {
                         UPI: <?php echo htmlspecialchars($companyUpiId ?: 'travel@upi'); ?>
                     </div>
                     <?php if ($advance30Percent > 0 && $finalPriceVal > $advance30Percent): ?>
-                        <div style="font-size:10px; font-weight:800; color:#0f766e; margin-top:4px;">
-                            Advance to Book: ₹<?php echo number_format($advance30Percent, 2); ?>
+                        <div class="modern-advance-pill">
+                            Pay &#8377;<?php echo number_format($advance30Percent, 2); ?> to Book
                         </div>
-                        <div style="font-size:8.5px; line-height:1.35; color:#475569; max-width:200px; margin:2px auto 0; text-align:center;">
-                            Pre-filled with 30% advance (of ₹<?php echo number_format($finalPriceVal, 2); ?> total) to lock your booking. Balance due later.
+                        <div class="modern-advance-note">
+                            30% booking advance of &#8377;<?php echo number_format($finalPriceVal, 2); ?> total. Balance &#8377;<?php echo number_format($balance70Percent, 2); ?> due later.
                         </div>
                     <?php endif; ?>
                 </div>
