@@ -2594,12 +2594,13 @@ $checkTransitOrTripEnd = function($d, $idx, $total, $title, $overview) {
 
                 if (!isBgRender) {
                     showPageLoader('Finalizing PDF Download...');
-                    <?php 
-                    $safePdfTitle = preg_replace('/_+/', '_', preg_replace('/[^a-zA-Z0-9_-]/', '_', str_replace('&', 'and', cleanItineraryUnicode($pkgTitle))));
-                    $safePdfTitle = trim($safePdfTitle, '_');
-                    if (empty($safePdfTitle)) $safePdfTitle = 'Modern_Tour_Package';
+                    <?php
+                    $pdfFirstName = !empty($customerFirstName) ? (string)$customerFirstName : ((!empty($passangerInfo) && !in_array($passangerInfo, ['Custom Quotation', 'Valued Traveler'], true)) ? (string)$passangerInfo : '');
+                    $pdfFileName = function_exists('buildItineraryPdfFilename')
+                        ? buildItineraryPdfFilename($pdfFirstName, (string)($pkgCity ?? ''), (int)($totalNightsCount ?? 0), (int)($totalDaysCount ?? 1))
+                        : 'Customer_Tour_Package.pdf';
                     ?>
-                    pdf.save("<?php echo $safePdfTitle; ?>_Deck.pdf");
+                    pdf.save(<?php echo json_encode($pdfFileName); ?>);
                 }
                 const pdfDataUri = pdf.output('datauristring');
                 return pdfDataUri;

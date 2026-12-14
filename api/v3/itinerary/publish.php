@@ -907,10 +907,13 @@ if ($quotationReady && $quotationId > 0) {
                     }
                 }
 
-                $safeDocTitle = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $tourName);
-                $safeDocTitle = trim(preg_replace('/_+/', '_', $safeDocTitle), '_');
-                if (empty($safeDocTitle)) $safeDocTitle = 'Tour_Proposal';
-                $docAttachmentName = "{$safeDocTitle}_Itinerary.pdf";
+                $pdfFirstName = $firstName !== '' ? $firstName : ($customerName !== 'Valued Customer' ? $customerName : '');
+                $pdfDest = $dest !== '' ? $dest : trim((string)($content['location'] ?? ($content['city'] ?? ($content['itinerary_city'] ?? ($content['tour_package_city'] ?? '')))));
+                $pdfDays = !empty($totalDays) ? (int)$totalDays : (int)($content['duration_days'] ?? 1);
+                $pdfNights = !empty($content['number_of_days']) ? (int)$content['number_of_days'] : ($pdfDays > 1 ? $pdfDays - 1 : 0);
+                $docAttachmentName = function_exists('buildItineraryPdfFilename')
+                    ? buildItineraryPdfFilename($pdfFirstName, $pdfDest, $pdfNights, $pdfDays)
+                    : 'Customer_Tour_Package.pdf';
 
                 $waMsgType = $hasValidPdf ? 'document' : 'text';
                 $waMediaUrl = $hasValidPdf ? $pdfRelUrl : '';

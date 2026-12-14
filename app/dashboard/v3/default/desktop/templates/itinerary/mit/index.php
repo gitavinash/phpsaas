@@ -3924,11 +3924,12 @@ if (!empty($cleanOverview)) {
 
                 if (msg && !isBgRender) msg.textContent = 'Saving PDF file...';
                 <?php
-                $safePdfTitle = preg_replace('/_+/', '_', preg_replace('/[^a-zA-Z0-9_-]/', '_', str_replace('&', 'and', cleanItineraryUnicode($pkgTitle))));
-                $safePdfTitle = trim($safePdfTitle, '_');
-                if (empty($safePdfTitle)) $safePdfTitle = 'Tour_Package';
+                $pdfFirstName = !empty($customerFirstName) ? (string)$customerFirstName : ((!empty($passangerInfo) && !in_array($passangerInfo, ['Custom Quotation', 'Valued Traveler'], true)) ? (string)$passangerInfo : '');
+                $pdfFileName = function_exists('buildItineraryPdfFilename')
+                    ? buildItineraryPdfFilename($pdfFirstName, (string)($pkgCity ?? ''), (int)($totalNightsCount ?? 0), (int)($totalDaysCount ?? 1))
+                    : 'Customer_Tour_Package.pdf';
                 ?>
-                const fileName = '<?php echo $safePdfTitle; ?>_Itinerary.pdf';
+                const fileName = <?php echo json_encode($pdfFileName); ?>;
                 if (!isBgRender) {
                     pdf.save(fileName);
                 }

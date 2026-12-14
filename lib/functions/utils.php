@@ -418,3 +418,43 @@ if (!function_exists('generateInlineQrDataUri')) {
         return '';
     }
 }
+
+if (!function_exists('buildItineraryPdfFilename')) {
+    /**
+     * Builds a sanitized itinerary PDF filename: customer_first_name_destination_duration.pdf
+     */
+    function buildItineraryPdfFilename(string $firstName = '', string $destination = '', int $nights = 0, int $days = 0): string
+    {
+        $cleanPart = static function (string $val, string $fallback): string {
+            $val = trim((string)preg_replace('/\s+/', ' ', $val));
+            $val = (string)preg_replace('/[^a-zA-Z0-9_-]+/', '_', str_replace('&', 'and', $val));
+            $val = trim((string)preg_replace('/_+/', '_', $val), '_');
+            return $val !== '' ? $val : $fallback;
+        };
+
+        $rawFirst = trim((string)preg_replace('/\s+/', ' ', $firstName));
+        if ($rawFirst !== '') {
+            $rawFirst = explode(' ', $rawFirst)[0];
+        }
+        $safeFirst = $cleanPart($rawFirst, 'Customer');
+
+        $destPrimary = trim((string)explode(',', $destination)[0]);
+        $destLower = strtolower($destPrimary);
+        if ($destPrimary === '' || in_array($destLower, ['destination', 'tour destination', 'estate destination'], true)) {
+            $destPrimary = 'Tour';
+        }
+        $safeDest = $cleanPart($destPrimary, 'Tour');
+
+        $days = max(0, $days);
+        $nights = max(0, $nights);
+        if ($nights <= 0 && $days > 1) {
+            $nights = $days - 1;
+        }
+        if ($days <= 0 && $nights > 0) {
+            $days = $nights + 1;
+        }
+        $durPart = $nights > 0 ? "{$nights}N{$days}D" : ($days > 0 ? "{$days}D" : 'Package');
+
+        return "{$safeFirst}_{$safeDest}_{$durPart}.pdf";
+    }
+}

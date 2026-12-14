@@ -522,8 +522,16 @@ if (!empty($quotationData)) {
     $total_discount = number_format((float)($quotationData['quotation_discount'] ?? 0), 2);
 
     $passangerInfo = 'Custom Quotation';
+    $customerFirstName = '';
     if (!empty($quotationData['enquiry_first_name'])) {
-        $passangerInfo = trim($quotationData['enquiry_first_name'] . ' ' . ($quotationData['enquiry_last_name'] ?? ''));
+        $customerFirstName = trim((string)$quotationData['enquiry_first_name']);
+        $passangerInfo = trim($customerFirstName . ' ' . ($quotationData['enquiry_last_name'] ?? ''));
+    } elseif (!empty($quotationData['enquiry_message']) && ($quotationData['enquiry_message'][0] === '{' || $quotationData['enquiry_message'][0] === '[')) {
+        $msgJson = json_decode($quotationData['enquiry_message'], true);
+        if (is_array($msgJson) && !empty($msgJson['name'])) {
+            $passangerInfo = trim((string)$msgJson['name']);
+            $customerFirstName = explode(' ', $passangerInfo)[0];
+        }
     }
 } else {
     // If raw draft content was posted without a quotation ID (Preview Mode)
@@ -618,7 +626,8 @@ if (!empty($quotationData)) {
     $gstAmount = number_format($gstAmountVal, 2);
     $quotationPriceWithGST = number_format($finalPrice, 2);
     $total_discount = '0.00';
-    $passangerInfo = !empty($postData['clientName']) ? $postData['clientName'] : 'Valued Traveler';
+    $passangerInfo = !empty($postData['clientName']) ? trim((string)$postData['clientName']) : 'Valued Traveler';
+    $customerFirstName = !empty($postData['clientName']) ? explode(' ', trim((string)$postData['clientName']))[0] : 'Customer';
 
     // Resolve assigned salesperson in preview mode
     $salesPersonName     = '';
