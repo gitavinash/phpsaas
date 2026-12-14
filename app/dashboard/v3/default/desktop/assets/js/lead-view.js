@@ -7451,6 +7451,7 @@
         saveAsNewPackage,
         newPackageTitle,
         pdfData,
+        extraOpts,
       ) {
         const title =
           self.cleanLeadStringValue($("#itineraryCustomTitle").val().trim()) || "Custom Tour Itinerary";
@@ -7709,6 +7710,10 @@
             exclusions: self.cleanLeadStringValue($("#itineraryCustomExclusions").val().trim()),
           },
         };
+
+        if (extraOpts && typeof extraOpts === "object") {
+          Object.assign(postData, extraOpts);
+        }
 
         $.ajax({
           url: "/api/v3/itinerary/publish/",
@@ -8331,92 +8336,168 @@
                 $btn.data("v3OrigHtml", origHtml);
               }
 
-              // 1. Capture Client-rendered PDF from Live Preview Iframe (Guarantees 100% PDF attachment on production Linux)
-              let capturedPdf = "";
-              const iframe = document.getElementById("livePreviewIframe");
-              let iframeWin = null;
-              try {
-                iframeWin = iframe ? (iframe.contentWindow || iframe.contentDocument) : null;
-              } catch (e) {
-                iframeWin = null;
-              }
+              const isWhatsAppOn = $("#toggleSendWhatsApp").is(":checked") || $("#toggleSendWhatsAppPreview").is(":checked");
+              const isEmailOn = $("#toggleSendEmail").is(":checked") || $("#toggleSendEmailPreview").is(":checked");
 
-              // If iframe is still initializing scripts, wait briefly up to 2.5 seconds
-              if (iframe && (!iframeWin || typeof iframeWin.downloadItineraryPDF !== "function")) {
+              const handlePublishSuccess = function (res) {
+                self.isPublishingItin = false;
+                self.closeProposalBuilder(false);
+
+                let noticeMsg = res.msg || "Itinerary published and shared with customer!";
+                let noticeType = "success";
+                if (res.sentChannels && res.sentChannels.length > 0) {
+                  noticeMsg = `Itinerary published & sent via ${res.sentChannels.join(" & ")}!`;
+                } else if (!isEmailOn && !isWhatsAppOn) {
+                  noticeMsg = "Itinerary published successfully! (Delivery skipped by toggle)";
+                  noticeType = "info";
+                }
+
+                self.notify(noticeMsg, noticeType);
+
+                if (res.whatsappError && res.whatsappError !== "Skipped by user toggle.") {
+                  self.notify(`WhatsApp Notice: ${res.whatsappError}`, "warning");
+                }
+                if (res.emailError && res.emailError !== "Skipped by user toggle.") {
+                  self.notify(`Email Notice: ${res.emailError}`, "warning");
+                }
+
+                self.loadLeadDetails();
+              };
+
+              const handlePublishError = function () {
+                self.isPublishingItin = false;
                 if ($btn) {
-                  $btn.prop("disabled", true).html('<i class="fi fi-rr-spinner fi-spin"></i> Preparing Template...');
+                  $btn.prop("disabled", false).html(origHtml);
                 }
-                for (let w = 0; w < 12; w++) {
-                  await new Promise(r => setTimeout(r, 200));
-                  try {
-                    iframeWin = iframe.contentWindow || iframe.contentDocument;
-                    if (iframeWin && typeof iframeWin.downloadItineraryPDF === "function") break;
-                  } catch (e) {}
+              };
+
+              // Step 1: Create/publish the quotation record first so we get the real Proposal ID (not #DRAFT-PROPOSAL)
+              let prepRes = null;
+              try {
+                if ($btn) {
+                  $btn.prop("disabled", true).html('<i class="fi fi-rr-spinner fi-spin"></i> Publishing Proposal...');
                 }
+                prepRes = await new Promise((resolve, reject) => {
+                  self.publishItinerary(
+                    false,
+                    $btn,
+                    function (res) {
+                      resolve(res);
+                    },
+                    function (err) {
+                      reject(err);
+                    },
+                    saveAsNewPkg,
+                    customPkgName,
+                    "",
+                    { prepare_only: 1 }
+                  );
+                });
+              } catch (prepErr) {
+                handlePublishError();
+                return;
               }
 
-              if (iframeWin && typeof iframeWin.downloadItineraryPDF === "function") {
-                try {
-                  if ($btn) {
-                    $btn.prop("disabled", true).html('<i class="fi fi-rr-spinner fi-spin"></i> Attaching PDF Document...');
+              if (!isWhatsAppOn && !isEmailOn) {
+                handlePublishSuccess(prepRes);
+                return;
+              }
+
+              // Step 2: When sending via WhatsApp, re-render the preview iframe with the published quotation ID
+              // so the attached PDF displays the real Proposal ID and QR reference instead of #DRAFT-PROPOSAL.
+              let capturedPdf = "";
+              if (isWhatsAppOn && prepRes && prepRes.itineraryId) {
+                const iframe = document.getElementById("livePreviewIframe");
+                if (iframe) {
+                  try {
+                    if ($btn) {
+                      $btn.prop("disabled", true).html('<i class="fi fi-rr-spinner fi-spin"></i> Preparing Proposal PDF...');
+                    }
+                    const publishedHtml = await $.ajax({
+                      url: "/api/v3/itinerary/show/",
+                      type: "POST",
+                      contentType: "application/json",
+                      data: JSON.stringify({
+                        id: prepRes.itineraryId,
+                        quotation_id: prepRes.itineraryId,
+                        format: "html",
+                        hideActions: true,
+                        preview: true,
+                      }),
+                      dataType: "html",
+                    });
+                    if (publishedHtml && typeof publishedHtml === "string") {
+                      await new Promise((resolve) => {
+                        let done = false;
+                        const finish = () => {
+                          if (!done) {
+                            done = true;
+                            resolve();
+                          }
+                        };
+                        iframe.addEventListener("load", finish, { once: true });
+                        iframe.srcdoc = publishedHtml;
+                        setTimeout(finish, 3000);
+                      });
+                    }
+                  } catch (reloadErr) {
+                    console.warn("Published preview reload warning:", reloadErr);
                   }
-                  // Render with live progress update and 30-second safety timeout
-                  capturedPdf = await Promise.race([
-                    iframeWin.downloadItineraryPDF(false, function (current, total) {
-                      if ($btn) {
-                        $btn.html(`<i class="fi fi-rr-spinner fi-spin"></i> Attaching PDF (${current}/${total})...`);
-                      }
-                    }),
-                    new Promise((_, reject) =>
-                      setTimeout(() => reject(new Error("PDF render timeout")), 30000)
-                    )
-                  ]);
-                } catch (err) {
-                  console.warn("Client-side PDF capture notice:", err);
-                  capturedPdf = "";
+                }
+
+                let iframeWin = null;
+                try {
+                  iframeWin = iframe ? (iframe.contentWindow || iframe.contentDocument) : null;
+                } catch (e) {
+                  iframeWin = null;
+                }
+
+                if (iframe && (!iframeWin || typeof iframeWin.downloadItineraryPDF !== "function")) {
+                  for (let w = 0; w < 15; w++) {
+                    await new Promise(r => setTimeout(r, 200));
+                    try {
+                      iframeWin = iframe.contentWindow || iframe.contentDocument;
+                      if (iframeWin && typeof iframeWin.downloadItineraryPDF === "function") break;
+                    } catch (e) {}
+                  }
+                }
+
+                if (iframeWin && typeof iframeWin.downloadItineraryPDF === "function") {
+                  try {
+                    if ($btn) {
+                      $btn.prop("disabled", true).html('<i class="fi fi-rr-spinner fi-spin"></i> Attaching PDF Document...');
+                    }
+                    capturedPdf = await Promise.race([
+                      iframeWin.downloadItineraryPDF(false, function (current, total) {
+                        if ($btn) {
+                          $btn.html(`<i class="fi fi-rr-spinner fi-spin"></i> Attaching PDF (${current}/${total})...`);
+                        }
+                      }),
+                      new Promise((_, reject) =>
+                        setTimeout(() => reject(new Error("PDF render timeout")), 30000)
+                      )
+                    ]);
+                  } catch (err) {
+                    console.warn("Client-side PDF capture notice:", err);
+                    capturedPdf = "";
+                  }
                 }
               }
 
               if ($btn) {
-                $btn.html('<i class="fi fi-rr-spinner fi-spin"></i> Sending Itinerary...');
+                $btn.prop("disabled", true).html('<i class="fi fi-rr-spinner fi-spin"></i> Sending Itinerary...');
               }
 
+              // Step 3: Dispatch Email & WhatsApp using the published quotation ID and finalized PDF
               self.publishItinerary(
                 false,
                 $btn,
-                function (res) {
-                  self.isPublishingItin = false;
-                  self.closeProposalBuilder(false);
-
-                  let noticeMsg = res.msg || "Itinerary published and shared with customer!";
-                  let noticeType = "success";
-                  if (res.sentChannels && res.sentChannels.length > 0) {
-                    noticeMsg = `Itinerary published & sent via ${res.sentChannels.join(" & ")}!`;
-                  } else if (!$("#toggleSendEmailPreview").is(":checked") && !$("#toggleSendWhatsAppPreview").is(":checked")) {
-                    noticeMsg = "Itinerary published successfully! (Delivery skipped by toggle)";
-                    noticeType = "info";
-                  }
-
-                  self.notify(noticeMsg, noticeType);
-
-                  if (res.whatsappError && res.whatsappError !== "Skipped by user toggle.") {
-                    self.notify(`WhatsApp Notice: ${res.whatsappError}`, "warning");
-                  }
-                  if (res.emailError && res.emailError !== "Skipped by user toggle.") {
-                    self.notify(`Email Notice: ${res.emailError}`, "warning");
-                  }
-
-                  self.loadLeadDetails();
-                },
-                function () {
-                  self.isPublishingItin = false;
-                  if ($btn) {
-                    $btn.prop("disabled", false).html(origHtml);
-                  }
-                },
-                saveAsNewPkg,
+                handlePublishSuccess,
+                handlePublishError,
+                false,
                 customPkgName,
-                capturedPdf
+                capturedPdf,
+                { dispatch_only: 1, quotation_id: prepRes.itineraryId }
               );
             };
 

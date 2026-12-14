@@ -95,6 +95,9 @@ $mrp       = isset($data['mrp']) ? (float)$data['mrp'] : 0;
 $content   = isset($data['content']) && is_array($data['content']) ? cleanItineraryUnicode($data['content']) : [];
 $isDownload = !empty($data['isDownload']);
 $saveAsNewPackage = !empty($data['save_as_new_package']) || !empty($data['saveAsNewPackage']);
+$prepareOnly = !empty($data['prepare_only']) && $data['prepare_only'] !== 'false' && $data['prepare_only'] !== '0';
+$dispatchOnly = !empty($data['dispatch_only']) && $data['dispatch_only'] !== 'false' && $data['dispatch_only'] !== '0';
+$existingQuotationId = (int)($data['quotation_id'] ?? ($data['itineraryId'] ?? 0));
 
 if ($refId <= 0) {
     http_response_code(400);
@@ -151,108 +154,139 @@ if ($encodedContentJson === false) {
 $itineraryJson = mysqli_real_escape_string($connection, $encodedContentJson);
 
 try {
-// Check if previous quotation exists to establish parent relationship
-$parentCheckQuery = "
-    SELECT quotation_id AS itineraryParentId 
-    FROM {$tblPrefix}quotation 
-    WHERE quotation_ref_id = '{$refId}' 
-      AND quotation_ref_type = '{$refType}' 
-      AND quotation_type_id = {$packageId} 
-      AND quotation_type = 'tour_package' 
-      " . ($siteId > 0 ? "AND quotation_site_id = {$siteId}" : "") . "
-    ORDER BY quotation_id ASC 
-    LIMIT 1
-";
+$quotationId = 0;
+$newPackageId = 0;
+$quotationReady = false;
 
-$itineraryParentId = 0;
-try {
-    $checkParentRes = mysqli_query($connection, $parentCheckQuery);
-    if ($checkParentRes && mysqli_num_rows($checkParentRes) > 0) {
-        $pRow = mysqli_fetch_assoc($checkParentRes);
-        $itineraryParentId = (int)($pRow['itineraryParentId'] ?? 0);
+if ($dispatchOnly && $existingQuotationId > 0) {
+    $existSql = "
+        SELECT quotation_id, quotation_type_id, quotation_description
+        FROM {$tblPrefix}quotation
+        WHERE quotation_id = {$existingQuotationId}
+          AND quotation_ref_id = '{$refId}'
+          " . ($siteId > 0 ? "AND quotation_site_id = {$siteId}" : "") . "
+        LIMIT 1
+    ";
+    $existRes = mysqli_query($connection, $existSql);
+    if ($existRes && mysqli_num_rows($existRes) > 0) {
+        $existRow = mysqli_fetch_assoc($existRes);
+        $quotationId = (int)$existRow['quotation_id'];
+        $encodedId = base64_encode((string)$quotationId);
+        $newPackageId = (int)($existRow['quotation_type_id'] ?? 0);
+        if (empty($content) && !empty($existRow['quotation_description'])) {
+            $decodedDesc = json_decode($existRow['quotation_description'], true);
+            if (is_array($decodedDesc)) {
+                $content = $decodedDesc;
+            }
+        }
+        $quotationReady = true;
     }
-} catch (\Throwable $e) {
-    error_log("[Aleya V3 Itinerary Publish] Parent check warning: " . $e->getMessage());
+} else {
+    // Check if previous quotation exists to establish parent relationship
+    $parentCheckQuery = "
+        SELECT quotation_id AS itineraryParentId 
+        FROM {$tblPrefix}quotation 
+        WHERE quotation_ref_id = '{$refId}' 
+          AND quotation_ref_type = '{$refType}' 
+          AND quotation_type_id = {$packageId} 
+          AND quotation_type = 'tour_package' 
+          " . ($siteId > 0 ? "AND quotation_site_id = {$siteId}" : "") . "
+        ORDER BY quotation_id ASC 
+        LIMIT 1
+    ";
+
+    $itineraryParentId = 0;
+    try {
+        $checkParentRes = mysqli_query($connection, $parentCheckQuery);
+        if ($checkParentRes && mysqli_num_rows($checkParentRes) > 0) {
+            $pRow = mysqli_fetch_assoc($checkParentRes);
+            $itineraryParentId = (int)($pRow['itineraryParentId'] ?? 0);
+        }
+    } catch (\Throwable $e) {
+        error_log("[Aleya V3 Itinerary Publish] Parent check warning: " . $e->getMessage());
+    }
+
+    // Insert new quotation record
+    $insertQuery = "
+        INSERT INTO {$tblPrefix}quotation (
+            quotation_parent_id,
+            quotation_ref_id,
+            quotation_ref_type,
+            quotation_type_id,
+            quotation_type,
+            quotation_site_id,
+            quotation_sent_by,
+            quotation_mrp,
+            quotation_per_adult,
+            quotation_per_child,
+            quotation_per_infant,
+            quotation_price,
+            quotation_description,
+            quotation_status,
+            quotation_time
+        ) VALUES (
+            {$itineraryParentId},
+            '{$refId}',
+            '{$refType}',
+            {$packageId},
+            'tour_package',
+            {$siteId},
+            {$userId},
+            {$mrp},
+            {$adultPrice},
+            {$childPrice},
+            {$infantPrice},
+            {$totalPrice},
+            '{$itineraryJson}',
+            0,
+            NOW()
+        )
+    ";
+
+    if (mysqli_query($connection, $insertQuery)) {
+        $quotationId = (int)mysqli_insert_id($connection);
+        $encodedId = base64_encode((string)$quotationId);
+        $quotationReady = true;
+
+        // Deactivate previous quotations for this lead/package
+        try {
+            mysqli_query($connection, "
+                UPDATE {$tblPrefix}quotation 
+                SET quotation_status = 2 
+                WHERE quotation_id != {$quotationId} 
+                  AND quotation_ref_id = '{$refId}' 
+                  AND quotation_ref_type = '{$refType}' 
+                  AND quotation_type = 'tour_package' 
+                  " . ($siteId > 0 ? "AND quotation_site_id = {$siteId}" : "") . "
+            ");
+        } catch (\Throwable $e) {
+            error_log("[Aleya V3 Itinerary Publish] Deactivate old quotations warning: " . $e->getMessage());
+        }
+
+        // Log in enquiry_notes
+        try {
+            mysqli_query($connection, "
+                INSERT INTO {$tblPrefix}enquiry_notes (
+                    enquiry_notes_ref_id, 
+                    enquiry_notes_user_id, 
+                    enquiry_notes_meta_type, 
+                    enquiry_notes_meta_value
+                ) VALUES (
+                    {$refId}, 
+                    {$userId}, 
+                    'itinerary', 
+                    '{$quotationId}'
+                )
+            ");
+        } catch (\Throwable $e) {
+            error_log("[Aleya V3 Itinerary Publish] Enquiry note insert warning: " . $e->getMessage());
+        }
+    }
 }
 
-// Insert new quotation record
-$insertQuery = "
-    INSERT INTO {$tblPrefix}quotation (
-        quotation_parent_id,
-        quotation_ref_id,
-        quotation_ref_type,
-        quotation_type_id,
-        quotation_type,
-        quotation_site_id,
-        quotation_sent_by,
-        quotation_mrp,
-        quotation_per_adult,
-        quotation_per_child,
-        quotation_per_infant,
-        quotation_price,
-        quotation_description,
-        quotation_status,
-        quotation_time
-    ) VALUES (
-        {$itineraryParentId},
-        '{$refId}',
-        '{$refType}',
-        {$packageId},
-        'tour_package',
-        {$siteId},
-        {$userId},
-        {$mrp},
-        {$adultPrice},
-        {$childPrice},
-        {$infantPrice},
-        {$totalPrice},
-        '{$itineraryJson}',
-        0,
-        NOW()
-    )
-";
-
-if (mysqli_query($connection, $insertQuery)) {
-    $quotationId = mysqli_insert_id($connection);
-    $encodedId = base64_encode((string)$quotationId);
-
-    // Deactivate previous quotations for this lead/package
-    try {
-        mysqli_query($connection, "
-            UPDATE {$tblPrefix}quotation 
-            SET quotation_status = 2 
-            WHERE quotation_id != {$quotationId} 
-              AND quotation_ref_id = '{$refId}' 
-              AND quotation_ref_type = '{$refType}' 
-              AND quotation_type = 'tour_package' 
-              " . ($siteId > 0 ? "AND quotation_site_id = {$siteId}" : "") . "
-        ");
-    } catch (\Throwable $e) {
-        error_log("[Aleya V3 Itinerary Publish] Deactivate old quotations warning: " . $e->getMessage());
-    }
-
-    // Log in enquiry_notes
-    try {
-        mysqli_query($connection, "
-            INSERT INTO {$tblPrefix}enquiry_notes (
-                enquiry_notes_ref_id, 
-                enquiry_notes_user_id, 
-                enquiry_notes_meta_type, 
-                enquiry_notes_meta_value
-            ) VALUES (
-                {$refId}, 
-                {$userId}, 
-                'itinerary', 
-                '{$quotationId}'
-            )
-        ");
-    } catch (\Throwable $e) {
-        error_log("[Aleya V3 Itinerary Publish] Enquiry note insert warning: " . $e->getMessage());
-    }
-
+if ($quotationReady && $quotationId > 0) {
     // If requested, save customized itinerary as a new tour package template
-    $newPackageId = 0;
-    if ($saveAsNewPackage) {
+    if (!$dispatchOnly && $saveAsNewPackage) {
         try {
         $rawPkgTitle = !empty($data['package_name']) ? trim((string)$data['package_name']) : (!empty($content['new_package_title']) ? trim((string)$content['new_package_title']) : trim((string)($content['title'] ?? 'Custom Tour Package')));
         $pkgTitle = mysqli_real_escape_string($connection, mb_substr($rawPkgTitle, 0, 255));
@@ -568,7 +602,7 @@ if (mysqli_query($connection, $insertQuery)) {
     $whatsappSent = false;
     $whatsappError = null;
 
-    if (!$isDownload) {
+    if (!$isDownload && !$prepareOnly) {
         $itineraryArr = isset($content['itinerary']) && is_array($content['itinerary']) ? $content['itinerary'] : [];
         $totalDays    = count($itineraryArr);
 
@@ -1011,8 +1045,12 @@ if (mysqli_query($connection, $insertQuery)) {
         }
     }
 
+    $quoteRef = '#' . (defined('SITE_NAME') ? substr(strtoupper(preg_replace('/[^a-zA-Z]/', '', SITE_NAME)), 0, 3) : 'MIT') . '/' . $quotationId;
+
     $msg = 'Itinerary published successfully.';
-    if (!$isDownload) {
+    if ($prepareOnly) {
+        $msg = 'Itinerary proposal prepared successfully.';
+    } elseif (!$isDownload) {
         if ($saveAsNewPackage && $newPackageId > 0) {
             $msg = 'Itinerary saved as new tour package' . (!empty($sentChannels) ? ' and sent via ' . implode(' & ', $sentChannels) : '!') . '.';
         } elseif ($emailSent && $whatsappSent) {
@@ -1036,6 +1074,7 @@ if (mysqli_query($connection, $insertQuery)) {
         'msg'            => $msg,
         'itineraryId'    => $quotationId,
         'encodedId'      => $encodedId,
+        'quoteRef'       => $quoteRef,
         'newPackageId'   => $newPackageId,
         'viewUrl'        => $viewUrl ?? '',
         'fullViewUrl'    => $fullViewUrl ?? '',

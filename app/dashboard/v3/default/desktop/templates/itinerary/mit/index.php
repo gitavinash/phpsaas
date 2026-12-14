@@ -2269,7 +2269,7 @@ if (!empty($cleanOverview)) {
                     </div>
                 <?php endif; ?>
                 <div class="refid">
-                    Ref. id: #<?php echo htmlspecialchars((string)$quoteRef); ?>
+                    Ref. id: <?php echo htmlspecialchars((string)$cleanQuoteRef); ?>
                 </div>
             </header>
 
@@ -3010,7 +3010,15 @@ if (!empty($cleanOverview)) {
                                         <?php endif; ?>
                                     </div>
                                     <div class="qr-details">
-                                        <div class="qr-title"><i class="ri-qr-scan-2-line"></i> Scan &amp; Pay</div>
+                                        <div class="qr-title"><i class="ri-qr-scan-2-line"></i> <?php echo ($advance30Percent > 0 && $finalPriceVal > $advance30Percent) ? 'Pay 30% Booking Advance' : 'Scan &amp; Pay'; ?></div>
+                                        <?php if ($advance30Percent > 0 && $finalPriceVal > $advance30Percent): ?>
+                                            <div style="font-size:10.5px;font-weight:800;color:#0f766e;margin-top:2px;">
+                                                Booking Advance: ₹<?php echo number_format($advance30Percent, 2); ?>
+                                            </div>
+                                            <div style="font-size:8.5px;line-height:1.35;color:#475569;max-width:205px;margin:2px auto 4px;">
+                                                Pre-filled with minimum 30% advance (of ₹<?php echo number_format($finalPriceVal, 2); ?> total) to lock your booking. Balance due later.
+                                            </div>
+                                        <?php endif; ?>
                                         <div class="upi-address-text" title="<?php echo htmlspecialchars($companyUpiId); ?>">
                                             <i class="ri-wallet-3-line"></i> <?php echo htmlspecialchars($companyUpiId); ?>
                                         </div>

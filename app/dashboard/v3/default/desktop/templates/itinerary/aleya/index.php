@@ -1901,6 +1901,14 @@ if (!function_exists('toRomanNumerals')) {
                             <div style="font-size:10px; font-weight:700; color:var(--royal-gold-dark); font-family:'Cinzel',serif;">
                                 UPI: <?php echo htmlspecialchars($companyUpiId ?: 'travel@upi'); ?>
                             </div>
+                            <?php if ($advance30Percent > 0 && $finalPriceVal > $advance30Percent): ?>
+                                <div style="font-size:9.5px; font-weight:700; color:#0f766e; margin-top:3px;">
+                                    30% Advance to Book: ₹<?php echo number_format($advance30Percent, 2); ?>
+                                </div>
+                                <div style="font-size:8px; line-height:1.35; color:#64748b; max-width:190px; margin-top:2px;">
+                                    Pre-filled with 30% booking advance (of ₹<?php echo number_format($finalPriceVal, 2); ?> total) to reserve your package. Balance payable later.
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>

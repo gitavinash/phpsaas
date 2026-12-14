@@ -2044,7 +2044,7 @@ $checkTransitOrTripEnd = function($d, $idx, $total, $title, $overview) {
 
                 <!-- Instant UPI Terminal -->
                 <div class="modern-upi-card">
-                    <div class="modern-bank-tag" style="margin-bottom:8px;"><i class="ri-qr-code-line"></i> Instant UPI Pay</div>
+                    <div class="modern-bank-tag" style="margin-bottom:8px;"><i class="ri-qr-code-line"></i> <?php echo ($advance30Percent > 0 && $finalPriceVal > $advance30Percent) ? 'Pay 30% Booking Advance' : 'Instant UPI Pay'; ?></div>
                     <div class="modern-qr-frame">
                         <?php if (!empty($upiQrUrl)): ?>
                             <img src="<?php echo htmlspecialchars($upiQrUrl); ?>" alt="Scan to Pay">
@@ -2055,6 +2055,14 @@ $checkTransitOrTripEnd = function($d, $idx, $total, $title, $overview) {
                     <div class="modern-upi-id-pill">
                         UPI: <?php echo htmlspecialchars($companyUpiId ?: 'travel@upi'); ?>
                     </div>
+                    <?php if ($advance30Percent > 0 && $finalPriceVal > $advance30Percent): ?>
+                        <div style="font-size:10px; font-weight:800; color:#0f766e; margin-top:4px;">
+                            Advance to Book: ₹<?php echo number_format($advance30Percent, 2); ?>
+                        </div>
+                        <div style="font-size:8.5px; line-height:1.35; color:#475569; max-width:200px; margin:2px auto 0; text-align:center;">
+                            Pre-filled with 30% advance (of ₹<?php echo number_format($finalPriceVal, 2); ?> total) to lock your booking. Balance due later.
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

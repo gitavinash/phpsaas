@@ -1855,7 +1855,7 @@ $checkTransitOrTripEnd = function ($d, $idx, $total, $title, $overview) {
                 <?php endif; ?>
                 <div class="hero-banner-line"></div>
                 <div class="refid">
-                    Ref. id: #<?php echo htmlspecialchars((string)$cleanQuoteRef); ?>
+                    Ref. id: <?php echo htmlspecialchars((string)$cleanQuoteRef); ?>
                 </div>
             </header>
 
@@ -2347,7 +2347,15 @@ $checkTransitOrTripEnd = function ($d, $idx, $total, $title, $overview) {
                                             <i class="ri-qr-code-line" style="font-size: 40px; color: var(--std-navy-900);"></i>
                                         <?php endif; ?>
                                     </div>
-                                    <div class="qr-title">Instant UPI Transfer</div>
+                                    <div class="qr-title"><?php echo ($advance30Percent > 0 && $finalPriceVal > $advance30Percent) ? 'Pay 30% Booking Advance' : 'Instant UPI Transfer'; ?></div>
+                                    <?php if ($advance30Percent > 0 && $finalPriceVal > $advance30Percent): ?>
+                                        <div style="font-size:10.5px;font-weight:800;color:#0f766e;margin-top:2px;">
+                                            Advance to Book: ₹<?php echo number_format($advance30Percent, 2); ?>
+                                        </div>
+                                        <div style="font-size:8.5px;line-height:1.35;color:#475569;max-width:205px;margin:2px auto 4px;">
+                                            QR pre-filled with 30% advance (of ₹<?php echo number_format($finalPriceVal, 2); ?> total) to confirm your trip. Balance payable later.
+                                        </div>
+                                    <?php endif; ?>
                                     <div class="upi-address-text" title="<?php echo htmlspecialchars($companyUpiId); ?>">
                                         <?php echo htmlspecialchars($companyUpiId); ?>
                                     </div>
