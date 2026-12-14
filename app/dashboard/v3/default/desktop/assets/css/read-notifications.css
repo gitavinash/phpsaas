@@ -470,6 +470,103 @@
   white-space: nowrap;
 }
 
+/* Desktop Push Permission Prompt in Dropdown */
+.v3-read-notif-perm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #eef2ff;
+  border-bottom: 1px solid #e0e7ff;
+  font-size: 11.5px;
+  color: #3730a3;
+}
+
+.v3-read-notif-perm-btn {
+  border: none;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v3-read-notif-perm-btn:hover {
+  background: #4338ca;
+}
+
+/* Floating In-App Read Toast Stack */
+.v3-read-toast-container {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 10090;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 360px;
+  width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
+.v3-read-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #4f46e5;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
+  animation: v3ReadToastSlideIn 0.25s ease-out;
+}
+
+.v3-read-toast.is-whatsapp {
+  border-left-color: #059669;
+}
+
+.v3-read-toast-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.v3-read-toast-close {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
+.v3-read-toast-close:hover {
+  color: #0f172a;
+}
+
+@keyframes v3ReadToastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (max-width: 640px) {
   .v3-read-notif-dropdown {
     width: calc(100vw - 24px);
@@ -479,5 +576,10 @@
   .v3-read-widget-grid {
     grid-template-columns: 1fr;
     padding: 12px;
+  }
+
+  .v3-read-toast-container {
+    right: 12px;
+    bottom: 12px;
   }
 }

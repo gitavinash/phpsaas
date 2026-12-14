@@ -93,19 +93,47 @@ if (EMAIL_ENABLE == 1) {
             $connection = $GLOBALS['connection'];
         }
         $hasCrmTracking = isset($crmTrackingContext) && is_array($crmTrackingContext) && isset($connection) && $connection;
-        if ($hasCrmTracking) {
+        $ctxSiteId = $hasCrmTracking
+            ? (int)($crmTrackingContext['site_id'] ?? (defined('SITE_ID') ? SITE_ID : 0))
+            : (defined('SITE_ID') ? (int)SITE_ID : 0);
+        $ctxLeadId = $hasCrmTracking ? (int)($crmTrackingContext['lead_id'] ?? 0) : 0;
+        $ctxAgentId = $hasCrmTracking ? (int)($crmTrackingContext['agent_id'] ?? 0) : 0;
+        $ctxCategory = $hasCrmTracking ? trim((string)($crmTrackingContext['category'] ?? 'crm')) : 'crm';
+
+        // Auto-detect CRM lead email if caller did not pass $crmTrackingContext
+        if (!$hasCrmTracking && $ctxSiteId > 0 && isset($connection) && $connection) {
+            try {
+                $helperPathAuto = dirname(__DIR__, 3) . '/api/v3/notifications/read_notification_helper.php';
+                if (file_exists($helperPathAuto)) {
+                    require_once $helperPathAuto;
+                    $primaryTo = '';
+                    foreach ($mail->getToAddresses() as $addrPair) {
+                        $primaryTo = trim((string)($addrPair[0] ?? ''));
+                        if ($primaryTo !== '') break;
+                    }
+                    if ($primaryTo !== '') {
+                        $autoLead = resolveLeadAndAgentForContact($connection, $ctxSiteId, 0, $primaryTo, '');
+                        if (!empty($autoLead['lead_id'])) {
+                            $hasCrmTracking = true;
+                            $ctxLeadId = (int)$autoLead['lead_id'];
+                            $ctxAgentId = (int)$autoLead['agent_id'];
+                        }
+                    }
+                }
+            } catch (\Throwable $trackErr) {
+                error_log('CRM auto-detect tracking warning: ' . $trackErr->getMessage());
+            }
+        }
+
+        if ($hasCrmTracking && $ctxSiteId > 0) {
             try {
                 $emailLogHelperPath = dirname(__DIR__, 3) . '/api/v3/notifications/email_log_helper.php';
                 if (file_exists($emailLogHelperPath)) {
                     require_once $emailLogHelperPath;
-                    $ctxSiteId = (int)($crmTrackingContext['site_id'] ?? (defined('SITE_ID') ? SITE_ID : 0));
-                    $ctxLeadId = (int)($crmTrackingContext['lead_id'] ?? 0);
-                    if ($ctxSiteId > 0) {
-                        $crmClientRef = !empty($crmTrackingContext['client_ref'])
-                            ? trim((string)$crmTrackingContext['client_ref'])
-                            : generateCrmEmailClientRef($ctxSiteId, $ctxLeadId);
-                        $mail->addCustomHeader('X-Zepto-Client-Reference', $crmClientRef);
-                    }
+                    $crmClientRef = !empty($crmTrackingContext['client_ref'])
+                        ? trim((string)$crmTrackingContext['client_ref'])
+                        : generateCrmEmailClientRef($ctxSiteId, $ctxLeadId);
+                    $mail->addCustomHeader('X-Zepto-Client-Reference', $crmClientRef);
                 }
             } catch (\Throwable $trackErr) {
                 error_log('CRM email tracking setup warning: ' . $trackErr->getMessage());
@@ -115,15 +143,11 @@ if (EMAIL_ENABLE == 1) {
         if (!$mail->send()) {
             $emailIsNotDelivered = 'Mailer Error: ' . $mail->ErrorInfo;
             error_log('Mailer Error: ' . $mail->ErrorInfo);
-            if ($hasCrmTracking) {
+            if (isset($crmTrackingContext)) {
                 unset($crmTrackingContext);
             }
         } elseif ($hasCrmTracking && $crmClientRef !== '' && function_exists('logCrmOutboundEmail')) {
             try {
-                $ctxSiteId = (int)($crmTrackingContext['site_id'] ?? (defined('SITE_ID') ? SITE_ID : 0));
-                $ctxLeadId = (int)($crmTrackingContext['lead_id'] ?? 0);
-                $ctxAgentId = (int)($crmTrackingContext['agent_id'] ?? 0);
-                $ctxCategory = trim((string)($crmTrackingContext['category'] ?? 'crm'));
                 foreach ($mail->getToAddresses() as $addrPair) {
                     $recipAddr = trim((string)($addrPair[0] ?? ''));
                     if ($recipAddr !== '') {

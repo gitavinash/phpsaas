@@ -164,7 +164,7 @@ if (isset($daterange)) {
                 </button>
             <?php } ?>
             <?php
-            $canSeeReadNotifs = in_array($userRole, ['administrator', 'admin', 'operations', 'operation', 'agent', 'calling_agent', 'sales_executive'], true);
+            $canSeeReadNotifs = in_array($userRole, ['administrator', 'admin', 'operations', 'operation', 'agent', 'calling_agent', 'sales_executive', 'team_lead', 'travel_agent'], true);
             if ($canSeeReadNotifs) { ?>
                 <div class="v3-read-notif-wrap" id="v3ReadNotifWrap">
                     <button type="button" class="v3-read-notif-bell-btn" id="v3ReadNotifBellBtn" title="Email &amp; WhatsApp Read Alerts" aria-label="Email and WhatsApp Read Notifications" aria-expanded="false">

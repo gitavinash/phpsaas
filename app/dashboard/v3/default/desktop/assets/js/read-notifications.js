@@ -4,8 +4,9 @@
 (function () {
   "use strict";
 
-  var POLL_INTERVAL_MS = 20000;
+  var POLL_INTERVAL_MS = 15000;
   var PUSH_STORAGE_PREFIX = "v3_read_push_";
+  var TOAST_STORAGE_PREFIX = "v3_read_toast_";
   var pollTimer = null;
   var initialSyncDone = false;
   var isFetching = false;
@@ -42,36 +43,116 @@
     return fallbackFormatted || parsed.toLocaleDateString();
   }
 
+  function eventKey(prefix, item) {
+    return prefix + item.id + "_" + (item.last_event_at || "");
+  }
+
   function hasPushBeenSent(item) {
-    var key = PUSH_STORAGE_PREFIX + item.id + "_" + (item.last_event_at || "");
     try {
-      return !!localStorage.getItem(key);
+      return !!localStorage.getItem(eventKey(PUSH_STORAGE_PREFIX, item));
     } catch (e) {
       return false;
     }
   }
 
   function markPushSent(item) {
-    var key = PUSH_STORAGE_PREFIX + item.id + "_" + (item.last_event_at || "");
     try {
-      localStorage.setItem(key, String(Date.now()));
+      localStorage.setItem(eventKey(PUSH_STORAGE_PREFIX, item), String(Date.now()));
     } catch (e) {}
+  }
+
+  function hasToastBeenShown(item) {
+    try {
+      return !!sessionStorage.getItem(eventKey(TOAST_STORAGE_PREFIX, item));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markToastShown(item) {
+    try {
+      sessionStorage.setItem(eventKey(TOAST_STORAGE_PREFIX, item), "1");
+    } catch (e) {}
+  }
+
+  function playReadChime() {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var audioCtx = new AudioCtx();
+      var doPlay = function () {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(987.77, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(1318.51, audioCtx.currentTime + 0.11);
+        gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime);
+        osc.stop(audioCtx.currentTime + 0.36);
+      };
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().then(doPlay).catch(function () {});
+      } else {
+        doPlay();
+      }
+    } catch (e) {}
+  }
+
+  function ensureToastContainer() {
+    var $c = $("#v3ReadToastContainer");
+    if ($c.length === 0) {
+      $c = $('<div id="v3ReadToastContainer" class="v3-read-toast-container" aria-live="polite"></div>');
+      $("body").append($c);
+    }
+    return $c;
+  }
+
+  function showInAppReadToast(item) {
+    var $container = ensureToastContainer();
+    var isWa = item.channel === "whatsapp";
+    var iconClass = isWa ? "ri-whatsapp-line" : "fi fi-rr-envelope-open";
+    var chClass = isWa ? "is-whatsapp" : "is-email";
+    var chLabel = isWa ? "WhatsApp Read" : "Email Read";
+    var preview = item.preview_text || item.customer_contact || "";
+
+    var $toast = $(
+      '<div class="v3-read-toast ' + chClass + '" data-toast-notif-id="' + item.id + '">' +
+        '<a href="' + escapeHtml(item.target_url) + '" class="v3-read-toast-link v3-read-notif-item" data-notif-id="' + item.id + '">' +
+          '<span class="v3-read-notif-icon ' + chClass + '">' +
+            '<i class="' + iconClass + '"></i>' +
+          "</span>" +
+          '<span class="v3-read-notif-body">' +
+            '<span class="v3-read-notif-item-title">' +
+              "<span>" + escapeHtml(item.title) + "</span>" +
+            "</span>" +
+            (preview ? '<span class="v3-read-notif-item-preview">' + escapeHtml(preview) + "</span>" : "") +
+            '<span class="v3-read-notif-item-meta">' +
+              '<span class="v3-read-notif-channel-pill ' + chClass + '">' + chLabel + "</span>" +
+              "<span>" + escapeHtml(formatRelativeTime(item.last_event_at, item.formatted_time)) + "</span>" +
+            "</span>" +
+          "</span>" +
+        "</a>" +
+        '<button type="button" class="v3-read-toast-close" aria-label="Dismiss alert">&times;</button>' +
+      "</div>"
+    );
+
+    $container.prepend($toast);
+    while ($container.children().length > 3) {
+      $container.children().last().remove();
+    }
+
+    setTimeout(function () {
+      $toast.fadeOut(220, function () {
+        $(this).remove();
+      });
+    }, 9000);
   }
 
   function triggerOsPushNotification(item) {
     if (!("Notification" in window)) return;
-
-    if (Notification.permission === "default") {
-      try {
-        Notification.requestPermission().then(function (perm) {
-          if (perm === "granted") {
-            triggerOsPushNotification(item);
-          }
-        });
-      } catch (e) {}
-      return;
-    }
-
     if (Notification.permission !== "granted") return;
 
     var iconPath = "/app/aleya/visitor/aleya/desktop/assets/images/aleya_favicon.png";
@@ -112,10 +193,22 @@
 
   function navigateToTarget(url) {
     if (!url) return;
-    if (typeof window.loadPage === "function" && url.indexOf("/dashboard/") === 0) {
-      window.loadPage(url);
-    } else {
-      window.location.href = url;
+    window.location.href = url;
+  }
+
+  function renderPermissionBanner() {
+    var $dd = $("#v3ReadNotifDropdown");
+    if ($dd.length === 0) return;
+
+    $("#v3ReadNotifPermBar").remove();
+    if ("Notification" in window && Notification.permission === "default") {
+      var $bar = $(
+        '<div class="v3-read-notif-perm-bar" id="v3ReadNotifPermBar">' +
+          "<span>Enable desktop popup alerts for instant read receipts.</span>" +
+          '<button type="button" class="v3-read-notif-perm-btn" id="v3ReadNotifEnablePushBtn">Enable</button>' +
+        "</div>"
+      );
+      $dd.find(".v3-read-notif-tabs").after($bar);
     }
   }
 
@@ -142,6 +235,8 @@
       var ch = $(this).data("channel");
       $(this).toggleClass("is-active", ch === state.bellChannel);
     });
+
+    renderPermissionBanner();
 
     var filtered = state.notifications.filter(function (n) {
       return state.bellChannel === "all" || n.channel === state.bellChannel;
@@ -285,14 +380,13 @@
     $grid.html(html);
   }
 
-  function fetchReadNotifications(options) {
+  function fetchReadNotifications() {
     if ($("#v3ReadNotifWrap").length === 0 && $("#v3ReadActivityWidget").length === 0) {
       return;
     }
     if (isFetching) return;
     isFetching = true;
 
-    var opts = options || {};
     $.ajax({
       url: "/api/v3/notifications/reads/",
       type: "GET",
@@ -313,8 +407,22 @@
           state.agents = res.data.agents;
         }
 
+        // Show visible in-app toast + chime for unseen unread alerts (even on first page load)
+        var unseenToasts = items.filter(function (item) {
+          return !item.is_read && !hasToastBeenShown(item);
+        });
+        if (unseenToasts.length > 0) {
+          if (initialSyncDone) {
+            playReadChime();
+          }
+          unseenToasts.slice(0, 3).forEach(function (item) {
+            markToastShown(item);
+            showInAppReadToast(item);
+          });
+        }
+
         // Dispatch OS Browser Push Notifications for newly arrived unread events
-        if (initialSyncDone || opts.notifyOnInitial) {
+        if (initialSyncDone) {
           var newUnpushed = items.filter(function (item) {
             return !item.is_read && !hasPushBeenSent(item);
           });
@@ -323,7 +431,6 @@
             triggerOsPushNotification(item);
           });
         } else {
-          // Seed existing unread alerts on first load so stale notifications don't pop up
           items.forEach(function (item) {
             if (!item.is_read) {
               markPushSent(item);
@@ -343,7 +450,7 @@
 
   function markSingleRead(notifId, targetUrl) {
     if (!notifId) {
-      navigateToTarget(targetUrl);
+      if (targetUrl) navigateToTarget(targetUrl);
       return;
     }
 
@@ -367,6 +474,9 @@
     });
 
     $("#v3ReadNotifWrap").removeClass("is-open");
+    $("#v3ReadNotifBellBtn").attr("aria-expanded", "false");
+    $('.v3-read-toast[data-toast-notif-id="' + notifId + '"]').remove();
+
     if (targetUrl) {
       navigateToTarget(targetUrl);
     }
@@ -384,6 +494,7 @@
         agent_id: state.agentId
       },
       success: function () {
+        $("#v3ReadToastContainer").empty();
         fetchReadNotifications();
       }
     });
@@ -410,6 +521,16 @@
     $(this).attr("aria-expanded", willOpen ? "true" : "false");
     if (willOpen) {
       fetchReadNotifications();
+    }
+  });
+
+  $(document).on("click", "#v3ReadNotifEnablePushBtn", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if ("Notification" in window && typeof Notification.requestPermission === "function") {
+      Notification.requestPermission().then(function () {
+        renderPermissionBanner();
+      });
     }
   });
 
@@ -453,6 +574,12 @@
   $(document).on("change", "#v3ReadWidgetAgentFilter", function () {
     state.agentId = $(this).val() || "all";
     fetchReadNotifications();
+  });
+
+  $(document).on("click", ".v3-read-toast-close", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    $(this).closest(".v3-read-toast").remove();
   });
 
   $(document).on("click", ".v3-read-notif-item, .v3-read-widget-item", function () {

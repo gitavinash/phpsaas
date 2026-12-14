@@ -34,7 +34,7 @@ if ($siteId <= 0 || $userId <= 0) {
 }
 
 $isAdminRole = in_array($userRole, ['administrator', 'admin', 'operations', 'operation'], true);
-$isAgentRole = in_array($userRole, ['agent', 'calling_agent', 'sales_executive'], true);
+$isAgentRole = in_array($userRole, ['agent', 'calling_agent', 'sales_executive', 'team_lead', 'travel_agent'], true);
 $isDigMkt    = ($userRole === 'digital_marketing');
 
 if (!$isAdminRole && !$isAgentRole && !$isDigMkt) {
