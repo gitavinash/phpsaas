@@ -466,19 +466,16 @@ try {
                 }
             }
 
-            // Sync old chat message history into tbl_whatsapp_message
+            // Sync real chat message history into tbl_whatsapp_message (never fabricate messages from chat-level last_message previews)
             if ($chatId > 0) {
                 $chatMsgs = (!empty($c['messages']) && is_array($c['messages'])) ? $c['messages'] : [];
-                if (empty($chatMsgs) && !empty($lastMsg)) {
-                    $chatMsgs[] = [
-                        'msg_id'    => null,
-                        'from_me'   => false,
-                        'text'      => $c['last_message'],
-                        'timestamp' => $cTime
-                    ];
-                }
 
                 foreach ($chatMsgs as $mItem) {
+                    $mWaId = !empty($mItem['msg_id']) ? mysqli_real_escape_string($connection, trim((string)$mItem['msg_id'])) : null;
+                    if (empty($mWaId)) {
+                        continue;
+                    }
+
                     $mText = trim($mItem['text'] ?? '');
                     $mMedia = trim($mItem['media_url'] ?? ($mItem['media'] ?? ''));
                     if (empty($mText) && !empty($mMedia)) {
@@ -503,7 +500,6 @@ try {
                     $escMMedia = mysqli_real_escape_string($connection, $mMedia);
                     $escMType = mysqli_real_escape_string($connection, $mType);
 
-                    $mWaId = !empty($mItem['msg_id']) ? mysqli_real_escape_string($connection, $mItem['msg_id']) : null;
                     $mFromMe = !empty($mItem['from_me']);
                     $mDir = $mFromMe ? 'outgoing' : 'incoming';
                     $mSender = $mFromMe ? $devicePhone : $escPhone;
@@ -512,14 +508,12 @@ try {
                     $mItemTime = ($mTs && $mTs > 0) ? date('Y-m-d H:i:s', $mTs) : $cTime;
 
                     $mExists = false;
-                    if (!empty($mWaId)) {
-                        $mChk = mysqli_query($connection, "SELECT message_id, message_media_url, message_type FROM " . TABLE_PREFIX . "whatsapp_message WHERE message_site_id = {$siteId} AND message_wa_id = '{$mWaId}' LIMIT 1");
-                        if ($mChk && mysqli_num_rows($mChk) > 0) {
-                            $mExists = true;
-                            $existingRow = mysqli_fetch_assoc($mChk);
-                            if (empty($existingRow['message_media_url']) && !empty($mMedia)) {
-                                mysqli_query($connection, "UPDATE " . TABLE_PREFIX . "whatsapp_message SET message_media_url = '{$escMMedia}', message_type = '{$escMType}' WHERE message_id = {$existingRow['message_id']}");
-                            }
+                    $mChk = mysqli_query($connection, "SELECT message_id, message_media_url, message_type FROM " . TABLE_PREFIX . "whatsapp_message WHERE message_site_id = {$siteId} AND message_wa_id = '{$mWaId}' LIMIT 1");
+                    if ($mChk && mysqli_num_rows($mChk) > 0) {
+                        $mExists = true;
+                        $existingRow = mysqli_fetch_assoc($mChk);
+                        if (empty($existingRow['message_media_url']) && !empty($mMedia)) {
+                            mysqli_query($connection, "UPDATE " . TABLE_PREFIX . "whatsapp_message SET message_media_url = '{$escMMedia}', message_type = '{$escMType}' WHERE message_id = {$existingRow['message_id']}");
                         }
                     }
                     if (!$mExists) {
@@ -534,10 +528,9 @@ try {
                     }
 
                     if (!$mExists) {
-                        $waIdSql = $mWaId ? "'{$mWaId}'" : "NULL";
                         mysqli_query($connection, "INSERT INTO " . TABLE_PREFIX . "whatsapp_message 
                         (message_site_id, message_chat_id, message_wa_id, message_direction, message_sender, message_receiver, message_type, message_text, message_media_url, message_status, message_created_at)
-                        VALUES ({$siteId}, {$chatId}, {$waIdSql}, '{$mDir}', '{$mSender}', '{$mReceiver}', '{$escMType}', '{$escMText}', '{$escMMedia}', 'delivered', '{$mItemTime}')");
+                        VALUES ({$siteId}, {$chatId}, '{$mWaId}', '{$mDir}', '{$mSender}', '{$mReceiver}', '{$escMType}', '{$escMText}', '{$escMMedia}', 'delivered', '{$mItemTime}')");
                     }
                 }
             }

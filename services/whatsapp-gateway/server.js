@@ -311,6 +311,17 @@ process.on("unhandledRejection", (reason, promise) => {
 
 const logger = pino({ level: "silent" });
 
+function sanitizeUtf16Text(input, maxLen = 0) {
+  if (input === null || input === undefined) return "";
+  let s = String(input).replace(/\0/g, "");
+  if (typeof s.toWellFormed === "function") {
+    s = s.toWellFormed();
+  } else {
+    s = s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+  }
+  return maxLen > 0 ? s.substring(0, maxLen) : s;
+}
+
 function isLidNumber(jidOrPhone) {
   if (!jidOrPhone) return false;
   const str = String(jidOrPhone).trim();
@@ -1470,7 +1481,7 @@ class WhatsAppSession {
           const fromMe = !!(realMsg.key?.fromMe !== undefined ? realMsg.key?.fromMe : mItem.from_me);
           const rawMsg = realMsg.message || realMsg;
           const text = (typeof mItem.text === "string" ? mItem.text : getMessageText(rawMsg)) || "";
-          const cleanText = text.replace(/[\uD800-\uDFFF]/g, "").replace(/\0/g, "").substring(0, 500);
+          const cleanText = sanitizeUtf16Text(text, 500);
           const ts = extractTimestamp(realMsg.messageTimestamp || mItem.timestamp);
 
           let mediaUrl = mItem.media_url || mItem.media || "";
@@ -1495,27 +1506,17 @@ class WhatsAppSession {
             timestamp: ts,
           });
         }
-      } else if (lastMsg) {
-        const fallbackType = (lastMsg === "[Image]" || lastMsg === "📷 Photo") ? "image" : "text";
-        chatMessages.push({
-          msg_id: null,
-          from_me: false,
-          text: String(lastMsg).replace(/[\uD800-\uDFFF]/g, "").replace(/\0/g, "").substring(0, 500),
-          media_url: "",
-          type: fallbackType,
-          timestamp: extractTimestamp(c.conversationTimestamp),
-        });
       }
 
       if (!lastMsg && chatMessages.length === 0) continue;
       processedPhones.add(phone);
 
       const contact = this.contactStore.get(jid) || {};
-      const pushname = (c.pushName || contact.notify || contact.verifiedName || "").replace(/[\uD800-\uDFFF]/g, "").replace(/\0/g, "");
-      const name = (c.name || contact.name || "").replace(/[\uD800-\uDFFF]/g, "").replace(/\0/g, "");
+      const pushname = sanitizeUtf16Text(c.pushName || contact.notify || contact.verifiedName || "");
+      const name = sanitizeUtf16Text(c.name || contact.name || "");
       const ts = extractTimestamp(c.conversationTimestamp);
       const avatar = c.avatar || (this.avatarCache.get(jid)?.url) || "";
-      const cleanLastMsg = (lastMsg || (chatMessages.length ? chatMessages[chatMessages.length - 1].text : "")).replace(/[\uD800-\uDFFF]/g, "").replace(/\0/g, "").substring(0, 500);
+      const cleanLastMsg = sanitizeUtf16Text(lastMsg || (chatMessages.length ? chatMessages[chatMessages.length - 1].text : ""), 500);
 
       batchPayload.push({
         phone: phone,
@@ -2038,6 +2039,18 @@ class WhatsAppSession {
           const existing = this.chatStore.get(jid) || { id: jid };
           existing.conversationTimestamp = ts;
           existing.lastMessageText = previewText;
+          if (!Array.isArray(existing.messages)) existing.messages = [];
+          if (msg.key?.id && (payloadText || mediaInfo)) {
+            existing.messages.push({
+              msg_id: msg.key.id,
+              from_me: isFromMe,
+              text: payloadText || (mediaInfo ? "[Media]" : ""),
+              media_url: mediaInfo ? mediaInfo.url : "",
+              type: finalType,
+              timestamp: ts,
+            });
+            if (existing.messages.length > 50) existing.messages.shift();
+          }
           if (avatarUrl && !existing.avatar) existing.avatar = avatarUrl;
           if (!isFromMe && pushName && !existing.pushName) existing.pushName = pushName;
           if (!isFromMe) {
@@ -3061,6 +3074,18 @@ app.post("/send-message", async (req, res) => {
     const existing = s.chatStore.get(norm) || { id: norm };
     existing.conversationTimestamp = Math.floor(Date.now() / 1000);
     existing.lastMessageText = message;
+    if (sent?.key?.id) {
+      if (!Array.isArray(existing.messages)) existing.messages = [];
+      existing.messages.push({
+        msg_id: sent.key.id,
+        from_me: true,
+        text: message || (media ? `[${type || "document"}]` : ""),
+        media_url: "",
+        type: type || "text",
+        timestamp: existing.conversationTimestamp,
+      });
+      if (existing.messages.length > 50) existing.messages.shift();
+    }
     s.chatStore.set(norm, existing);
 
     logWhatsAppMessage({

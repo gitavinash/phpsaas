@@ -408,6 +408,7 @@ if ($method === 'GET') {
                 WHERE message_site_id = {$siteId} 
                   AND message_chat_id = {$chatId} 
                   AND {$phoneCondSql}
+                  AND NOT (message_direction = 'incoming' AND (message_wa_id IS NULL OR message_wa_id = ''))
                 ORDER BY message_created_at DESC, message_id DESC 
                 LIMIT 300
             ) sub 
