@@ -354,6 +354,9 @@ $isLeadViewEnquiryOnly = !in_array($leadViewAppSlug, ['travel', 'aleya', 'holida
                             <i class="fi fi-rr-search"></i>
                             <span>1. Search & Select Itinerary Template</span>
                         </div>
+                        <button type="button" class="btn-v3-action btn-outline btn-sm v3-itin-ai-direct-btn" id="btnStartCustomItinAiDirect">
+                            <i class="fi fi-rr-sparkles"></i> Create with Aleya AI / Form
+                        </button>
                     </div>
                     <div class="v3-itinerary-search-row">
                         <div class="v3-modal-form-group">
@@ -419,6 +422,134 @@ $isLeadViewEnquiryOnly = !in_array($leadViewAppSlug, ['travel', 'aleya', 'holida
 
                 <!-- 2. Main Customization Form -->
                 <div id="itineraryCustomSection" class="v3-hidden v3-itin-custom-canvas">
+
+                    <!-- Mode Switcher Bar (Default Form Options vs Aleya AI) -->
+                    <div id="itineraryBuilderModeBar" class="v3-itin-mode-bar v3-hidden">
+                        <div class="v3-itin-mode-tabs" role="tablist" aria-label="Custom Itinerary Builder Mode">
+                            <button type="button" role="tab" id="btnModeDefaultForm" class="v3-itin-mode-tab" aria-selected="true" data-builder-mode="form">
+                                <i class="fi fi-rr-settings-sliders"></i>
+                                <span>Default Form Options</span>
+                            </button>
+                            <button type="button" role="tab" id="btnModeAiChat" class="v3-itin-mode-tab" aria-selected="false" data-builder-mode="ai">
+                                <i class="fi fi-rr-sparkles"></i>
+                                <span>Aleya AI</span>
+                                <span class="v3-itin-mode-badge">Live</span>
+                            </button>
+                        </div>
+                        <div class="v3-itin-mode-meta">
+                            <span class="v3-itin-sync-pill" id="itinAiSyncStatus">
+                                <i class="fi fi-rr-database"></i>
+                                <span>Grounded in Current Site Hotels, Fleet &amp; Packages</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Tab Panel A: Aleya AI Live Itinerary Builder -->
+                    <div id="itinAiBuilderPanel" class="v3-itin-ai-panel" role="tabpanel" aria-labelledby="btnModeAiChat" hidden>
+                        <div class="v3-itin-section-card v3-itin-ai-card">
+                            <div class="v3-itin-ai-context-bar">
+                                <div class="v3-itin-ai-context-pills">
+                                    <span class="v3-itin-ai-brand-chip">
+                                        <span class="v3-itin-ai-brand-dot" aria-hidden="true"></span>
+                                        <span>Aleya AI</span>
+                                    </span>
+                                    <span class="v3-itin-ai-ctx-pill is-lead" id="itinAiLeadContextPill">
+                                        <i class="fi fi-rr-user"></i>
+                                        <span>Loading lead context...</span>
+                                    </span>
+                                    <span class="v3-itin-ai-ctx-pill is-site" id="itinAiSiteContextPill">
+                                        <i class="fi fi-rr-building"></i>
+                                        <span>Loading site inventory...</span>
+                                    </span>
+                                </div>
+                                <div class="v3-itin-ai-context-actions">
+                                    <button type="button" class="btn-v3-action btn-outline btn-xs" id="btnAiChatReset" title="Clear conversation and start fresh">
+                                        <i class="fi fi-rr-rotate-left"></i> New Chat
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Live Streaming Conversation Thread -->
+                            <div id="itinAiChatThread" class="v3-itin-ai-thread" aria-live="polite">
+                                <div id="itinAiWelcomeCard" class="v3-itin-ai-welcome">
+                                    <div class="v3-itin-ai-welcome-head">
+                                        <div class="v3-itin-ai-welcome-icon">
+                                            <i class="fi fi-rr-sparkles"></i>
+                                        </div>
+                                        <div>
+                                            <h5 class="v3-itin-ai-welcome-title">Aleya AI Itinerary Architect</h5>
+                                            <p class="v3-itin-ai-welcome-sub">Instant, site-grounded day-by-day proposals built from your live inventory</p>
+                                        </div>
+                                    </div>
+                                    <p class="v3-itin-ai-welcome-desc" id="itinAiWelcomeDesc">
+                                        Describe the trip or press <kbd>Tab</kbd> below to auto-fill this lead&apos;s travel details. Aleya AI maps your active site hotels, room types, fleet vehicles, and package pricing directly into the builder.
+                                    </p>
+                                    <div class="v3-itin-ai-starter-list" id="itinAiStarterChips">
+                                        <button type="button" class="v3-itin-ai-starter-chip" data-addon="with 4-star heritage site hotels, private SUV, and breakfast included">
+                                            <i class="fi fi-rr-star"></i> 4-Star + Private SUV
+                                        </button>
+                                        <button type="button" class="v3-itin-ai-starter-chip" data-addon="focused on family comfort, relaxed pace, and value-for-money site stays">
+                                            <i class="fi fi-rr-users"></i> Family Comfort Plan
+                                        </button>
+                                        <button type="button" class="v3-itin-ai-starter-chip" data-addon="tailored for honeymoon with romantic candlelight dinner, scenic spots, and luxury stay">
+                                            <i class="fi fi-rr-heart"></i> Honeymoon Special
+                                        </button>
+                                        <button type="button" class="v3-itin-ai-starter-chip" data-addon="budget-friendly itinerary with comfortable 3-star site properties and local sightseeing">
+                                            <i class="fi fi-rr-wallet"></i> Budget Friendly
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="itinAiMessagesList" class="v3-itin-ai-messages"></div>
+                            </div>
+
+                            <!-- Quick Follow-up Refinements (shown after first generated itinerary) -->
+                            <div id="itinAiFollowupsBar" class="v3-itin-ai-followups v3-hidden">
+                                <span class="v3-itin-ai-followups-label"><i class="fi fi-rr-magic-wand"></i> Quick Refine:</span>
+                                <button type="button" class="v3-itin-ai-followup-chip" data-followup="Upgrade hotels to 4-star / heritage properties from our site inventory and recalculate pricing">Upgrade Hotels</button>
+                                <button type="button" class="v3-itin-ai-followup-chip" data-followup="Make the itinerary 1 day shorter and optimize transfers">1 Day Shorter</button>
+                                <button type="button" class="v3-itin-ai-followup-chip" data-followup="Add romantic honeymoon inclusions and candlelight dinner">Honeymoon Touch</button>
+                                <button type="button" class="v3-itin-ai-followup-chip" data-followup="Optimize for a more budget-friendly option using 3-star stays">Budget Optimize</button>
+                            </div>
+
+                            <!-- Prompt Composer with Tab-Autocomplete Lead Details -->
+                            <form id="itinAiPromptForm" class="v3-itin-ai-composer" novalidate>
+                                <div class="v3-itin-ai-composer-top">
+                                    <span class="v3-itin-ai-lead-hint" id="itinAiLeadHintLabel">
+                                        <i class="fi fi-rr-bulb"></i> Lead prompt suggestion ready
+                                    </span>
+                                    <button type="button" class="v3-itin-ai-tab-chip" id="btnInsertLeadPromptChip">
+                                        <i class="fi fi-rr-arrow-turn-down-right"></i> Tab: Insert Lead Details
+                                    </button>
+                                </div>
+
+                                <div class="v3-itin-ai-input-stack">
+                                    <label for="itinAiPromptInput" class="v3-visually-hidden">Write a prompt to generate custom itinerary</label>
+                                    <div id="itinAiPromptGhost" class="v3-itin-ai-ghost-layer" aria-hidden="true"></div>
+                                    <textarea id="itinAiPromptInput" class="v3-itin-ai-textarea" rows="3" enterkeyhint="send" aria-describedby="itinAiComposerShortcuts"></textarea>
+                                </div>
+
+                                <div class="v3-itin-ai-composer-footer">
+                                    <div class="v3-itin-ai-shortcuts" id="itinAiComposerShortcuts">
+                                        <span class="v3-itin-ai-shortcut" id="itinAiTabHint"><kbd>Tab</kbd> accept suggestion</span>
+                                        <span class="v3-itin-ai-shortcut"><kbd>Enter</kbd> send</span>
+                                        <span class="v3-itin-ai-shortcut"><kbd>Shift+Enter</kbd> new line</span>
+                                    </div>
+                                    <div class="v3-itin-ai-submit-wrap">
+                                        <button type="button" class="btn-v3-action btn-outline btn-sm v3-hidden" id="btnAiStopStream">
+                                            <i class="fi fi-rr-stop"></i> Stop
+                                        </button>
+                                        <button type="submit" class="btn-v3-action btn-green" id="btnAiSendPrompt">
+                                            <i class="fi fi-rr-sparkles"></i> Ask Aleya AI
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="itinAiSrStatus" class="v3-visually-hidden" role="status" aria-live="polite"></div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Tab Panel B: Default Form-Based Options -->
+                    <div id="itinFormBuilderPanel" class="v3-itin-form-panel" role="tabpanel" aria-labelledby="btnModeDefaultForm">
 
                     <!-- Section A: Overview & Pricing Configuration -->
                     <div class="v3-itin-section-card">
@@ -627,8 +758,10 @@ $isLeadViewEnquiryOnly = !in_array($leadViewAppSlug, ['travel', 'aleya', 'holida
                         </div>
                     </div>
 
-                    <!-- 5. Footer Preview & Delivery Options Bar -->
-                    <div class="v3-itin-footer-actions-wrap">
+                    </div><!-- /#itinFormBuilderPanel -->
+
+                    <!-- 5. Footer Preview & Delivery Options Bar (hidden by default; delivery & preview handled in header/preview modal) -->
+                    <div class="v3-itin-footer-actions-wrap v3-hidden">
                         <div class="v3-itin-delivery-channels" id="wrapBuilderDeliveryChannels">
                             <span class="v3-channels-label"><i class="fi fi-rr-paper-plane"></i> Send:</span>
                             <label class="v3-channel-check-item is-email-checked" id="itemSendEmail" for="toggleSendEmail" title="Send proposal link to customer email">

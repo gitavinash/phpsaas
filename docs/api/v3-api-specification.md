@@ -381,6 +381,23 @@ Triggers the smart heuristic AI itinerary generator to construct a customized da
 #### `GET /api/v3/itinerary/show.php`
 Renders the quotation presentation for client dispatch (supports `template=mit`, `standard`, `modern`, `aleya`).
 
+#### `GET /api/v3/itinerary/ai-chat.php?action=context`
+Returns current site data summary (active hotel count, fleet count, package count, currency, and lead details) for the Live ChatGPT Itinerary Builder.
+
+#### `POST /api/v3/itinerary/ai-chat.php`
+Streams live ChatGPT-powered custom itinerary creation (`text/event-stream` SSE or JSON when `stream=false`) grounded in current site hotels, rooms, fleet vehicles, package pricing benchmarks, and lead details.
+- **Request Body:**
+  ```json
+  {
+    "prompt": "Create a 5N/6D Rajasthan itinerary for 2 Adults...",
+    "lead_id": "105666",
+    "destination_hint": "Rajasthan",
+    "theme_hint": "heritage",
+    "messages": [],
+    "stream": true
+  }
+  ```
+
 ---
 
 ### 4.5 Visual Automation Workflows Engine

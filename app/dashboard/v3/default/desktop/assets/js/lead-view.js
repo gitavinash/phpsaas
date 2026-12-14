@@ -150,6 +150,12 @@
     closeProposalBuilder: function (isFromPopstate) {
       const self = this;
       self.isConfirmingProposalClose = false;
+      if (
+        window.V3ItineraryAiBuilder &&
+        typeof window.V3ItineraryAiBuilder.stopStreaming === "function"
+      ) {
+        window.V3ItineraryAiBuilder.stopStreaming();
+      }
       $("#modalItineraryLivePreview").removeClass("is-active");
       $("#modalSendItinerary").removeClass("is-active");
       self.isPublishingItin = false;
@@ -296,6 +302,10 @@
       if (!this.eventsBound) {
         this.bindEvents();
         this.eventsBound = true;
+      }
+
+      if (window.V3ItineraryAiBuilder && typeof window.V3ItineraryAiBuilder.init === "function") {
+        window.V3ItineraryAiBuilder.init(this);
       }
 
       if (window.V3OperationsHub && typeof window.V3OperationsHub.bindEvents === "function") {
@@ -6658,6 +6668,12 @@
           $("#itineraryResultContainer").addClass("v3-hidden");
           $("#itineraryCustomSection").addClass("v3-hidden");
           $("#btnPreviewItinerary").addClass("v3-hidden");
+          if (
+            window.V3ItineraryAiBuilder &&
+            typeof window.V3ItineraryAiBuilder.hideModeSwitcher === "function"
+          ) {
+            window.V3ItineraryAiBuilder.hideModeSwitcher();
+          }
           $("#itineraryPackageSelect").html(
             '<option value="">-- Choose an Itinerary Package --</option>',
           );
@@ -6865,17 +6881,36 @@
         });
       });
 
-      // Quick CTA from No-Package-Found box to start custom plan
-      $(document).on("click", "#btnStartCustomItinFromEmpty", function () {
-        const dest =
-          $("#itineraryDestinationInput").val() ||
-          (self.leadData ? self.leadData.subject : "Custom Tour");
-        self.selectedPackage = {
-          tour_package_id: 0,
-          tour_package_title: dest + " Custom Tour Package",
-        };
-        self.populateCustomizerFields(self.selectedPackage);
-      });
+      // Direct CTA & Empty-state CTA to start custom itinerary (opens Form Builder by default, with Aleya AI tab)
+      $(document).on(
+        "click",
+        "#btnStartCustomItinFromEmpty, #btnStartCustomItinAiDirect",
+        function () {
+          const rawDest =
+            $("#itineraryDestinationInput").val() ||
+            (self.leadData ? self.leadData.subject : "Custom Tour") ||
+            "Custom Tour";
+          const cleanDest = String(rawDest).trim();
+          const titleVal = /\btour\s*package\b/i.test(cleanDest)
+            ? cleanDest
+            : cleanDest + " Custom Tour Package";
+          self.selectedPackage = {
+            tour_package_id: 0,
+            tour_package_title: titleVal,
+          };
+          self.populateCustomizerFields(self.selectedPackage);
+          if (
+            window.V3ItineraryAiBuilder &&
+            typeof window.V3ItineraryAiBuilder.openCustomBuilder === "function"
+          ) {
+            window.V3ItineraryAiBuilder.init(self);
+            window.V3ItineraryAiBuilder.openCustomBuilder({
+              isCustomMode: true,
+              defaultMode: "form",
+            });
+          }
+        },
+      );
 
       // Package Select Change - Reveal customization options only after an option is selected
       $(document).on("change select2:select", "#itineraryPackageSelect", function (e) {
@@ -6894,6 +6929,12 @@
         if (val === null || val === undefined || val === "") {
           $("#itineraryCustomSection").addClass("v3-hidden");
           $("#btnPreviewItinerary").addClass("v3-hidden");
+          if (
+            window.V3ItineraryAiBuilder &&
+            typeof window.V3ItineraryAiBuilder.hideModeSwitcher === "function"
+          ) {
+            window.V3ItineraryAiBuilder.hideModeSwitcher();
+          }
           self.selectedPackage = null;
           return;
         }
@@ -6903,17 +6944,38 @@
         }
 
         if (val === "custom") {
-          const dest =
+          const rawDest =
             $("#itineraryDestinationInput").val() ||
-            (self.leadData ? self.leadData.subject : "Custom Destination");
+            (self.leadData ? self.leadData.subject : "Custom Destination") ||
+            "Custom Destination";
+          const cleanDest = String(rawDest).trim();
+          const titleVal = /\btour\s*package\b/i.test(cleanDest)
+            ? cleanDest
+            : cleanDest + " Tour Package";
           self.selectedPackage = {
             tour_package_id: 0,
-            tour_package_title: dest + " Tour Package",
+            tour_package_title: titleVal,
           };
           self.populateCustomizerFields(self.selectedPackage);
+          if (
+            window.V3ItineraryAiBuilder &&
+            typeof window.V3ItineraryAiBuilder.openCustomBuilder === "function"
+          ) {
+            window.V3ItineraryAiBuilder.init(self);
+            window.V3ItineraryAiBuilder.openCustomBuilder({
+              isCustomMode: true,
+              defaultMode: "form",
+            });
+          }
         } else if (self.availablePackages && self.availablePackages[val]) {
           const pkg = self.availablePackages[val];
           self.selectedPackage = pkg;
+          if (
+            window.V3ItineraryAiBuilder &&
+            typeof window.V3ItineraryAiBuilder.hideModeSwitcher === "function"
+          ) {
+            window.V3ItineraryAiBuilder.hideModeSwitcher();
+          }
           self.populateCustomizerFields(pkg);
         }
       });
@@ -7831,6 +7893,12 @@
 
         // Hide all other customization sections
         $("#itineraryCustomSection").addClass("v3-hidden");
+        if (
+          window.V3ItineraryAiBuilder &&
+          typeof window.V3ItineraryAiBuilder.hideModeSwitcher === "function"
+        ) {
+          window.V3ItineraryAiBuilder.hideModeSwitcher();
+        }
 
         // Hide header actions
         $("#btnChangeItinerary").addClass("v3-hidden");
@@ -10697,6 +10765,12 @@
         $("#itineraryResultContainer").addClass("v3-hidden");
 
         // 3. Reveal Customizer Form and Header Action Buttons
+        if (
+          window.V3ItineraryAiBuilder &&
+          typeof window.V3ItineraryAiBuilder.hideModeSwitcher === "function"
+        ) {
+          window.V3ItineraryAiBuilder.hideModeSwitcher();
+        }
         $("#itineraryCustomSection").removeClass("v3-hidden");
         $("#btnChangeItinerary").removeClass("v3-hidden");
         $("#btnPreviewItinerary").removeClass("v3-hidden");

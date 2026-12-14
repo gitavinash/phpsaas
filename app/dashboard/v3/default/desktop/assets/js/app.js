@@ -4845,6 +4845,16 @@ $(document).ready(function (e) {
     // 5. Lead Details View Module
     const $leadView = $("#leadViewApp, .lead-view-wrapper");
     if ($leadView.length > 0) {
+      if (!window.V3ItineraryAiBuilder) {
+        ensureScriptLoaded(
+          ADMIN_JS + "itinerary-ai.js?v=" + Date.now(),
+          function () {
+            if (window.V3ItineraryAiBuilder && window.V3LeadView) {
+              window.V3ItineraryAiBuilder.init(window.V3LeadView);
+            }
+          },
+        );
+      }
       if (window.V3LeadView && typeof window.V3LeadView.init === "function") {
         window.V3LeadView.init();
       } else {
