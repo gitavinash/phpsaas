@@ -2871,7 +2871,10 @@ app.post("/send-message", async (req, res) => {
     try {
       if (typeof s.sock.onWhatsApp === "function") {
         const lookupNumber = targetJid.split("@")[0];
-        const results = await s.sock.onWhatsApp(lookupNumber);
+        const results = await Promise.race([
+          s.sock.onWhatsApp(lookupNumber),
+          new Promise((resolve) => setTimeout(() => resolve(null), 4000))
+        ]);
         if (Array.isArray(results) && !lidTargetJid && (results.length === 0 || results[0].exists === false)) {
           lookupSaysMissing = true;
         }
@@ -2904,7 +2907,10 @@ app.post("/send-message", async (req, res) => {
     try {
       if (s.sock?.signalRepository?.lidMapping?.getLIDForPN) {
         const normTarget = jidNormalizedUser(targetJid);
-        const mappedLid = await s.sock.signalRepository.lidMapping.getLIDForPN(normTarget);
+        const mappedLid = await Promise.race([
+          s.sock.signalRepository.lidMapping.getLIDForPN(normTarget),
+          new Promise((resolve) => setTimeout(() => resolve(null), 2000))
+        ]);
         if (mappedLid) {
           const normLid = jidNormalizedUser(mappedLid);
           if (!lidTargetJid) lidTargetJid = normLid;

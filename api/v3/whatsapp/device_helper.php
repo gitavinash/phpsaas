@@ -523,6 +523,9 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
 
     $gwEndpoint = rtrim($gwUrl, '/') . '/send-message';
     $gwRawRes = false;
+    $curlErrno = 0;
+    $curlError = '';
+    $curlHttpCode = 0;
 
     if (function_exists('curl_init')) {
         $ch = curl_init();
@@ -530,23 +533,24 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $gwPayload);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 65);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
         curl_setopt($ch, CURLOPT_HTTPHEADER, [
             'Content-Type: application/json',
             'Content-Length: ' . strlen($gwPayload)
         ]);
         $gwRawRes = curl_exec($ch);
+        $curlErrno = curl_errno($ch);
+        $curlError = curl_error($ch);
+        $curlHttpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-    }
-
-    if ($gwRawRes === false && ini_get('allow_url_fopen')) {
+    } elseif (ini_get('allow_url_fopen')) {
         $opts = [
             'http' => [
                 'method'        => 'POST',
                 'header'        => "Content-Type: application/json\r\n",
                 'content'       => $gwPayload,
-                'timeout'       => 30,
+                'timeout'       => 65,
                 'ignore_errors' => true
             ]
         ];
@@ -571,14 +575,36 @@ function sendWhatsAppDirectMessage($connection, $siteId, $senderUserId, $recipie
                 }
             }
         } else {
-            $gwErrorMsg = $gwResData['message'] ?? 'WhatsApp device was unable to deliver message.';
+            $gwErrorMsg = $gwResData['message'] ?? ('WhatsApp device was unable to deliver message' . ($curlHttpCode > 0 ? " (HTTP {$curlHttpCode})." : '.'));
         }
     } else {
-        $gwErrorMsg = 'Could not communicate with WhatsApp gateway daemon on port 3001.';
+        if ($curlErrno === 28) {
+            // Connection succeeded and payload was sent, but gateway took longer than the HTTP timeout to finish media upload
+            error_log("[Aleya V3 WhatsApp] Gateway response timeout (cURL 28: {$curlError}) for {$gwEndpoint}; checking webhook delivery status.");
+            if ($msgId > 0) {
+                try {
+                    $chkSentQ = mysqli_query($connection, "SELECT message_wa_id, message_status FROM {$prefix}whatsapp_message WHERE message_id = {$msgId} LIMIT 1");
+                    if ($chkSentQ && $chkRow = mysqli_fetch_assoc($chkSentQ)) {
+                        $waIdNow = (string)($chkRow['message_wa_id'] ?? '');
+                        $stNow = (string)($chkRow['message_status'] ?? '');
+                        if (($waIdNow !== '' && strpos($waIdNow, 'crm_out_') !== 0) || in_array($stNow, ['delivered', 'read'], true)) {
+                            $gwSuccess = true;
+                        }
+                    }
+                } catch (\Throwable $e) {
+                }
+            }
+            if (!$gwSuccess) {
+                $gwErrorMsg = 'WhatsApp gateway is still processing the media attachment (request timed out waiting for confirmation). Please verify delivery in WhatsApp Inbox before resending.';
+            }
+        } else {
+            error_log("[Aleya V3 WhatsApp] Gateway communication failure (cURL {$curlErrno}: {$curlError}) -> {$gwEndpoint}");
+            $gwErrorMsg = 'Could not communicate with WhatsApp gateway daemon on port 3001.';
+        }
     }
 
     if (!$gwSuccess) {
-        if ($msgId > 0) {
+        if ($msgId > 0 && $curlErrno !== 28) {
             try {
                 mysqli_query($connection, "UPDATE {$prefix}whatsapp_message 
                     SET message_status = 'failed' 
