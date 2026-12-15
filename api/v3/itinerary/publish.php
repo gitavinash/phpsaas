@@ -339,8 +339,8 @@ if ($quotationReady && $quotationId > 0) {
         $pkgHotel = mysqli_real_escape_string($connection, mb_substr(trim((string)($content['hotel'] ?? '')), 0, 255));
         $pkgVehicle = mysqli_real_escape_string($connection, mb_substr(trim((string)($content['vehicle'] ?? ($content['outstation_vehicle'] ?? ''))), 0, 20));
 
-        $pkgImage = '';
-        if (!empty($pkgItinArr[0]['image'])) {
+        $pkgImage = trim((string)($content['cover_image'] ?? ($content['coverImage'] ?? ($content['image'] ?? ''))));
+        if ($pkgImage === '' && !empty($pkgItinArr[0]['image'])) {
             $pkgImage = trim((string)$pkgItinArr[0]['image']);
         }
         $pkgImageEscaped = mysqli_real_escape_string($connection, mb_substr($pkgImage, 0, 255));
@@ -470,6 +470,30 @@ if ($quotationReady && $quotationId > 0) {
                         '', '', '', '', '', ''
                     )");
                 }
+            }
+
+            // Save gallery images for the newly created package when cover/day images exist
+            $newGalItems = [];
+            foreach ($pkgItinArr as $dIdx => $dObj) {
+                if (!is_array($dObj)) continue;
+                $dImg = trim((string)($dObj['image'] ?? ($dObj['day_image'] ?? ($dObj['feature_image'] ?? ''))));
+                if ($dImg !== '') {
+                    $newGalItems[] = [
+                        'path' => $dImg,
+                        'name' => trim((string)($dObj['day'] ?? ('Day ' . ($dIdx + 1)))),
+                        'day'  => $dIdx + 1,
+                    ];
+                }
+            }
+            if ($pkgImage !== '' || !empty($newGalItems)) {
+                $featGalImg = $pkgImage !== '' ? $pkgImage : ($newGalItems[0]['path'] ?? '');
+                $featGalEsc = mysqli_real_escape_string($connection, $featGalImg);
+                $galListJson = mysqli_real_escape_string($connection, json_encode($newGalItems, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                mysqli_query($connection, "INSERT INTO {$tblPrefix}gallery (
+                    gallery_image, gallery_thumbnail, gallery_title, gallery_category, gallery_site_id, gallery_type, gallery_image_list, gallery_owner_id, gallery_status
+                ) VALUES (
+                    '{$featGalEsc}', '{$featGalEsc}', '{$pkgTitle}', '{$newPackageId}', {$siteId}, 'tour_package', '{$galListJson}', {$userId}, 1
+                )");
             }
 
             // Update quotation type id to point to the newly created package

@@ -114,6 +114,204 @@ function v3ItinAiDecodeId($rawVal): int
 }
 
 /**
+ * Normalize local/relative/remote image URLs cleanly.
+ */
+function v3ItinAiResolveImageUrl(?string $url): string
+{
+    $clean = trim((string) $url);
+    if ($clean === '' || strtolower($clean) === 'null' || strtolower($clean) === 'undefined') {
+        return '';
+    }
+    if (preg_match('#^https?://#i', $clean) || strpos($clean, '//') === 0 || strpos($clean, 'data:image/') === 0) {
+        return $clean;
+    }
+    return '/' . ltrim($clean, '/');
+}
+
+/**
+ * Fetch landscape travel photography from Pexels (cached per-request, fast timeout).
+ */
+function v3ItinAiFetchPexelsPhotos(string $searchTerm, int $perPage = 6, int $page = 1): array
+{
+    static $cache = [];
+    $term = trim($searchTerm);
+    if ($term === '') {
+        return [];
+    }
+    $cacheKey = strtolower($term) . '|' . $perPage . '|' . $page;
+    if (isset($cache[$cacheKey])) {
+        return $cache[$cacheKey];
+    }
+
+    $apiKey = defined('PEXELS_API_KEY') ? PEXELS_API_KEY : 's8pSS2kcCDM4A59jeh6fNx1XL5eHLBdBcOU0gFgZPpiYOnwthaTI1bat';
+    $url = 'https://api.pexels.com/v1/search?query=' . urlencode($term) . '&orientation=landscape&page=' . max(1, $page) . '&per_page=' . max(1, min(20, $perPage));
+
+    $ch = curl_init();
+    curl_setopt($ch, CURLOPT_URL, $url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 4);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+    curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (compatible; AleyaTravelCRM/3.0)');
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        "Authorization: {$apiKey}",
+    ]);
+    $response = curl_exec($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    $photos = [];
+    if ($httpCode === 200 && !empty($response)) {
+        $data = json_decode($response, true);
+        if (isset($data['photos']) && is_array($data['photos'])) {
+            foreach ($data['photos'] as $p) {
+                $full = $p['src']['large2x'] ?? ($p['src']['large'] ?? ($p['src']['original'] ?? ''));
+                $thumb = $p['src']['medium'] ?? ($p['src']['large'] ?? $full);
+                if ($full !== '') {
+                    $photos[] = [
+                        'url'          => $full,
+                        'thumb'        => $thumb ?: $full,
+                        'alt'          => trim((string) ($p['alt'] ?? $term)),
+                        'photographer' => trim((string) ($p['photographer'] ?? 'Pexels')),
+                    ];
+                }
+            }
+        }
+    }
+
+    $cache[$cacheKey] = $photos;
+    return $photos;
+}
+
+/**
+ * Default category thumbnail fallback for hotel cards when no site property image exists.
+ */
+function v3ItinAiDefaultHotelThumb(string $stars, string $hotelName = ''): string
+{
+    $combined = strtolower($stars . ' ' . $hotelName);
+    if (strpos($combined, 'houseboat') !== false) {
+        return 'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=400&auto=format&fit=crop&q=80';
+    }
+    if (strpos($combined, 'tent') !== false || strpos($combined, 'camp') !== false) {
+        return 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=400&auto=format&fit=crop&q=80';
+    }
+    if (strpos($combined, '5_star') !== false || strpos($combined, 'luxury') !== false) {
+        return 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=400&auto=format&fit=crop&q=80';
+    }
+    if (strpos($combined, 'resort') !== false) {
+        return 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=400&auto=format&fit=crop&q=80';
+    }
+    if (strpos($combined, '4_star') !== false || strpos($combined, 'heritage') !== false) {
+        return 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&auto=format&fit=crop&q=80';
+    }
+    return 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=400&auto=format&fit=crop&q=80';
+}
+
+/**
+ * Smart pax-based vehicle fallback when site fleet has no matching entry.
+ */
+function v3ItinAiDefaultVehicle(int $totalPax): string
+{
+    if ($totalPax >= 8) {
+        return 'Tempo Traveller (12-Seater)';
+    }
+    if ($totalPax >= 5) {
+        return 'SUV (Innova / Ertiga)';
+    }
+    return 'Private Sedan (Dzire / Etios)';
+}
+
+/**
+ * International transfer vehicle fallback (avoids mapping Indian domestic fleet cars like Alto to Thailand/Dubai).
+ */
+function v3ItinAiDefaultInternationalVehicle(int $totalPax): string
+{
+    if ($totalPax >= 8) {
+        return 'Private AC Coach / Mini Bus & Transfers';
+    }
+    if ($totalPax >= 5) {
+        return 'Private AC Minivan / SUV & Transfers';
+    }
+    return 'Private AC Sedan / Airport & Intercity Transfers';
+}
+
+/**
+ * Detect whether a destination or route is international (outside India).
+ */
+function v3ItinAiIsInternationalDestination(string $dest, array $days = []): bool
+{
+    $haystack = strtolower($dest);
+    foreach ($days as $d) {
+        if (is_array($d)) {
+            $haystack .= ' ' . strtolower((string) ($d['city'] ?? ($d['stay'] ?? '')));
+        } elseif (is_string($d)) {
+            $haystack .= ' ' . strtolower($d);
+        }
+    }
+    $intlKeywords = [
+        'thailand', 'phuket', 'krabi', 'bangkok', 'pattaya', 'phi phi', 'chiang mai', 'koh samui',
+        'dubai', 'abu dhabi', 'uae', 'singapore', 'bali', 'indonesia', 'maldives', 'male',
+        'malaysia', 'kuala lumpur', 'langkawi', 'vietnam', 'hanoi', 'da nang', 'phu quoc', 'ho chi minh',
+        'sri lanka', 'colombo', 'kandy', 'bentota', 'nepal', 'kathmandu', 'pokhara', 'bhutan', 'thimphu', 'paro',
+        'mauritius', 'baku', 'azerbaijan', 'almaty', 'kazakhstan', 'tbilisi', 'georgia',
+        'europe', 'paris', 'france', 'switzerland', 'zurich', 'london', 'uk', 'italy', 'rome', 'turkey', 'istanbul'
+    ];
+    foreach ($intlKeywords as $kw) {
+        if (strpos($haystack, $kw) !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Human-readable star/stay category label for default hotel placeholders.
+ */
+function v3ItinAiStarLabel(string $stars): string
+{
+    $map = [
+        '5_star_hotel'   => '5-Star Luxury Hotel',
+        '4_star_hotel'   => '4-Star Comfort Hotel',
+        '3_star_hotel'   => '3-Star Deluxe Hotel',
+        '2_star_hotel'   => 'Standard 2-Star Hotel',
+        'heritage_hotel' => 'Heritage Property',
+        'resorts'        => 'Resort & Spa',
+        'home_stay'      => 'Boutique Homestay',
+        'tent'           => 'Luxury Camp / Tent',
+    ];
+    $k = strtolower(trim($stars));
+    return $map[$k] ?? '3-Star Deluxe Hotel';
+}
+
+/**
+ * Strip generic enquiry labels / transit placeholders and return a clean destination name or empty string.
+ */
+function v3ItinAiCleanDestination(?string $raw): string
+{
+    $val = trim((string) $raw);
+    if ($val === '') {
+        return '';
+    }
+    $lower = strtolower(preg_replace('/\s+/', ' ', $val));
+    $genericExact = [
+        '-', 'na', 'n/a', 'flexible', 'custom', 'custom destination', 'custom tour',
+        'tour destination', 'destination', 'website', 'website enquiry', 'website inquiry',
+        'web enquiry', 'web inquiry', 'whatsapp', 'whatsapp enquiry', 'whatsapp inquiry',
+        'whatsapp web inquiry', 'general enquiry', 'general inquiry', 'tour enquiry',
+        'tour inquiry', 'tour package enquiry', 'tour package inquiry', 'facebook lead',
+        'google ads', 'instagram lead', 'self arranged', 'no stay', 'no hotel',
+    ];
+    if (in_array($lower, $genericExact, true)) {
+        return '';
+    }
+    if (preg_match('/\b(website\s*enquir|website\s*inquir|web\s*inquir|whatsapp\s*(web\s*)?inquir|general\s*enquir|tour\s*package\s*enquir|overnight\s*journey|in\s*transit|tour\s*end|trip\s*end|no\s*stay|no\s*hotel|self\s*arranged)\b/i', $lower)) {
+        return '';
+    }
+    return $val;
+}
+
+/**
  * Extract destination/search keywords from text to prioritize relevant site inventory.
  */
 function v3ItinAiExtractKeywords(string $text): array
@@ -215,19 +413,22 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
                 if ($name === '') {
                     $name = trim((string) ($extra['name'] ?? ($extra['full_name'] ?? 'Valued Guest')));
                 }
-                $dest = trim((string) ($extra['destination'] ?? ($extra['city'] ?? ($lRow['drop_location'] ?? ($lRow['enquiry_query'] ?? '')))));
+                $rawDestCandidate = trim((string) ($extra['destination'] ?? ($extra['city'] ?? ($lRow['drop_location'] ?? ($lRow['enquiry_query'] ?? '')))));
+                $dest = v3ItinAiCleanDestination($rawDestCandidate);
                 if ($dest === '' && !empty($lRow['enquiry_subject'])) {
                     $rawSubj = trim((string) $lRow['enquiry_subject']);
                     if (!preg_match('/\b(whatsapp|web\s*inquiry|general\s*enquiry|tour\s*package\s*enquiry|website)\b/i', $rawSubj)) {
-                        $cleanSubj = trim((string) preg_replace('/\b(\d+N\/?\d*D|\d+\s*(nights?|days?)|tour|package|holiday|trip|custom|itinerary|enquiry|booking)\b/i', '', $rawSubj));
+                        $cleanSubj = trim((string) preg_replace('/\b(\d+N\/?\d*D|\d+\s*(nights?|days?)|tour|package|holiday|trip|custom|itinerary|enquiry|inquiry|booking)\b/i', '', $rawSubj));
                         $cleanSubj = trim((string) preg_replace('/\s+/', ' ', $cleanSubj));
-                        $dest = $cleanSubj !== '' ? $cleanSubj : $rawSubj;
+                        $dest = v3ItinAiCleanDestination($cleanSubj !== '' ? $cleanSubj : $rawSubj);
                     }
                 }
                 $travelDate = trim((string) ($lRow['date_of_travel'] ?? ($extra['date_of_travel'] ?? ($extra['travel_date'] ?? ''))));
                 if ($travelDate === '0000-00-00' || $travelDate === '1970-01-01') {
                     $travelDate = '';
                 }
+                $cleanPickup = v3ItinAiCleanDestination((string) ($lRow['pickup_location'] ?? ($extra['pickup_location'] ?? ($lRow['current_location'] ?? ''))));
+                $cleanDrop = v3ItinAiCleanDestination((string) ($lRow['drop_location'] ?? ($extra['drop_location'] ?? $dest)));
                 $ctx['lead'] = [
                     'id'           => (int) $lRow['enquiry_id'],
                     'name'         => $name,
@@ -238,8 +439,8 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
                     'adults'       => max(1, (int) ($lRow['number_of_adults'] ?? ($extra['number_of_adults'] ?? ($extra['adults'] ?? 2)))),
                     'children'     => max(0, (int) ($lRow['number_of_childrens'] ?? ($extra['number_of_childrens'] ?? ($extra['children'] ?? 0)))),
                     'infants'      => max(0, (int) ($lRow['number_of_infants'] ?? ($extra['number_of_infants'] ?? ($extra['infants'] ?? 0)))),
-                    'pickup'       => trim((string) ($lRow['pickup_location'] ?? ($extra['pickup_location'] ?? ($lRow['current_location'] ?? '')))),
-                    'drop'         => trim((string) ($lRow['drop_location'] ?? ($extra['drop_location'] ?? $dest))),
+                    'pickup'       => $cleanPickup,
+                    'drop'         => $cleanDrop !== '' ? $cleanDrop : $dest,
                     'requirements' => trim((string) ($lRow['requirements'] ?? ($extra['requirements'] ?? ($extra['msg'] ?? ($extra['message'] ?? ''))))),
                 ];
             }
@@ -273,7 +474,8 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
     $propSql = "SELECT p.property_id, p.property_title, TRIM(p.property_city) AS property_city,
                        TRIM(COALESCE(p.property_state, '')) AS property_state,
                        TRIM(COALESCE(p.property_country, '')) AS property_country,
-                       p.property_type,
+                       TRIM(COALESCE(p.property_address, '')) AS property_address,
+                       p.property_type, p.property_thumbnail, p.property_gallery,
                        GROUP_CONCAT(
                            DISTINCT CONCAT(
                                r.room_id, '|', COALESCE(r.room_type, 'Standard Room'), '|',
@@ -311,19 +513,29 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
             if (empty($rooms)) {
                 $rooms[] = ['id' => 0, 'name' => 'Deluxe Room', 'cp_rate' => 0, 'map_rate' => 0];
             }
+            $thumbUrl = v3ItinAiResolveImageUrl($row['property_thumbnail'] ?? '');
+            if ($thumbUrl === '' && !empty($row['property_gallery'])) {
+                $pGal = json_decode((string) $row['property_gallery'], true);
+                if (is_array($pGal) && !empty($pGal[0])) {
+                    $firstImg = is_array($pGal[0]) ? ($pGal[0]['path'] ?? ($pGal[0]['url'] ?? '')) : $pGal[0];
+                    $thumbUrl = v3ItinAiResolveImageUrl((string) $firstImg);
+                }
+            }
             $cityVal = ucwords(strtolower(trim((string) ($row['property_city'] ?? ''))));
             $stateVal = ucwords(strtolower(trim((string) ($row['property_state'] ?? ''))));
             if ($cityVal !== '') {
                 $cityMap[$cityVal] = true;
             }
             $ctx['hotels'][] = [
-                'id'      => (int) $row['property_id'],
-                'title'   => trim((string) $row['property_title']),
-                'city'    => $cityVal,
-                'state'   => $stateVal,
-                'country' => trim((string) ($row['property_country'] ?? '')),
-                'type'    => trim((string) ($row['property_type'] ?? '3_star_hotel')),
-                'rooms'   => array_slice($rooms, 0, 5),
+                'id'        => (int) $row['property_id'],
+                'title'     => trim((string) $row['property_title']),
+                'city'      => $cityVal,
+                'state'     => $stateVal,
+                'country'   => trim((string) ($row['property_country'] ?? '')),
+                'address'   => trim((string) ($row['property_address'] ?? '')),
+                'type'      => trim((string) ($row['property_type'] ?? '3_star_hotel')),
+                'thumbnail' => $thumbUrl,
+                'rooms'     => array_slice($rooms, 0, 5),
             ];
         }
         $ctx['cities'] = array_keys($cityMap);
@@ -335,7 +547,7 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
         $ctx['counts']['vehicles'] = (int) (mysqli_fetch_assoc($vcRes)['cnt'] ?? 0);
     }
 
-    $vehSql = "SELECT vehicle_id, vehicle_title, vehicle_type, vehicle_seating, vehicle_per_km_rate_with_tax
+    $vehSql = "SELECT vehicle_id, vehicle_title, vehicle_type, vehicle_seating, vehicle_per_km_rate_with_tax, vehicle_thumbnail
                FROM {$tblPrefix}vehicles
                WHERE vehicle_site_id = {$siteId}
                ORDER BY vehicle_title ASC
@@ -348,6 +560,7 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
                 'type'        => trim((string) ($row['vehicle_type'] ?? '')),
                 'seating'     => (int) ($row['vehicle_seating'] ?? 0),
                 'per_km_rate' => (float) ($row['vehicle_per_km_rate_with_tax'] ?? 0),
+                'thumbnail'   => v3ItinAiResolveImageUrl($row['vehicle_thumbnail'] ?? ''),
             ];
         }
     }
@@ -374,13 +587,20 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
                       tp.tour_package_template, tp.tour_package_duration,
                       tp.tour_package_city, tp.tour_package_state, tp.tour_package_country,
                       tp.tour_package_outstation_vehicle, tp.tour_package_localsightseen_vehicle,
-                      tp.tour_package_inclusions, tp.tour_package_exclusions,
+                      tp.tour_package_inclusions, tp.tour_package_exclusions, tp.tour_package_image,
+                      MAX(g.gallery_image) AS gallery_image,
+                      MAX(g.gallery_image_list) AS gallery_image_list,
                       COALESCE(MAX(tpp.tour_package_price_selling_adult), MAX(tpp.tour_package_price_mrp_adult), 0) AS adult_rate,
                       COALESCE(MAX(tpp.tour_package_price_selling_child), MAX(tpp.tour_package_price_mrp_child), 0) AS child_rate
                FROM {$tblPrefix}tour_package tp
                LEFT JOIN {$tblPrefix}tour_package_price tpp
                  ON tpp.tour_package_price_parent_id = tp.tour_package_id
                 AND tpp.tour_package_price_site_id = {$siteId}
+               LEFT JOIN {$tblPrefix}gallery g
+                 ON g.gallery_category = tp.tour_package_id
+                AND g.gallery_site_id = {$siteId}
+                AND g.gallery_type = 'tour_package'
+                AND g.gallery_status = 1
                WHERE tp.tour_package_site_id = {$siteId}
                  AND tp.tour_package_status = 1
                GROUP BY tp.tour_package_id
@@ -393,10 +613,30 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
             if ($tpl !== '') {
                 $templateCounts[$tpl] = ($templateCounts[$tpl] ?? 0) + 1;
             }
+            $dayImages = [];
+            $rawGalList = json_decode((string) ($row['gallery_image_list'] ?? '[]'), true);
+            if (is_array($rawGalList)) {
+                foreach ($rawGalList as $gIdx => $gItem) {
+                    if (!is_array($gItem)) continue;
+                    $gPath = v3ItinAiResolveImageUrl($gItem['path'] ?? ($gItem['url'] ?? ''));
+                    if ($gPath !== '') {
+                        $dKey = !empty($gItem['day']) ? (int) $gItem['day'] : ($gIdx + 1);
+                        $dayImages[$dKey] = $gPath;
+                    }
+                }
+            }
+            $coverImg = v3ItinAiResolveImageUrl($row['gallery_image'] ?? '');
+            if ($coverImg === '') {
+                $coverImg = v3ItinAiResolveImageUrl($row['tour_package_image'] ?? '');
+            }
+            if ($coverImg === '' && !empty($dayImages)) {
+                $coverImg = (string) reset($dayImages);
+            }
             $ctx['packages'][] = [
                 'id'                 => (int) $row['tour_package_id'],
                 'title'              => trim((string) $row['tour_package_title']),
                 'theme'              => trim((string) ($row['tour_package_theme'] ?? 'standard')),
+                'template'           => $tpl ?: 'mit',
                 'duration_nights'    => max(1, (int) ($row['tour_package_duration'] ?? 3)),
                 'city'               => trim((string) ($row['tour_package_city'] ?? '')),
                 'state'              => trim((string) ($row['tour_package_state'] ?? '')),
@@ -405,6 +645,8 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
                 'local_vehicle'      => trim((string) ($row['tour_package_localsightseen_vehicle'] ?? '')),
                 'adult_rate'         => (float) ($row['adult_rate'] ?? 0),
                 'child_rate'         => (float) ($row['child_rate'] ?? 0),
+                'cover_image'        => $coverImg,
+                'day_images'         => $dayImages,
                 'inclusions'         => mb_substr(strip_tags((string) ($row['tour_package_inclusions'] ?? '')), 0, 260),
                 'exclusions'         => mb_substr(strip_tags((string) ($row['tour_package_exclusions'] ?? '')), 0, 260),
             ];
@@ -419,9 +661,56 @@ function v3ItinAiLoadSiteContext($connection, string $tblPrefix, int $siteId, in
 }
 
 /**
- * Resolve & normalize generated itinerary JSON strictly against current site inventory.
+ * Apply compact follow-up patch payload onto an existing itinerary draft.
  */
-function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): array
+function v3ItinAiApplyPatch(array $baseItin, array $patch): array
+{
+    $merged = $baseItin;
+    $scalarKeys = [
+        'title', 'destination_city', 'pickup_location', 'drop_location',
+        'travel_theme', 'theme', 'travel_date', 'template',
+        'adults', 'children', 'infants',
+        'adult_per_person', 'child_per_person', 'infant_per_person', 'total_price',
+        'overview', 'inclusions', 'exclusions'
+    ];
+    foreach ($scalarKeys as $k) {
+        if (array_key_exists($k, $patch)) {
+            $merged[$k] = $patch[$k];
+        }
+    }
+    if (isset($patch['days']) && is_array($patch['days'])) {
+        $merged['days'] = $patch['days'];
+    } elseif (isset($patch['days_patch']) && is_array($patch['days_patch']) && !empty($merged['days'])) {
+        foreach ($patch['days_patch'] as $dp) {
+            if (!is_array($dp)) continue;
+            $idx = isset($dp['index']) ? (int) $dp['index'] : (isset($dp['day_num']) ? ((int) $dp['day_num'] - 1) : -1);
+            if ($idx >= 0 && isset($merged['days'][$idx])) {
+                $merged['days'][$idx] = array_merge($merged['days'][$idx], $dp);
+            }
+        }
+    }
+    if (isset($patch['remove_last_day']) && !empty($patch['remove_last_day']) && count($merged['days'] ?? []) > 2) {
+        $days = $merged['days'];
+        $last = array_pop($days);
+        $lastIdx = count($days) - 1;
+        if ($lastIdx >= 0) {
+            $days[$lastIdx]['city'] = $last['city'] ?? 'Tour End / Departure (No Stay)';
+            $days[$lastIdx]['show_hotel'] = 0;
+            $days[$lastIdx]['hotel_id'] = 0;
+            $days[$lastIdx]['hotel_title'] = '';
+            $days[$lastIdx]['hotel'] = '';
+            $days[$lastIdx]['day'] = preg_replace('/^Day\s+\d+\s*-?\s*/i', 'Day ' . ($lastIdx + 1) . ' - ', (string) ($last['day'] ?? 'Departure'));
+        }
+        $merged['days'] = $days;
+    }
+    return $merged;
+}
+
+/**
+ * Resolve & normalize generated itinerary JSON strictly against current site inventory,
+ * populating editable smart defaults when site data is absent for a destination.
+ */
+function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx, ?array $prevItin = null): array
 {
     $hotelsById = [];
     $hotelsList = $siteCtx['hotels'] ?? [];
@@ -434,23 +723,77 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
     $adults = max(1, (int) ($rawItin['adults'] ?? ($lead['adults'] ?? 2)));
     $children = max(0, (int) ($rawItin['children'] ?? ($lead['children'] ?? 0)));
     $infants = max(0, (int) ($rawItin['infants'] ?? ($lead['infants'] ?? 0)));
+    $totalPax = $adults + $children;
 
     $adultRate = (float) ($rawItin['adult_per_person'] ?? ($rawItin['adult_price'] ?? 0));
     $childRate = (float) ($rawItin['child_per_person'] ?? ($rawItin['child_price'] ?? 0));
     $infantRate = (float) ($rawItin['infant_per_person'] ?? ($rawItin['infant_price'] ?? 0));
     $totalPrice = (float) ($rawItin['total_price'] ?? 0);
 
-    // If pricing is missing, derive benchmark from matching site package
-    if ($adultRate <= 0 && $totalPrice <= 0 && !empty($siteCtx['packages'])) {
+    $daysInput = is_array($rawItin['days'] ?? null) ? $rawItin['days'] : [];
+    $destCity = v3ItinAiCleanDestination((string) ($rawItin['destination_city'] ?? ''));
+    if ($destCity === '') {
+        $destCity = v3ItinAiCleanDestination((string) ($lead['destination'] ?? ''));
+    }
+    if ($destCity === '' && !empty($daysInput[0]['city'])) {
+        $destCity = v3ItinAiCleanDestination((string) $daysInput[0]['city']);
+    }
+
+    // Match site package benchmark ONLY when it matches the trip's destination/cities
+    $matchedPkg = null;
+    $destNeedles = [];
+    if ($destCity !== '') {
+        $destNeedles[] = strtolower($destCity);
+    }
+    foreach ($daysInput as $dItem) {
+        $cClean = v3ItinAiCleanDestination((string) ($dItem['city'] ?? ($dItem['stay'] ?? '')));
+        if ($cClean !== '') {
+            $destNeedles[] = strtolower($cClean);
+        }
+    }
+    $destNeedles = array_values(array_unique(array_filter($destNeedles)));
+
+    if (!empty($siteCtx['packages']) && !empty($destNeedles)) {
         foreach ($siteCtx['packages'] as $pkg) {
-            if ((float) $pkg['adult_rate'] > 0) {
-                $adultRate = (float) $pkg['adult_rate'];
-                if ($childRate <= 0 && (float) $pkg['child_rate'] > 0) {
-                    $childRate = (float) $pkg['child_rate'];
+            $haystack = strtolower($pkg['title'] . ' ' . $pkg['city'] . ' ' . $pkg['state'] . ' ' . ($pkg['country'] ?? ''));
+            foreach ($destNeedles as $needle) {
+                if (strpos($haystack, $needle) !== false) {
+                    $matchedPkg = $pkg;
+                    break 2;
                 }
-                break;
             }
         }
+    }
+
+    $isInternational = v3ItinAiIsInternationalDestination($destCity, $daysInput);
+
+    $pricingSource = ($adultRate > 0 || $totalPrice > 0) ? 'ai' : 'default';
+    if ($adultRate <= 0 && $totalPrice <= 0 && $matchedPkg && (float) $matchedPkg['adult_rate'] > 0) {
+        $adultRate = (float) $matchedPkg['adult_rate'];
+        if ($childRate <= 0 && (float) $matchedPkg['child_rate'] > 0) {
+            $childRate = (float) $matchedPkg['child_rate'];
+        }
+        $pricingSource = 'site';
+    } elseif ($matchedPkg && (float) $matchedPkg['adult_rate'] > 0 && $adultRate > 0) {
+        $pricingSource = 'site';
+    }
+
+    if ($adultRate <= 0 && $totalPrice <= 0) {
+        $estNights = max(1, count($daysInput) - 1);
+        $firstStars = strtolower((string) ($daysInput[0]['hotel_stars'] ?? '3_star_hotel'));
+        $firstMeal = strtoupper((string) ($daysInput[0]['meal_plan'] ?? 'CP'));
+        if ($isInternational) {
+            $perNight = strpos($firstStars, '5_star') !== false ? 16500 : (strpos($firstStars, '4_star') !== false || strpos($firstStars, 'resort') !== false ? 11500 : (strpos($firstStars, '2_star') !== false ? 6500 : 8000));
+        } else {
+            $perNight = strpos($firstStars, '5_star') !== false ? 9500 : (strpos($firstStars, '4_star') !== false || strpos($firstStars, 'heritage') !== false ? 6200 : (strpos($firstStars, '2_star') !== false ? 3200 : 4200));
+        }
+        if ($firstMeal === 'MAP') {
+            $perNight += 900;
+        } elseif ($firstMeal === 'AP') {
+            $perNight += 1600;
+        }
+        $adultRate = round(($estNights * $perNight) / 500) * 500;
+        $pricingSource = 'default';
     }
 
     if ($totalPrice <= 0 && $adultRate > 0) {
@@ -460,15 +803,15 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
         $adultRate = round($rem / $adults);
     }
 
-    $daysInput = is_array($rawItin['days'] ?? null) ? $rawItin['days'] : [];
     $groundedDays = [];
     $matchedHotelsUsed = [];
     $matchedVehiclesUsed = [];
+    $defaultHotelsUsed = 0;
 
     foreach ($daysInput as $idx => $d) {
         if (!is_array($d)) continue;
         $dayNum = $idx + 1;
-        $dayCity = trim((string) ($d['city'] ?? ($d['stay'] ?? ($rawItin['destination_city'] ?? ''))));
+        $dayCity = trim((string) ($d['city'] ?? ($d['stay'] ?? $destCity)));
         $cityLower = strtolower($dayCity);
         $isNoStay = ($dayCity === '' || strpos($cityLower, 'transit') !== false || strpos($cityLower, 'departure') !== false || strpos($cityLower, 'tour end') !== false || strpos($cityLower, 'no stay') !== false);
 
@@ -482,12 +825,14 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
         $hotelTitle = trim((string) ($d['hotel_title'] ?? ($d['hotel'] ?? '')));
         $hotelStars = trim((string) ($d['hotel_stars'] ?? '3_star_hotel'));
         $roomType = trim((string) ($d['room_type'] ?? 'Deluxe Room'));
+        $hotelSource = 'none';
+        $hotelThumb = '';
         $matchedHotel = null;
 
         if ($showHotel === 1) {
             if ($hotelId > 0 && isset($hotelsById[$hotelId])) {
                 $matchedHotel = $hotelsById[$hotelId];
-            } elseif ($hotelTitle !== '') {
+            } elseif ($hotelTitle !== '' && stripos($hotelTitle, 'Recommended ') !== 0) {
                 $titleLower = strtolower($hotelTitle);
                 foreach ($hotelsList as $h) {
                     $hTitleLower = strtolower($h['title']);
@@ -498,11 +843,17 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
                 }
             }
             if (!$matchedHotel && $dayCity !== '') {
+                // First try city + star tier match, then city-only, then state
                 foreach ($hotelsList as $h) {
                     $hCityLower = strtolower($h['city'] ?? '');
                     if ($hCityLower !== '' && ($hCityLower === $cityLower || strpos($hCityLower, $cityLower) !== false || strpos($cityLower, $hCityLower) !== false)) {
-                        $matchedHotel = $h;
-                        break;
+                        if (!empty($hotelStars) && strtolower((string) ($h['type'] ?? '')) === strtolower($hotelStars)) {
+                            $matchedHotel = $h;
+                            break;
+                        }
+                        if (!$matchedHotel) {
+                            $matchedHotel = $h;
+                        }
                     }
                 }
                 if (!$matchedHotel) {
@@ -519,6 +870,10 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
             if ($matchedHotel) {
                 $hotelId = (int) $matchedHotel['id'];
                 $hotelTitle = $matchedHotel['title'];
+                $hotelSource = 'site';
+                $hotelThumb = !empty($matchedHotel['thumbnail'])
+                    ? $matchedHotel['thumbnail']
+                    : v3ItinAiDefaultHotelThumb($matchedHotel['type'] ?? $hotelStars, $hotelTitle);
                 if (!empty($matchedHotel['type'])) {
                     $hotelStars = $matchedHotel['type'];
                 }
@@ -539,17 +894,32 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
                     $matchedHotelsUsed[] = $hotelTitle;
                 }
             } else {
+                // Smart editable default when current site has no hotel in this city
                 $hotelId = 0;
+                $hotelSource = 'default';
+                $defaultHotelsUsed++;
+                if ($hotelTitle === '' || stripos($hotelTitle, 'undefined') !== false) {
+                    $starLabel = v3ItinAiStarLabel($hotelStars);
+                    $hotelTitle = $dayCity !== '' ? "Recommended {$starLabel} ({$dayCity})" : "Recommended {$starLabel}";
+                }
+                if ($roomType === '') {
+                    $roomType = 'Deluxe Room';
+                }
+                $hotelThumb = v3ItinAiDefaultHotelThumb($hotelStars, $hotelTitle);
             }
         } else {
             $hotelId = 0;
             $hotelTitle = '';
             $roomType = '';
+            $hotelSource = 'none';
+            $hotelThumb = '';
         }
 
-        // Match vehicle from current site fleet
+        // Match vehicle from current site fleet (skip domestic Indian fleet defaults on international trips unless explicitly matched)
         $vehicleTitle = trim((string) ($d['vehicle'] ?? ''));
-        if (!empty($vehiclesList)) {
+        $vehicleSource = 'default';
+        $vehicleThumb = '';
+        if (!empty($vehiclesList) && (!$isInternational || $vehicleTitle !== '')) {
             $vMatched = null;
             if ($vehicleTitle !== '') {
                 $vLower = strtolower($vehicleTitle);
@@ -562,18 +932,34 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
                     }
                 }
             }
-            if (!$vMatched) {
-                $vMatched = $vehiclesList[0];
+            if (!$vMatched && !$isInternational) {
+                // Pick seating-appropriate vehicle from site fleet for domestic trips
+                foreach ($vehiclesList as $v) {
+                    if ((int) ($v['seating'] ?? 0) >= $totalPax) {
+                        $vMatched = $v;
+                        break;
+                    }
+                }
+                if (!$vMatched) {
+                    $vMatched = $vehiclesList[0];
+                }
             }
             if ($vMatched) {
                 $vehicleTitle = $vMatched['title'];
+                $vehicleSource = 'site';
+                $vehicleThumb = $vMatched['thumbnail'] ?? '';
                 if (!in_array($vehicleTitle, $matchedVehiclesUsed, true)) {
                     $matchedVehiclesUsed[] = $vehicleTitle;
                 }
             }
         }
-        if ($vehicleTitle === '') {
-            $vehicleTitle = 'Private Sedan (Dzire / Etios)';
+        if ($vehicleTitle === '' || $vehicleSource === 'default') {
+            if ($vehicleTitle === '') {
+                $vehicleTitle = $isInternational
+                    ? v3ItinAiDefaultInternationalVehicle($totalPax)
+                    : v3ItinAiDefaultVehicle($totalPax);
+            }
+            $vehicleSource = 'default';
         }
 
         $mealPlan = strtoupper(trim((string) ($d['meal_plan'] ?? 'CP')));
@@ -586,20 +972,39 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
             $dayTitle = "Day {$dayNum} - {$dayTitle}";
         }
 
+        $prevDayImg = '';
+        $prevDayImgSrc = '';
+        if (is_array($prevItin['days'][$idx] ?? null)) {
+            $prevDay = $prevItin['days'][$idx];
+            if (strcasecmp(trim((string) ($prevDay['city'] ?? '')), $dayCity) === 0) {
+                $prevDayImg = v3ItinAiResolveImageUrl($prevDay['image'] ?? ($prevDay['day_image'] ?? ''));
+                $prevDayImgSrc = (string) ($prevDay['image_source'] ?? '');
+            }
+        }
+        $dayImg = v3ItinAiResolveImageUrl($d['image'] ?? ($d['day_image'] ?? ($d['feature_image'] ?? $prevDayImg)));
+
         $groundedDays[] = [
-            'day'            => $dayTitle,
-            'city'           => $dayCity,
-            'stay'           => $dayCity,
-            'overview'       => trim((string) ($d['overview'] ?? ($d['details'] ?? ''))),
-            'hotel_id'       => $hotelId,
-            'hotel_title'    => $hotelTitle,
-            'hotel'          => $hotelTitle,
-            'hotel_stars'    => $hotelStars ?: '3_star_hotel',
-            'room_type'      => $roomType,
-            'meal_plan'      => $showHotel ? $mealPlan : '',
-            'vehicle'        => $vehicleTitle,
-            'transfer_notes' => trim((string) ($d['transfer_notes'] ?? '')),
-            'show_hotel'     => $showHotel,
+            'day'               => $dayTitle,
+            'city'              => $dayCity,
+            'stay'              => $dayCity,
+            'overview'          => trim((string) ($d['overview'] ?? ($d['details'] ?? ''))),
+            'hotel_id'          => $hotelId,
+            'hotel_title'       => $hotelTitle,
+            'hotel'             => $hotelTitle,
+            'hotel_stars'       => $hotelStars ?: '3_star_hotel',
+            'hotel_source'      => $hotelSource,
+            'hotel_thumbnail'   => $hotelThumb,
+            'room_type'         => $roomType,
+            'meal_plan'         => $showHotel ? $mealPlan : '',
+            'vehicle'           => $vehicleTitle,
+            'vehicle_source'    => $vehicleSource,
+            'vehicle_thumbnail' => $vehicleThumb,
+            'transfer_notes'    => trim((string) ($d['transfer_notes'] ?? '')),
+            'show_hotel'        => $showHotel,
+            'image'             => $dayImg,
+            'day_image'         => $dayImg,
+            'feature_image'     => $dayImg,
+            'image_source'      => $dayImg !== '' ? ($prevDayImgSrc ?: 'site') : '',
         ];
     }
 
@@ -612,6 +1017,9 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
     $inclusions = $rawItin['inclusions'] ?? [];
     if (is_string($inclusions)) {
         $inclusions = array_values(array_filter(array_map('trim', explode("\n", $inclusions))));
+    }
+    if (empty($inclusions) && $matchedPkg && !empty($matchedPkg['inclusions'])) {
+        $inclusions = array_values(array_filter(array_map('trim', preg_split('/\r?\n|•/', $matchedPkg['inclusions']))));
     }
     if (empty($inclusions)) {
         $inclusions = [
@@ -626,6 +1034,9 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
     if (is_string($exclusions)) {
         $exclusions = array_values(array_filter(array_map('trim', explode("\n", $exclusions))));
     }
+    if (empty($exclusions) && $matchedPkg && !empty($matchedPkg['exclusions'])) {
+        $exclusions = array_values(array_filter(array_map('trim', preg_split('/\r?\n|•/', $matchedPkg['exclusions']))));
+    }
     if (empty($exclusions)) {
         $exclusions = [
             'Airfare / Train tickets unless mentioned',
@@ -635,40 +1046,49 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
         ];
     }
 
-    $destCity = trim((string) ($rawItin['destination_city'] ?? ($lead['destination'] ?? '')));
-    if ($destCity === '' && !empty($groundedDays)) {
-        $destCity = $groundedDays[0]['city'];
-    }
-
     $travelDate = trim((string) ($rawItin['travel_date'] ?? ($lead['travel_date'] ?? '')));
     if ($travelDate === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $travelDate)) {
         $travelDate = date('Y-m-d', strtotime('+7 days'));
     }
 
+    $templateChoice = trim((string) ($rawItin['template'] ?? ($prevItin['template'] ?? ($siteCtx['default_template'] ?? 'mit'))));
+    if (!in_array(strtolower($templateChoice), ['mit', 'standard', 'modern', 'aleya'], true)) {
+        $templateChoice = 'mit';
+    }
+
+    $prevCover = $prevItin ? v3ItinAiResolveImageUrl($prevItin['cover_image'] ?? '') : '';
+    $coverImg = v3ItinAiResolveImageUrl($rawItin['cover_image'] ?? $prevCover);
+
     return [
-        'title'             => trim((string) ($rawItin['title'] ?? ($destCity !== '' ? "{$destCity} Custom Tour Itinerary" : 'Custom Tour Itinerary'))),
-        'destination_city'  => $destCity,
-        'pickup_location'   => trim((string) ($rawItin['pickup_location'] ?? ($lead['pickup'] ?? ''))),
-        'drop_location'     => trim((string) ($rawItin['drop_location'] ?? ($lead['drop'] ?? $destCity))),
-        'travel_theme'      => $theme,
-        'travel_date'       => $travelDate,
-        'template'          => $siteCtx['default_template'] ?? 'mit',
-        'adults'            => $adults,
-        'children'          => $children,
-        'infants'           => $infants,
-        'adult_per_person'  => round($adultRate),
-        'child_per_person'  => round($childRate),
-        'infant_per_person' => round($infantRate),
-        'total_price'       => round($totalPrice),
-        'overview'          => trim((string) ($rawItin['overview'] ?? '')),
-        'inclusions'        => array_values($inclusions),
-        'exclusions'        => array_values($exclusions),
-        'days'              => $groundedDays,
-        'site_grounding'    => [
+        'title'              => trim((string) ($rawItin['title'] ?? ($destCity !== '' ? "{$destCity} Custom Tour Itinerary" : 'Custom Tour Itinerary'))),
+        'destination_city'   => $destCity,
+        'pickup_location'    => trim((string) ($rawItin['pickup_location'] ?? ($lead['pickup'] ?? ''))),
+        'drop_location'      => trim((string) ($rawItin['drop_location'] ?? ($lead['drop'] ?? $destCity))),
+        'travel_theme'       => $theme,
+        'travel_date'        => $travelDate,
+        'template'           => strtolower($templateChoice),
+        'cover_image'        => $coverImg,
+        'cover_image_source' => $coverImg !== '' ? (string) ($prevItin['cover_image_source'] ?? 'site') : '',
+        'matched_package_id' => $matchedPkg ? (int) $matchedPkg['id'] : 0,
+        'adults'             => $adults,
+        'children'           => $children,
+        'infants'            => $infants,
+        'adult_per_person'   => round($adultRate),
+        'child_per_person'   => round($childRate),
+        'infant_per_person'  => round($infantRate),
+        'total_price'        => round($totalPrice),
+        'pricing_source'     => $pricingSource,
+        'overview'           => trim((string) ($rawItin['overview'] ?? '')),
+        'inclusions'         => array_values($inclusions),
+        'exclusions'         => array_values($exclusions),
+        'days'               => $groundedDays,
+        'site_grounding'     => [
             'site_name'         => $siteCtx['site_name'],
             'currency_symbol'   => $siteCtx['currency_symbol'],
             'matched_hotels'    => $matchedHotelsUsed,
+            'default_hotels'    => $defaultHotelsUsed,
             'matched_vehicles'  => $matchedVehiclesUsed,
+            'matched_pkg_title' => $matchedPkg ? $matchedPkg['title'] : '',
             'total_site_hotels' => $siteCtx['counts']['hotels'],
             'total_site_fleet'  => $siteCtx['counts']['vehicles'],
             'total_site_pkgs'   => $siteCtx['counts']['packages'],
@@ -677,55 +1097,313 @@ function v3ItinAiGroundItineraryWithSiteData(array $rawItin, array $siteCtx): ar
 }
 
 /**
- * Fallback site-grounded itinerary generator when OpenAI key is missing or unreachable.
+ * Attach hybrid site-first + Pexels photography:
+ * - Feature / Cover image is based on the overall package destination & content theme.
+ * - Each day's image is based on that day's destination city name.
  */
-function v3ItinAiFallbackGenerate(string $prompt, array $siteCtx, array $hints = []): array
+function v3ItinAiAttachImages(array $itin, array $siteCtx): array
+{
+    $overallDest = v3ItinAiCleanDestination($itin['destination_city'] ?? '');
+
+    // Collect clean day cities as fallback if overall destination_city is empty
+    $cleanCities = [];
+    foreach (($itin['days'] ?? []) as $dItem) {
+        $c = v3ItinAiCleanDestination($dItem['city'] ?? '');
+        if ($c !== '' && !in_array(strtolower($c), array_map('strtolower', $cleanCities), true)) {
+            $cleanCities[] = $c;
+        }
+    }
+    if ($overallDest === '' && !empty($cleanCities)) {
+        $overallDest = implode(' ', array_slice($cleanCities, 0, 2));
+    }
+    if ($overallDest === '') {
+        $titleClean = preg_replace('/\b(\d+\s*N|\d+\s*D|\d+|nights?|days?|custom|tour|package|itinerary|holiday|trip|website|enquiry|inquiry|for|with)\b/i', '', (string) ($itin['title'] ?? ''));
+        $overallDest = v3ItinAiCleanDestination(trim(preg_replace('/\s+/', ' ', (string) $titleClean)));
+    }
+    if ($overallDest === '') {
+        $overallDest = 'India travel destination';
+    }
+
+    $matchedPkg = null;
+    $matchedPkgId = (int) ($itin['matched_package_id'] ?? 0);
+    if ($matchedPkgId > 0 && !empty($siteCtx['packages'])) {
+        foreach ($siteCtx['packages'] as $pkg) {
+            if ((int) $pkg['id'] === $matchedPkgId) {
+                $matchedPkg = $pkg;
+                break;
+            }
+        }
+    }
+
+    // 1. Apply site package day images if matched
+    foreach ($itin['days'] as $idx => &$d) {
+        if (empty($d['image']) && $matchedPkg && !empty($matchedPkg['day_images'][$idx + 1])) {
+            $img = $matchedPkg['day_images'][$idx + 1];
+            $d['image'] = $img;
+            $d['day_image'] = $img;
+            $d['feature_image'] = $img;
+            $d['image_source'] = 'site';
+        }
+    }
+    unset($d);
+
+    // 2. Feature / Cover image based on overall package destination or overall content
+    if (empty($itin['cover_image'])) {
+        if ($matchedPkg && !empty($matchedPkg['cover_image']) && stripos($matchedPkg['title'] . ' ' . $matchedPkg['city'] . ' ' . $matchedPkg['state'], $overallDest) !== false) {
+            $itin['cover_image'] = $matchedPkg['cover_image'];
+            $itin['cover_image_source'] = 'site';
+        }
+    }
+
+    $themeCueMap = [
+        'honeymoon' => 'romantic travel landscape',
+        'luxury'    => 'luxury palace resort travel',
+        'beach'     => 'beach coastline sunset',
+        'adventure' => 'mountain adventure landscape',
+        'spiritual' => 'temple heritage travel',
+        'wildlife'  => 'wildlife nature safari',
+        'cultural'  => 'heritage architecture landmark',
+        'heritage'  => 'heritage palace architecture',
+    ];
+    $themeKey = strtolower(trim((string) ($itin['travel_theme'] ?? 'standard')));
+    $coverCue = $themeCueMap[$themeKey] ?? 'travel landscape landmark';
+
+    $usedUrls = [];
+    if (empty($itin['cover_image'])) {
+        $coverPool = v3ItinAiFetchPexelsPhotos($overallDest . ' ' . $coverCue, 4, 1);
+        if (empty($coverPool)) {
+            $coverPool = v3ItinAiFetchPexelsPhotos($overallDest . ' tourism', 4, 1);
+        }
+        if (empty($coverPool)) {
+            $coverPool = v3ItinAiFetchPexelsPhotos($overallDest, 4, 1);
+        }
+        if (!empty($coverPool[0]['url'])) {
+            $itin['cover_image'] = $coverPool[0]['url'];
+            $itin['cover_image_source'] = 'pexels';
+            $usedUrls[$coverPool[0]['url']] = true;
+        } elseif (!empty($itin['days'][0]['hotel_thumbnail']) && ($itin['days'][0]['hotel_source'] ?? '') === 'site') {
+            $itin['cover_image'] = $itin['days'][0]['hotel_thumbnail'];
+            $itin['cover_image_source'] = 'site';
+        } else {
+            $itin['cover_image'] = 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=1200&auto=format&fit=crop&q=80';
+            $itin['cover_image_source'] = 'default';
+        }
+    } else {
+        $usedUrls[$itin['cover_image']] = true;
+    }
+
+    // 3. Per-day images based on the current day's destination city name
+    $cityPools = [];
+    $cityPoolCursor = [];
+    $lastCleanDayCity = $cleanCities[0] ?? $overallDest;
+
+    foreach ($itin['days'] as &$d) {
+        $rawCity = v3ItinAiCleanDestination($d['city'] ?? '');
+        if ($rawCity !== '') {
+            $lastCleanDayCity = $rawCity;
+        }
+        $targetDayCity = $rawCity !== '' ? $rawCity : $lastCleanDayCity;
+
+        if (!empty($d['image'])) {
+            $usedUrls[$d['image']] = true;
+            continue;
+        }
+
+        $cityKey = strtolower($targetDayCity);
+        if (!isset($cityPools[$cityKey])) {
+            $pool = v3ItinAiFetchPexelsPhotos($targetDayCity . ' landmark tourism', 6, 1);
+            if (empty($pool)) {
+                $pool = v3ItinAiFetchPexelsPhotos($targetDayCity . ' travel', 6, 1);
+            }
+            if (empty($pool)) {
+                $pool = v3ItinAiFetchPexelsPhotos($targetDayCity, 6, 1);
+            }
+            $cityPools[$cityKey] = $pool;
+            $cityPoolCursor[$cityKey] = 0;
+        }
+
+        $pickedUrl = '';
+        $pool = $cityPools[$cityKey];
+        $poolCount = count($pool);
+        while ($cityPoolCursor[$cityKey] < $poolCount) {
+            $candidate = $pool[$cityPoolCursor[$cityKey]]['url'] ?? '';
+            $cityPoolCursor[$cityKey]++;
+            if ($candidate !== '' && !isset($usedUrls[$candidate])) {
+                $pickedUrl = $candidate;
+                $usedUrls[$candidate] = true;
+                break;
+            }
+        }
+        if ($pickedUrl === '' && $poolCount > 0) {
+            $pickedUrl = $pool[0]['url'] ?? '';
+        }
+
+        if ($pickedUrl !== '') {
+            $d['image'] = $pickedUrl;
+            $d['day_image'] = $pickedUrl;
+            $d['feature_image'] = $pickedUrl;
+            $d['image_source'] = 'pexels';
+        } else {
+            $fallbackImg = !empty($d['hotel_thumbnail']) ? $d['hotel_thumbnail'] : $itin['cover_image'];
+            $d['image'] = $fallbackImg;
+            $d['day_image'] = $fallbackImg;
+            $d['feature_image'] = $fallbackImg;
+            $d['image_source'] = 'default';
+        }
+    }
+    unset($d);
+
+    return $itin;
+}
+
+/**
+ * Fallback site-grounded & context-aware Smart Engine when OpenAI key is missing or unreachable.
+ */
+function v3ItinAiFallbackGenerate(string $prompt, array $siteCtx, array $hints = [], ?array $currentItin = null, array $history = []): array
 {
     $lead = $siteCtx['lead'] ?? [];
     $knownCities = [
         'Jaipur', 'Udaipur', 'Jodhpur', 'Jaisalmer', 'Manali', 'Shimla', 'Dharamshala', 'Dalhousie',
         'Kasol', 'Kullu', 'Srinagar', 'Gulmarg', 'Pahalgam', 'Leh', 'Ladakh', 'Agra', 'Delhi',
         'Amritsar', 'Varanasi', 'Rishikesh', 'Haridwar', 'Nainital', 'Mussoorie', 'Goa', 'Munnar',
-        'Alleppey', 'Thekkady', 'Ooty', 'Coorg', 'Darjeeling', 'Gangtok', 'Andaman', 'Dubai',
-        'Singapore', 'Bali', 'Bangkok', 'Phuket', 'Thailand', 'Rajasthan', 'Kashmir', 'Kerala'
+        'Alleppey', 'Thekkady', 'Ooty', 'Coorg', 'Darjeeling', 'Gangtok', 'Andaman', 'Dubai', 'Abu Dhabi',
+        'Singapore', 'Bali', 'Bangkok', 'Phuket', 'Krabi', 'Phi Phi', 'Pattaya', 'Chiang Mai', 'Koh Samui',
+        'Kuala Lumpur', 'Langkawi', 'Malaysia', 'Maldives', 'Vietnam', 'Hanoi', 'Da Nang', 'Phu Quoc',
+        'Sri Lanka', 'Colombo', 'Kandy', 'Bentota', 'Nepal', 'Kathmandu', 'Pokhara', 'Bhutan', 'Thimphu',
+        'Mauritius', 'Baku', 'Almaty', 'Tbilisi', 'Paris', 'Switzerland', 'London',
+        'Thailand', 'Rajasthan', 'Kashmir', 'Kerala', 'Himachal', 'Uttarakhand', 'Europe'
     ];
 
-    $matchedCities = [];
-    $allCityCandidates = array_merge($siteCtx['cities'] ?? [], $knownCities);
-    $foundWithPos = [];
-    foreach ($allCityCandidates as $cityCandidate) {
-        $cityTrim = trim((string) $cityCandidate);
-        if ($cityTrim === '') continue;
-        $pos = stripos($prompt, $cityTrim);
-        if ($pos !== false) {
-            $norm = strtolower($cityTrim);
-            if (!isset($foundWithPos[$norm])) {
-                $foundWithPos[$norm] = ['pos' => $pos, 'name' => ucwords($norm)];
+    $regionNames = ['rajasthan', 'kashmir', 'kerala', 'himachal', 'uttarakhand', 'thailand', 'vietnam', 'malaysia', 'sri lanka', 'europe', 'bhutan', 'nepal', 'bali', 'maldives'];
+    $allCityCandidates = array_values(array_unique(array_merge($siteCtx['cities'] ?? [], $knownCities)));
+
+    // Helper to extract ordered cities from a text snippet
+    $extractRouteFromText = static function (string $text) use ($allCityCandidates, $regionNames): array {
+        $foundWithPos = [];
+        foreach ($allCityCandidates as $cityCandidate) {
+            $cityTrim = trim((string) $cityCandidate);
+            if ($cityTrim === '') continue;
+            if (preg_match('/\b' . preg_quote($cityTrim, '/') . '\b/i', $text, $m, PREG_OFFSET_CAPTURE)) {
+                $norm = strtolower($cityTrim);
+                if (!isset($foundWithPos[$norm])) {
+                    $foundWithPos[$norm] = ['pos' => (int) $m[0][1], 'name' => ucwords($norm)];
+                }
+            }
+        }
+        uasort($foundWithPos, static function ($a, $b) {
+            return $a['pos'] <=> $b['pos'];
+        });
+        $specific = [];
+        $regions = [];
+        foreach ($foundWithPos as $norm => $item) {
+            if (in_array($norm, $regionNames, true)) {
+                $regions[$norm] = $item['name'];
+            } else {
+                $specific[$norm] = $item['name'];
+            }
+        }
+        return ['specific' => $specific, 'regions' => $regions];
+    };
+
+    $parsedCurrent = $extractRouteFromText($prompt);
+    $specificCities = $parsedCurrent['specific'];
+    $regionFallback = $parsedCurrent['regions'];
+
+    // Parse per-city night segments e.g. "3 night phuket and 2 night in krabi" / "3N Phuket 2N Krabi"
+    $cityNightPlan = [];
+    if (preg_match_all('/(\d+)\s*(?:nights?|n)\s*(?:in|at|for|@)?\s*([a-zA-Z][a-zA-Z\s]{1,22}?)(?=\s*(?:and|,|&|\+|\d+\s*(?:nights?|n)|with|for|from|to|arrival|depart|$))/i', $prompt, $segMatches, PREG_SET_ORDER)) {
+        foreach ($segMatches as $seg) {
+            $segNights = max(1, min(12, (int) $seg[1]));
+            $segText = trim($seg[2]);
+            $segMatched = $extractRouteFromText($segText);
+            $segCity = '';
+            if (!empty($segMatched['specific'])) {
+                $segCity = (string) reset($segMatched['specific']);
+            } elseif (!empty($segMatched['regions'])) {
+                $segCity = (string) reset($segMatched['regions']);
+            } else {
+                $cleanedSeg = v3ItinAiCleanDestination($segText);
+                if ($cleanedSeg !== '' && !preg_match('/^(tour|package|trip|holiday|stay|hotel|itinerary)$/i', $cleanedSeg)) {
+                    $segCity = ucwords(strtolower($cleanedSeg));
+                }
+            }
+            if ($segCity !== '') {
+                $cityNightPlan[] = ['city' => $segCity, 'nights' => $segNights];
+                $normSeg = strtolower($segCity);
+                if (!isset($specificCities[$normSeg]) && !in_array($normSeg, $regionNames, true)) {
+                    $specificCities[$normSeg] = $segCity;
+                }
             }
         }
     }
-    uasort($foundWithPos, static function ($a, $b) {
-        return $a['pos'] <=> $b['pos'];
-    });
-    $regionNames = ['rajasthan', 'kashmir', 'kerala', 'himachal', 'uttarakhand', 'thailand'];
-    $specificCities = [];
-    $regionFallback = [];
-    foreach ($foundWithPos as $norm => $item) {
-        if (in_array($norm, $regionNames, true)) {
-            $regionFallback[$norm] = $item['name'];
-        } else {
-            $specificCities[$norm] = $item['name'];
+
+    // Parse explicit arrival / pickup and departure / drop locations from prompt
+    $promptPickup = '';
+    if (preg_match('/\b(?:arrival|arrive|landing|land|pickup|pick\s*up)\s+(?:in|inn|at|from)\s+([a-zA-Z][a-zA-Z\s]{1,22}?)(?=\s*(?:and|,|&|departure|depart|drop|with|for|\d|$))/i', $prompt, $pm)) {
+        $pMatch = $extractRouteFromText($pm[1]);
+        $promptPickup = !empty($pMatch['specific']) ? (string) reset($pMatch['specific']) : v3ItinAiCleanDestination(ucwords(strtolower(trim($pm[1]))));
+        if ($promptPickup !== '' && !isset($specificCities[strtolower($promptPickup)])) {
+            $specificCities[strtolower($promptPickup)] = $promptPickup;
         }
     }
+    $promptDrop = '';
+    if (preg_match('/\b(?:departure|depart|drop|fly\s*out)\s+(?:from|at)\s+([a-zA-Z][a-zA-Z\s]{1,22}?)(?=\s*(?:and|,|&|with|for|\d|$))/i', $prompt, $dm2)) {
+        $dMatch = $extractRouteFromText($dm2[1]);
+        $promptDrop = !empty($dMatch['specific']) ? (string) reset($dMatch['specific']) : v3ItinAiCleanDestination(ucwords(strtolower(trim($dm2[1]))));
+        if ($promptDrop !== '' && !isset($specificCities[strtolower($promptDrop)])) {
+            $specificCities[strtolower($promptDrop)] = $promptDrop;
+        }
+    }
+
+    // Carry forward prior context from current_itinerary (and recent user turns) for follow-up refinements
+    $prevDest = $currentItin ? v3ItinAiCleanDestination((string) ($currentItin['destination_city'] ?? '')) : '';
+    if ($prevDest === '' && !empty($history)) {
+        for ($hi = count($history) - 1; $hi >= 0; $hi--) {
+            if (($history[$hi]['role'] ?? '') === 'user') {
+                $hRoute = $extractRouteFromText((string) ($history[$hi]['content'] ?? ''));
+                if (!empty($hRoute['regions'])) {
+                    $prevDest = (string) reset($hRoute['regions']);
+                    break;
+                } elseif (!empty($hRoute['specific'])) {
+                    $prevDest = implode(' & ', array_slice(array_values($hRoute['specific']), 0, 3));
+                    break;
+                }
+            }
+        }
+    }
+
     $matchedCities = !empty($specificCities) ? $specificCities : $regionFallback;
     $cityRoute = array_values($matchedCities);
 
-    $dest = trim((string) ($hints['destination'] ?? ($lead['destination'] ?? '')));
-    if ($dest === '' && !empty($cityRoute)) {
-        $dest = implode(' & ', array_slice($cityRoute, 0, 3));
+    // If current prompt didn't name cities (e.g. "upgrade hotels", "1 day shorter"), carry previous route
+    if (empty($cityRoute) && $currentItin && !empty($currentItin['days'])) {
+        foreach ($currentItin['days'] as $prevDay) {
+            $pc = v3ItinAiCleanDestination((string) ($prevDay['city'] ?? ''));
+            if ($pc !== '' && !in_array($pc, $cityRoute, true)) {
+                $cityRoute[] = $pc;
+            }
+        }
     }
-    if ($dest === '' && preg_match('/\b(?:for|to|in|visit)\s+([A-Z][a-zA-Z\s]{2,24})/', $prompt, $m)) {
-        $dest = trim($m[1]);
+
+    $regionDest = !empty($regionFallback) ? (string) reset($regionFallback) : '';
+    $hintDest = v3ItinAiCleanDestination((string) ($hints['destination'] ?? ''));
+    $leadDest = v3ItinAiCleanDestination((string) ($lead['destination'] ?? ''));
+
+    $dest = '';
+    if ($regionDest !== '') {
+        $dest = $regionDest;
+    } elseif (!empty($cityRoute)) {
+        if ($prevDest !== '' && in_array(strtolower($prevDest), $regionNames, true)) {
+            $dest = $prevDest;
+        } else {
+            $dest = implode(' & ', array_slice($cityRoute, 0, 3));
+        }
+    } elseif ($prevDest !== '') {
+        $dest = $prevDest;
+    } elseif ($hintDest !== '') {
+        $dest = $hintDest;
+    } elseif ($leadDest !== '') {
+        $dest = $leadDest;
     }
     if ($dest === '') {
         $dest = !empty($siteCtx['cities']) ? $siteCtx['cities'][0] : 'Rajasthan';
@@ -734,31 +1412,52 @@ function v3ItinAiFallbackGenerate(string $prompt, array $siteCtx, array $hints =
         $cityRoute = [$dest];
     }
 
+    // Reorder cityRoute so pickup is first and drop is last when both are specified
+    if ($promptPickup !== '' && in_array($promptPickup, $cityRoute, true)) {
+        $cityRoute = array_values(array_merge([$promptPickup], array_diff($cityRoute, [$promptPickup])));
+    }
+    if ($promptDrop !== '' && in_array($promptDrop, $cityRoute, true) && count($cityRoute) > 1) {
+        $cityRoute = array_values(array_merge(array_diff($cityRoute, [$promptDrop]), [$promptDrop]));
+    }
+
+    // Resolve total nights & days (supporting multi-city night sums + "1 day shorter/longer" follow-ups)
     $totalDays = 0;
-    if (preg_match('/(\d+)\s*nights?\s*[\/,&+\s]*(\d+)\s*days?/i', $prompt, $dm)) {
+    if (!empty($cityNightPlan)) {
+        $sumNights = 0;
+        foreach ($cityNightPlan as $seg) {
+            $sumNights += (int) $seg['nights'];
+        }
+        $totalDays = max(2, min(15, $sumNights + 1));
+    } elseif (preg_match('/(\d+)\s*nights?\s*[\/,&+\s]*(\d+)\s*days?/i', $prompt, $dm)) {
         $totalDays = max(2, min(15, (int) $dm[2]));
     } elseif (preg_match('/(\d+)\s*N\s*[\/]?\s*(\d+)\s*D/i', $prompt, $dm)) {
         $totalDays = max(2, min(15, (int) $dm[2]));
+    } elseif (preg_match('/1\s*day\s*shorter/i', $prompt) && $currentItin && !empty($currentItin['days'])) {
+        $totalDays = max(2, count($currentItin['days']) - 1);
+    } elseif (preg_match('/1\s*day\s*longer/i', $prompt) && $currentItin && !empty($currentItin['days'])) {
+        $totalDays = min(15, count($currentItin['days']) + 1);
     } elseif (preg_match('/(\d+)\s*days?/i', $prompt, $dm)) {
         $totalDays = max(2, min(15, (int) $dm[1]));
     } elseif (preg_match('/(\d+)\s*nights?/i', $prompt, $dm)) {
         $totalDays = max(2, min(15, ((int) $dm[1]) + 1));
+    } elseif ($currentItin && !empty($currentItin['days'])) {
+        $totalDays = count($currentItin['days']);
     } elseif (!empty($lead['duration_days']) && (int) $lead['duration_days'] >= 2) {
         $totalDays = min(15, (int) $lead['duration_days']);
     } else {
         $totalDays = 5;
     }
 
-    $adults = !empty($lead['adults']) ? (int) $lead['adults'] : 2;
+    $adults = !empty($currentItin['adults']) ? (int) $currentItin['adults'] : (!empty($lead['adults']) ? (int) $lead['adults'] : 2);
     if (preg_match('/(\d+)\s*adults?/i', $prompt, $am)) {
         $adults = max(1, (int) $am[1]);
     }
-    $children = !empty($lead['children']) ? (int) $lead['children'] : 0;
+    $children = isset($currentItin['children']) ? (int) $currentItin['children'] : (!empty($lead['children']) ? (int) $lead['children'] : 0);
     if (preg_match('/(\d+)\s*child(?:ren)?/i', $prompt, $cm)) {
         $children = max(0, (int) $cm[1]);
     }
 
-    $theme = strtolower(trim((string) ($hints['theme'] ?? 'standard')));
+    $theme = strtolower(trim((string) ($currentItin['travel_theme'] ?? ($hints['theme'] ?? 'standard'))));
     foreach (['honeymoon', 'luxury', 'family', 'adventure', 'cultural', 'spiritual', 'wildlife', 'beach', 'budget'] as $tKey) {
         if (stripos($prompt, $tKey) !== false) {
             $theme = $tKey;
@@ -766,102 +1465,242 @@ function v3ItinAiFallbackGenerate(string $prompt, array $siteCtx, array $hints =
         }
     }
 
-    $preferredStars = '3_star_hotel';
+    $preferredStars = (string) ($currentItin['days'][0]['hotel_stars'] ?? '3_star_hotel');
     if (preg_match('/\b5\s*[-\s]?star\b/i', $prompt) || $theme === 'luxury') {
         $preferredStars = '5_star_hotel';
-    } elseif (preg_match('/\b4\s*[-\s]?star\b/i', $prompt)) {
+    } elseif (preg_match('/\b4\s*[-\s]?star\b/i', $prompt) || preg_match('/upgrade\s+hotels?/i', $prompt)) {
         $preferredStars = '4_star_hotel';
     } elseif (preg_match('/\bheritage\b/i', $prompt)) {
         $preferredStars = 'heritage_hotel';
+    } elseif (preg_match('/\b3\s*[-\s]?star\b/i', $prompt) || $theme === 'budget') {
+        $preferredStars = '3_star_hotel';
     }
 
-    $pickup = trim((string) ($lead['pickup'] ?? $cityRoute[0]));
-    $drop   = trim((string) ($lead['drop'] ?? end($cityRoute)));
-    $vehicle = !empty($siteCtx['vehicles']) ? $siteCtx['vehicles'][0]['title'] : 'Private Sedan (Dzire / Etios)';
+    $mealPlan = (string) ($currentItin['days'][0]['meal_plan'] ?? 'CP');
+    if (preg_match('/\bMAP\b/i', $prompt) || stripos($prompt, 'breakfast & dinner') !== false) {
+        $mealPlan = 'MAP';
+    } elseif (preg_match('/\bAP\b/i', $prompt) || stripos($prompt, 'all meals') !== false) {
+        $mealPlan = 'AP';
+    } elseif (preg_match('/\bEP\b/i', $prompt) || stripos($prompt, 'room only') !== false) {
+        $mealPlan = 'EP';
+    } elseif (preg_match('/\bCP\b/i', $prompt)) {
+        $mealPlan = 'CP';
+    }
+    if (!in_array(strtoupper($mealPlan), ['EP', 'CP', 'MAP', 'AP'], true)) {
+        $mealPlan = 'CP';
+    }
 
+    $pickup = $promptPickup !== ''
+        ? $promptPickup
+        : (($currentItin && !empty($currentItin['pickup_location'])) ? v3ItinAiCleanDestination((string) $currentItin['pickup_location']) : (v3ItinAiCleanDestination((string) ($lead['pickup'] ?? '')) ?: $cityRoute[0]));
+    $drop = $promptDrop !== ''
+        ? $promptDrop
+        : (($currentItin && !empty($currentItin['drop_location'])) ? v3ItinAiCleanDestination((string) $currentItin['drop_location']) : (v3ItinAiCleanDestination((string) ($lead['drop'] ?? '')) ?: end($cityRoute)));
+
+    $isInternational = v3ItinAiIsInternationalDestination($dest, $cityRoute);
+    $vehicle = ($isInternational || empty($siteCtx['vehicles']))
+        ? ($isInternational ? v3ItinAiDefaultInternationalVehicle($adults + $children) : v3ItinAiDefaultVehicle($adults + $children))
+        : '';
+
+    // Expand exact per-night city schedule
     $nights = $totalDays - 1;
-    $stayDaysCount = max(1, $nights);
+    $nightCities = [];
+    if (!empty($cityNightPlan)) {
+        foreach ($cityNightPlan as $seg) {
+            for ($k = 0; $k < $seg['nights']; $k++) {
+                $nightCities[] = $seg['city'];
+            }
+        }
+    } else {
+        $stayDaysCount = max(1, $nights);
+        for ($d = 1; $d <= $nights; $d++) {
+            $cityIdx = min(count($cityRoute) - 1, (int) floor((($d - 1) * count($cityRoute)) / $stayDaysCount));
+            $nightCities[] = $cityRoute[$cityIdx] ?? $dest;
+        }
+    }
+
     $days = [];
     $tracker = [];
+    $cityDayCounters = [];
+    $hasHoneymoonAddon = stripos($prompt, 'candlelight') !== false || stripos($prompt, 'honeymoon') !== false;
+
     for ($d = 1; $d <= $totalDays; $d++) {
         $isLast = ($d === $totalDays);
-        $cityIdx = min(count($cityRoute) - 1, (int) floor((($d - 1) * count($cityRoute)) / $stayDaysCount));
-        $dayDest = $cityRoute[$cityIdx] ?? $dest;
-        $stayCity = $isLast ? 'Tour End / Departure (No Stay)' : $dayDest;
-        $built = v3_build_smart_itinerary_day($d, $totalDays, $isLast ? 'Transit' : $dayDest, $dayDest, '', '', $vehicle, 'CP', $d - 1, $tracker);
+        $dayDest = $isLast ? ($drop !== '' ? $drop : end($nightCities)) : ($nightCities[$d - 1] ?? end($nightCities));
+        if ($dayDest === '') {
+            $dayDest = $dest;
+        }
+        $cityDayCounters[$dayDest] = ($cityDayCounters[$dayDest] ?? 0) + 1;
+        $localDayIdx = $cityDayCounters[$dayDest];
+
+        // Map day index inside destination blueprint (arrival=1, exploration=2..4, departure=5)
+        $catalogDayIdx = $isLast ? 5 : ($localDayIdx === 1 && ($d === 1 || ($nightCities[$d - 2] ?? '') !== $dayDest) ? 1 : min(4, $localDayIdx));
+        $stayCity = $isLast ? "Tour End / Departure ({$dayDest})" : $dayDest;
+
+        // If switching cities mid-trip (e.g. Phuket -> Krabi on Day 4), make transfer explicit
+        $prevStayCity = $d > 1 ? ($nightCities[$d - 2] ?? '') : '';
+        $isCityTransfer = (!$isLast && $d > 1 && $prevStayCity !== '' && strcasecmp($prevStayCity, $dayDest) !== 0);
+
+        $built = v3_build_smart_itinerary_day($catalogDayIdx, 5, $isLast ? 'Transit' : $dayDest, $dayDest, '', '', $vehicle, $mealPlan, $d - 1, $tracker);
+        $dayTitleClean = preg_replace('/^Day\s+\d+\s*-\s*/i', '', $built['day']);
+        if ($isCityTransfer) {
+            $dayTitleClean = "Transfer from {$prevStayCity} to {$dayDest} & Check-in";
+        } elseif ($d === 1 && $pickup !== '' && strcasecmp($pickup, $dayDest) !== 0) {
+            $dayTitleClean = "Arrival at {$pickup}, Transfer to {$dayDest}";
+        }
+        $dayTitle = "Day {$d} - {$dayTitleClean}";
+
+        $dayOverview = $built['details'];
+        if ($isCityTransfer) {
+            $dayOverview = "After breakfast in {$prevStayCity}, check out and enjoy a scenic private transfer to {$dayDest}. Upon arrival, check into your hotel and spend the afternoon relaxing along the local promenade or beach before dinner.";
+        }
+        if ($hasHoneymoonAddon && $d === 2) {
+            $dayOverview .= " In the evening, enjoy a romantic candlelight dinner setup arranged for the couple.";
+        }
+
+        $transferNote = $d === 1
+            ? ($pickup !== '' ? "Airport arrival in {$pickup} & hotel transfer" : "Arrival pickup & hotel check-in")
+            : ($isLast
+                ? ($drop !== '' ? "Check-out & departure transfer to {$drop} Airport" : "Hotel check-out & departure transfer")
+                : ($isCityTransfer ? "Intercity transfer: {$prevStayCity} to {$dayDest}" : "Local sightseeing in {$dayDest}"));
+
         $days[] = [
-            'day'            => $built['day'],
+            'day'            => $dayTitle,
             'city'           => $stayCity,
-            'overview'       => $built['details'],
+            'overview'       => $dayOverview,
             'hotel_id'       => 0,
             'hotel_title'    => '',
             'hotel_stars'    => $preferredStars,
             'room_type'      => 'Deluxe Room',
-            'meal_plan'      => $isLast ? '' : 'CP',
+            'meal_plan'      => $isLast ? '' : $mealPlan,
             'vehicle'        => $vehicle,
-            'transfer_notes' => $d === 1 ? ($pickup !== '' ? "Pickup from {$pickup} and hotel check-in" : "Arrival pickup and hotel check-in") : ($isLast ? ($drop !== '' ? "Drop at {$drop}" : "Departure transfer") : "Local sightseeing in {$dayDest}"),
+            'transfer_notes' => $transferNote,
             'show_hotel'     => $isLast ? 0 : 1,
         ];
     }
 
-    $adultRate = 0;
-    $childRate = 0;
     $inclusions = [];
     $exclusions = [];
+    if ($hasHoneymoonAddon) {
+        $inclusions = [
+            'Accommodation in selected romantic properties with daily breakfast',
+            'Special honeymoon room decoration and romantic candlelight dinner',
+            'Private AC transfers & all sightseeing as per itinerary',
+            'All toll taxes, parking charges, and local driver allowance',
+        ];
+    }
+
+    // Match site package ONLY if destination matches
+    $adultRate = 0;
+    $childRate = 0;
     foreach ($siteCtx['packages'] as $pkg) {
-        if (stripos($pkg['title'] . ' ' . $pkg['city'] . ' ' . $pkg['state'], $dest) !== false || (float) $pkg['adult_rate'] > 0) {
+        $haystack = strtolower($pkg['title'] . ' ' . $pkg['city'] . ' ' . $pkg['state'] . ' ' . ($pkg['country'] ?? ''));
+        if (strpos($haystack, strtolower($dest)) !== false || (!empty($cityRoute[0]) && strpos($haystack, strtolower($cityRoute[0])) !== false)) {
             $adultRate = (float) $pkg['adult_rate'];
             $childRate = (float) $pkg['child_rate'];
             break;
         }
     }
-    if ($adultRate <= 0) {
-        $adultRate = $nights * 4500;
-    }
+
+    $titleRouteLabel = !empty($cityNightPlan)
+        ? implode(' & ', array_map(static function ($s) { return "{$s['nights']}N {$s['city']}"; }, $cityNightPlan))
+        : $dest;
 
     $rawItin = [
-        'title'             => "{$nights} Nights {$totalDays} Days {$dest} Custom Tour Package",
+        'title'             => "{$nights} Nights {$totalDays} Days {$dest} ({$titleRouteLabel}) Tour Package",
         'destination_city'  => $dest,
         'pickup_location'   => $pickup,
         'drop_location'     => $drop,
         'travel_theme'      => $theme,
-        'travel_date'       => $lead['travel_date'] ?? '',
+        'travel_date'       => ($currentItin['travel_date'] ?? '') ?: ($lead['travel_date'] ?? ''),
         'adults'            => $adults,
         'children'          => $children,
         'infants'           => (int) ($lead['infants'] ?? 0),
         'adult_per_person'  => $adultRate,
         'child_per_person'  => $childRate,
         'infant_per_person' => 0,
-        'total_price'       => ($adultRate * $adults) + ($childRate * $children),
-        'overview'          => "A thoughtfully curated {$nights} Nights / {$totalDays} Days {$dest} itinerary designed for " . ($lead['name'] ?? 'your travelers') . " by {$siteCtx['site_name']}, combining comfort, authentic sightseeing, and curated site accommodations.",
+        'total_price'       => ($adultRate > 0) ? (($adultRate * $adults) + ($childRate * $children)) : 0,
+        'overview'          => "A tailored {$nights} Nights / {$totalDays} Days {$dest} itinerary covering " . implode(' → ', array_unique(array_filter($nightCities))) . ", arrival in {$pickup} and departure from {$drop}.",
         'inclusions'        => $inclusions,
         'exclusions'        => $exclusions,
         'days'              => $days,
     ];
+    if ($titleRouteLabel === $dest) {
+        $rawItin['title'] = "{$nights} Nights {$totalDays} Days {$dest} Tour Package";
+    }
 
-    $grounded = v3ItinAiGroundItineraryWithSiteData($rawItin, $siteCtx);
+    $grounded = v3ItinAiAttachImages(v3ItinAiGroundItineraryWithSiteData($rawItin, $siteCtx, $currentItin), $siteCtx);
     $curr = $siteCtx['currency_symbol'];
-    $summary = "### {$grounded['title']}\n\n";
-    $summary .= "Prepared using **{$siteCtx['site_name']}** site inventory for **{$grounded['adults']} Adult(s)**"
-        . ($grounded['children'] > 0 ? ", **{$grounded['children']} Child(ren)**" : "")
-        . " departing **{$grounded['travel_date']}**.\n\n";
-    $summary .= "- **Estimated Total:** {$curr}" . number_format($grounded['total_price']) . " ({$curr}" . number_format($grounded['adult_per_person']) . " / adult)\n";
-    if (!empty($grounded['site_grounding']['matched_hotels'])) {
-        $summary .= "- **Matched Site Hotels:** " . implode(', ', $grounded['site_grounding']['matched_hotels']) . "\n";
-    }
-    if (!empty($grounded['site_grounding']['matched_vehicles'])) {
-        $summary .= "- **Site Fleet Vehicle:** " . implode(', ', $grounded['site_grounding']['matched_vehicles']) . "\n";
-    }
-    $summary .= "\n#### Day-by-Day Highlights\n";
-    foreach ($grounded['days'] as $dItem) {
-        $hotelNote = !empty($dItem['hotel_title']) ? " *(Stay: {$dItem['hotel_title']})*" : "";
-        $summary .= "- **{$dItem['day']}**{$hotelNote}\n";
-    }
+    $matchedHCount = count($grounded['site_grounding']['matched_hotels'] ?? []);
+    $defaultHCount = (int) ($grounded['site_grounding']['default_hotels'] ?? 0);
+
+    $splitSummary = !empty($cityNightPlan)
+        ? implode(' + ', array_map(static function ($s) { return "{$s['nights']}N {$s['city']}"; }, $cityNightPlan))
+        : "{$nights}N / {$totalDays}D " . implode(' & ', array_slice($cityRoute, 0, 3));
+
+    $routeFlow = ($pickup !== '' && $drop !== '' && strcasecmp($pickup, $drop) !== 0)
+        ? " (arrival **{$pickup}** → departure **{$drop}**)"
+        : "";
+
+    $invNote = $matchedHCount > 0
+        ? "Matched **{$matchedHCount} site hotel(s)**" . ($defaultHCount > 0 ? " and **{$defaultHCount} editable default(s)**" : "")
+        : "No {$dest} hotels/fleet in site inventory yet — applied **editable " . v3ItinAiStarLabel($preferredStars) . " defaults** & **{$grounded['days'][0]['vehicle']}**";
+
+    $summary = "Crafted **{$splitSummary}**{$routeFlow} — **{$curr}" . number_format($grounded['adult_per_person']) . "/adult** (**{$curr}" . number_format($grounded['total_price']) . "** total). {$invNote}. Want to upgrade to 4-star stays, switch to MAP meals, or edit any day on the right?";
 
     return [
         'markdown'  => $summary,
         'itinerary' => $grounded,
     ];
+}
+
+// -----------------------------------------------------------------------------
+// GET ?action=images : Search site gallery/property photos & Pexels stock photos
+// -----------------------------------------------------------------------------
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && (($reqData['action'] ?? '') === 'images')) {
+    header("Content-Type: application/json; charset=utf-8");
+    $query = trim((string) ($reqData['query'] ?? ''));
+    $page = max(1, (int) ($reqData['page'] ?? 1));
+    $siteImages = [];
+
+    if ($connection && ($connection instanceof mysqli)) {
+        $kwFilter = '';
+        if ($query !== '') {
+            $escQ = mysqli_real_escape_string($connection, strtolower($query));
+            $kwFilter = " AND (LOWER(p.property_title) LIKE '%{$escQ}%' OR LOWER(p.property_city) LIKE '%{$escQ}%' OR LOWER(p.property_state) LIKE '%{$escQ}%')";
+        }
+        $pImgSql = "SELECT p.property_title, p.property_city, p.property_thumbnail
+                    FROM {$tblPrefix}property p
+                    WHERE p.property_site_id = {$siteId} AND p.property_status = 1 AND COALESCE(p.property_thumbnail, '') != '' {$kwFilter}
+                    ORDER BY p.property_id DESC LIMIT 12";
+        if ($r = v3ItinAiSafeQuery($connection, $pImgSql)) {
+            while ($row = mysqli_fetch_assoc($r)) {
+                $url = v3ItinAiResolveImageUrl($row['property_thumbnail']);
+                if ($url !== '') {
+                    $siteImages[] = [
+                        'url'   => $url,
+                        'thumb' => $url,
+                        'label' => trim((string) $row['property_title']) . ($row['property_city'] ? ' (' . trim((string) $row['property_city']) . ')' : ''),
+                        'source'=> 'site',
+                    ];
+                }
+            }
+        }
+    }
+
+    $stockImages = $query !== '' ? v3ItinAiFetchPexelsPhotos($query . ' travel', 12, $page) : [];
+    if (empty($stockImages) && $query !== '') {
+        $stockImages = v3ItinAiFetchPexelsPhotos($query, 12, $page);
+    }
+
+    echo json_encode([
+        'status' => 'success',
+        'data'   => [
+            'site_images'  => $siteImages,
+            'stock_images' => $stockImages,
+        ],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit();
 }
 
 // -----------------------------------------------------------------------------
@@ -883,9 +1722,36 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && (($reqData['action'] ?? '
             'site_name'       => $siteCtx['site_name'],
             'currency_symbol' => $siteCtx['currency_symbol'],
             'currency_code'   => $siteCtx['currency_code'],
+            'default_template'=> $siteCtx['default_template'],
             'counts'          => $siteCtx['counts'],
-            'sample_cities'   => array_slice($siteCtx['cities'], 0, 10),
-            'sample_vehicles' => array_slice(array_column($siteCtx['vehicles'], 'title'), 0, 5),
+            'sample_cities'   => array_slice($siteCtx['cities'], 0, 14),
+            'sample_vehicles' => array_slice(array_column($siteCtx['vehicles'], 'title'), 0, 6),
+            'hotels'          => array_map(static function ($h) {
+                return [
+                    'id'        => $h['id'],
+                    'title'     => $h['title'],
+                    'city'      => $h['city'],
+                    'state'     => $h['state'],
+                    'type'      => $h['type'],
+                    'thumbnail' => $h['thumbnail'],
+                    'rooms'     => array_slice($h['rooms'], 0, 4),
+                ];
+            }, array_slice($siteCtx['hotels'], 0, 60)),
+            'vehicles'        => array_slice($siteCtx['vehicles'], 0, 30),
+            'packages'        => array_map(static function ($p) {
+                return [
+                    'id'              => $p['id'],
+                    'title'           => $p['title'],
+                    'theme'           => $p['theme'],
+                    'template'        => $p['template'],
+                    'duration_nights' => $p['duration_nights'],
+                    'city'            => $p['city'],
+                    'state'           => $p['state'],
+                    'adult_rate'      => $p['adult_rate'],
+                    'child_rate'      => $p['child_rate'],
+                    'cover_image'     => $p['cover_image'],
+                ];
+            }, array_slice($siteCtx['packages'], 0, 20)),
             'lead'            => $siteCtx['lead'],
             'ai_ready'        => !empty($resolvedCfg['api_key']),
             'ai_model'        => $resolvedCfg['model'],
@@ -951,86 +1817,99 @@ $aiSucceeded = false;
 $aiErrorMsg = '';
 
 if ($chatGPTKey !== '') {
+    $compactHotels = array_map(static function ($h) {
+        $r0 = $h['rooms'][0] ?? [];
+        return [
+            'id'   => $h['id'],
+            't'    => $h['title'],
+            'c'    => $h['city'],
+            'type' => $h['type'],
+            'rm'   => $r0['name'] ?? 'Deluxe Room',
+            'cp'   => (int) ($r0['cp_rate'] ?? 0),
+        ];
+    }, array_slice($siteCtx['hotels'], 0, 15));
+
+    $compactVehicles = array_map(static function ($v) {
+        return [
+            't'    => $v['title'],
+            'type' => $v['type'],
+            'seat' => $v['seating'],
+        ];
+    }, array_slice($siteCtx['vehicles'], 0, 8));
+
+    $compactPackages = array_map(static function ($p) {
+        return [
+            'id'      => $p['id'],
+            't'       => $p['title'],
+            'n'       => $p['duration_nights'],
+            'c'       => $p['city'],
+            'rate'    => (int) $p['adult_rate'],
+            'ch_rate' => (int) $p['child_rate'],
+        ];
+    }, array_slice($siteCtx['packages'], 0, 5));
+
     $siteContextCompact = [
-        'site_name'       => $siteCtx['site_name'],
-        'currency_symbol' => $siteCtx['currency_symbol'],
-        'currency_code'   => $siteCtx['currency_code'],
-        'lead_details'    => $siteCtx['lead'],
-        'destination_hint'=> $destHint,
-        'theme_hint'      => $themeHint,
-        'site_hotels_inventory'   => array_slice($siteCtx['hotels'], 0, 35),
-        'site_vehicles_fleet'     => array_slice($siteCtx['vehicles'], 0, 25),
-        'site_packages_benchmarks'=> array_slice($siteCtx['packages'], 0, 12),
+        'site'     => $siteCtx['site_name'],
+        'curr'     => $siteCtx['currency_symbol'],
+        'lead'     => $siteCtx['lead'],
+        'dest'     => $destHint,
+        'theme'    => $themeHint,
+        'hotels'   => $compactHotels,
+        'fleet'    => $compactVehicles,
+        'packages' => $compactPackages,
     ];
-    if ($currentItin) {
-        $siteContextCompact['current_draft_itinerary'] = $currentItin;
+    if ($currentItin && !empty($currentItin['days'])) {
+        $siteContextCompact['draft'] = [
+            'title'            => $currentItin['title'] ?? '',
+            'destination_city' => $currentItin['destination_city'] ?? '',
+            'travel_theme'     => $currentItin['travel_theme'] ?? 'standard',
+            'adults'           => $currentItin['adults'] ?? 2,
+            'children'         => $currentItin['children'] ?? 0,
+            'adult_per_person' => $currentItin['adult_per_person'] ?? 0,
+            'total_price'      => $currentItin['total_price'] ?? 0,
+            'days'             => array_map(static function ($d, $idx) {
+                return [
+                    'i'     => $idx,
+                    'day'   => $d['day'] ?? '',
+                    'city'  => $d['city'] ?? '',
+                    'h_id'  => $d['hotel_id'] ?? 0,
+                    'h'     => $d['hotel_title'] ?? '',
+                    'veh'   => $d['vehicle'] ?? '',
+                    'meal'  => $d['meal_plan'] ?? 'CP',
+                ];
+            }, $currentItin['days'], array_keys($currentItin['days'])),
+        ];
     }
 
     $systemPrompt = <<<PROMPT
-You are an expert AI travel itinerary architect for "{$siteCtx['site_name']}".
-You are operating inside the CRM Proposal Builder to craft a custom itinerary for a live lead.
+You are Aleya AI, a fast, token-efficient travel itinerary architect for "{$siteCtx['site_name']}".
 
-CRITICAL GROUNDING RULES (CURRENT SITE DATA):
-1. Always ground your itinerary in the provided CURRENT_SITE_DATA JSON:
-   - Use ONLY hotel names & `hotel_id`s from `site_hotels_inventory` whenever a matching city hotel exists. Pick an appropriate `room_type` from that hotel's `rooms` array. If no hotel exists in the site inventory for a specific stay city, set `hotel_id: 0` and provide a descriptive category/hotel name, and mention in your notes that no site property is mapped for that city yet.
-   - Use ONLY vehicle titles from `site_vehicles_fleet` when fleet vehicles exist (fall back to a standard vehicle only if fleet is empty).
-   - Use `currency_symbol` ({$siteCtx['currency_symbol']}) and `currency_code` ({$siteCtx['currency_code']}) and calibrate realistic pricing using `site_packages_benchmarks` and room rates where available.
-   - Respect `lead_details` (traveler counts, travel date, pickup/drop, requirements) unless the user's prompt overrides them.
-   - Write vivid, realistic, non-repetitive day-by-day narratives.
+GROUNDING RULES:
+- Use matching hotels (`id`, `t`) and `rm` from `hotels` when a stay city matches; if none exists, set `hotel_id:0` and `hotel_title:""` (backend supplies editable defaults).
+- Use `t` from `fleet` for `vehicle` if fleet is non-empty (else omit `vehicle` for pax default).
+- Calibrate pricing in {$siteCtx['currency_symbol']} using `packages` rates & room rates. Respect `lead` unless overridden.
 
-OUTPUT FORMAT (STRICT):
-1. First, stream a clear, concise Markdown overview of the proposed itinerary (Title, Pricing breakdown, Matched Site Hotels & Vehicles used, and crisp Day-by-Day highlights). Do NOT mention internal JSON delimiters.
-2. Immediately after the Markdown response, output the exact marker:
-<<<ITINERARY_JSON>>>
-followed by ONE valid JSON object matching this schema:
-{
-  "title": "string",
-  "destination_city": "string",
-  "pickup_location": "string",
-  "drop_location": "string",
-  "travel_theme": "standard|family|honeymoon|adventure|cultural|luxury|spiritual|wildlife|beach|budget",
-  "travel_date": "YYYY-MM-DD",
-  "adults": 2,
-  "children": 0,
-  "infants": 0,
-  "adult_per_person": 15000,
-  "child_per_person": 0,
-  "infant_per_person": 0,
-  "total_price": 30000,
-  "overview": "2-paragraph overview string",
-  "inclusions": ["item 1", "item 2"],
-  "exclusions": ["item 1", "item 2"],
-  "days": [
-    {
-      "day": "Day 1 - Title",
-      "city": "City Name (or 'Tour End / Departure (No Stay)' on departure day without stay)",
-      "overview": "120-200 word rich narrative",
-      "hotel_id": 0,
-      "hotel_title": "Exact hotel title from site_hotels_inventory or suggested name",
-      "hotel_stars": "3_star_hotel|4_star_hotel|5_star_hotel|resorts|heritage_hotel|home_stay|tent|2_star_hotel",
-      "room_type": "Exact room name",
-      "meal_plan": "EP|CP|MAP|AP",
-      "vehicle": "Exact vehicle title from site_vehicles_fleet",
-      "transfer_notes": "Short transfer summary",
-      "show_hotel": 1
-    }
-  ]
-}
-followed by:
-<<<END_ITINERARY_JSON>>>
+LOW-TOKEN OUTPUT FORMAT (STRICT):
+1. Stream ONLY a concise 2-sentence summary (<=35 words) describing the plan and which site hotels/fleet were matched. Do NOT repeat day-by-day lists or pricing tables in prose.
+2. Immediately output `<<<ITINERARY_JSON>>>` followed by ONE **minified single-line JSON** object (no spaces/newlines) and `<<<END_ITINERARY_JSON>>>`.
+3. Keep `overview` to 1-2 sentences and each day's `overview` to **45-75 words**. Omit `inclusions`/`exclusions` unless user requests special inclusions; omit `infants`/`infant_per_person` if 0, `show_hotel` if 1, `meal_plan` if "CP".
+4. If `draft` is present and user only wants targeted edits (e.g. upgrade hotels, change vehicle, shorten 1 day, add inclusion), you may return `{"patch":{"adult_per_person":...,"total_price":...,"days_patch":[{"index":0,"hotel_id":...,"hotel_title":"..."}]}}` with ONLY changed fields!
+
+FULL JSON SCHEMA:
+{"title":"str","destination_city":"str","pickup_location":"str","drop_location":"str","travel_theme":"standard|family|honeymoon|adventure|cultural|luxury|spiritual|wildlife|beach|budget","travel_date":"YYYY-MM-DD","adults":2,"children":0,"adult_per_person":15000,"child_per_person":0,"total_price":30000,"overview":"1-2 sentences","days":[{"day":"Day 1 - Title","city":"City or Tour End / Departure (No Stay)","overview":"45-75 words","hotel_id":0,"hotel_title":"str","hotel_stars":"3_star_hotel|4_star_hotel|5_star_hotel|heritage_hotel|resorts","room_type":"str","meal_plan":"CP","vehicle":"str","transfer_notes":"short note","show_hotel":1}]}
 PROMPT;
 
     $messagesPayload = [
         ['role' => 'system', 'content' => $systemPrompt],
-        ['role' => 'system', 'content' => 'CURRENT_SITE_DATA: ' . json_encode($siteContextCompact, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)],
+        ['role' => 'system', 'content' => 'DATA:' . json_encode($siteContextCompact, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)],
     ];
 
-    foreach (array_slice($history, -8) as $turn) {
+    foreach (array_slice($history, -4) as $turn) {
         if (!is_array($turn)) continue;
         $role = ($turn['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
         $content = trim((string) ($turn['content'] ?? ''));
         if ($content !== '') {
-            $messagesPayload[] = ['role' => $role, 'content' => mb_substr($content, 0, 2500)];
+            $messagesPayload[] = ['role' => $role, 'content' => mb_substr($content, 0, 500)];
         }
     }
     $messagesPayload[] = ['role' => 'user', 'content' => $prompt];
@@ -1038,8 +1917,8 @@ PROMPT;
     $openAiBody = [
         'model'       => $chatGPTModel,
         'stream'      => true,
-        'temperature' => 0.65,
-        'max_tokens'  => 3800,
+        'temperature' => 0.55,
+        'max_tokens'  => 1800,
         'messages'    => $messagesPayload,
     ];
 
@@ -1150,16 +2029,26 @@ if ($aiSucceeded) {
         }
         $jsonBlock = trim(preg_replace('/^```(?:json)?|```$/m', '', trim($jsonBlock)));
         $parsedJson = json_decode($jsonBlock, true);
-        if (is_array($parsedJson) && !empty($parsedJson['days'])) {
-            $groundedItinerary = v3ItinAiGroundItineraryWithSiteData($parsedJson, $siteCtx);
+        if (is_array($parsedJson)) {
+            if (isset($parsedJson['patch']) && is_array($parsedJson['patch']) && $currentItin) {
+                $mergedRaw = v3ItinAiApplyPatch($currentItin, $parsedJson['patch']);
+                $groundedItinerary = v3ItinAiGroundItineraryWithSiteData($mergedRaw, $siteCtx, $currentItin);
+            } elseif (!empty($parsedJson['days'])) {
+                $groundedItinerary = v3ItinAiGroundItineraryWithSiteData($parsedJson, $siteCtx, $currentItin);
+            }
         }
     } else {
         // Check for fenced json fallback
         if (preg_match('/```json\s*(\{.*?\})\s*```/s', $fullAssistantRaw, $jm)) {
             $parsedJson = json_decode($jm[1], true);
-            if (is_array($parsedJson) && !empty($parsedJson['days'])) {
+            if (is_array($parsedJson)) {
                 $assistantMarkdown = trim(str_replace($jm[0], '', $fullAssistantRaw));
-                $groundedItinerary = v3ItinAiGroundItineraryWithSiteData($parsedJson, $siteCtx);
+                if (isset($parsedJson['patch']) && is_array($parsedJson['patch']) && $currentItin) {
+                    $mergedRaw = v3ItinAiApplyPatch($currentItin, $parsedJson['patch']);
+                    $groundedItinerary = v3ItinAiGroundItineraryWithSiteData($mergedRaw, $siteCtx, $currentItin);
+                } elseif (!empty($parsedJson['days'])) {
+                    $groundedItinerary = v3ItinAiGroundItineraryWithSiteData($parsedJson, $siteCtx, $currentItin);
+                }
             }
         }
         if (!$groundedItinerary) {
@@ -1173,18 +2062,24 @@ if (!$groundedItinerary) {
     $fallback = v3ItinAiFallbackGenerate($prompt, $siteCtx, [
         'destination' => $destHint,
         'theme'       => $themeHint,
-    ]);
+    ], $currentItin, $history);
     if ($assistantMarkdown === '') {
         $assistantMarkdown = $fallback['markdown'];
         if ($useStream) {
             $chunks = str_split($assistantMarkdown, 48);
             foreach ($chunks as $chunk) {
                 $emitSse('delta', ['text' => $chunk]);
-                usleep(12000);
+                usleep(10000);
             }
         }
     }
     $groundedItinerary = $fallback['itinerary'];
+} else {
+    $emitSse('status', [
+        'stage'   => 'images',
+        'message' => 'Attaching site & destination photography...',
+    ]);
+    $groundedItinerary = v3ItinAiAttachImages($groundedItinerary, $siteCtx);
 }
 
 $completePayload = [

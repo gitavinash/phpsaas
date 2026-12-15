@@ -41,7 +41,9 @@ if (!function_exists('v3_normalize_destination_key')) {
         if (strpos($clean, 'dubai') !== false) return 'dubai';
         if (strpos($clean, 'singapore') !== false) return 'singapore';
         if (strpos($clean, 'bali') !== false) return 'bali';
-        if (strpos($clean, 'thailand') !== false || strpos($clean, 'bangkok') !== false || strpos($clean, 'phuket') !== false) return 'thailand';
+        if (strpos($clean, 'phuket') !== false) return 'phuket';
+        if (strpos($clean, 'krabi') !== false || strpos($clean, 'ao nang') !== false || strpos($clean, 'railay') !== false) return 'krabi';
+        if (strpos($clean, 'thailand') !== false || strpos($clean, 'bangkok') !== false || strpos($clean, 'pattaya') !== false) return 'thailand';
         return 'generic';
     }
 }
@@ -81,6 +83,8 @@ if (!function_exists('v3_format_city_display')) {
             'dubai' => 'Dubai',
             'singapore' => 'Singapore',
             'bali' => 'Bali',
+            'phuket' => 'Phuket',
+            'krabi' => 'Krabi',
             'thailand' => 'Thailand'
         ];
         if (isset($canonical[$k])) {
@@ -434,6 +438,129 @@ if (!function_exists('v3_get_destination_catalog')) {
                         'midday' => 'Travel to Fort Kochi to see the iconic cantilevered Chinese Fishing Nets, St. Francis Church, and colorful Jew Town.',
                         'afternoon' => 'Browse antique shops along the spice quarter before transferring in comfort to Kochi Airport.',
                         'evening' => 'Depart with lifelong memories of God\'s Own Country—its verdant tea hills, serene backwaters, and gentle warmth.'
+                    ]
+                ]
+            ],
+
+            'phuket' => [
+                'name' => 'Phuket',
+                'days' => [
+                    1 => [
+                        'title' => 'Arrival in Phuket, Hotel Check-in & Patong Beach Sunset',
+                        'morning' => 'Arrive at Phuket International Airport where your local representative greets you with a private transfer to your resort.',
+                        'midday' => 'Check into your Phuket hotel, refresh after your flight, and unwind beside the pool or tropical gardens.',
+                        'afternoon' => 'Head out for a relaxed walk along the golden sands of Patong or Kata Beach, soaking in the warm Andaman breeze.',
+                        'evening' => 'Explore Phuket Old Town\'s colorful Sino-Portuguese shophouses or enjoy vibrant night markets and coastal seafood.'
+                    ],
+                    2 => [
+                        'title' => 'Phi Phi Islands & Maya Bay Speedboat Excursion',
+                        'morning' => 'Transfer to the pier after breakfast and board a speedboat cruising across the turquoise Andaman Sea toward Phi Phi Islands.',
+                        'midday' => 'Marvel at the towering limestone cliffs of Maya Bay and Pileh Lagoon, with time for swimming and snorkeling over vibrant coral reefs.',
+                        'afternoon' => 'Enjoy a beachfront buffet lunch on Phi Phi Don followed by scenic stops at Monkey Beach and Khai Island.',
+                        'evening' => 'Return to Phuket pier and transfer back to your hotel for a relaxed evening at leisure.'
+                    ],
+                    3 => [
+                        'title' => 'Phuket City Highlights: Big Buddha, Wat Chalong & Promthep Cape',
+                        'morning' => 'Set out on a half-day Phuket cultural tour ascending Nakkerd Hill to visit the iconic white marble Big Buddha.',
+                        'midday' => 'Explore the ornate pagodas of Wat Chalong, Phuket\'s most revered Buddhist temple, and stroll past local cashew and pearl galleries.',
+                        'afternoon' => 'Continue to Karon Viewpoint for panoramic vistas over three sweeping bays before pausing at serene beaches along the west coast.',
+                        'evening' => 'Catch a spectacular golden sunset over the Andaman Sea from Promthep Cape before returning to your resort.'
+                    ],
+                    4 => [
+                        'title' => 'James Bond Island & Phang Nga Bay Sea Canoeing',
+                        'morning' => 'Drive north to Ao Por Pier and cruise into the emerald waters of Phang Nga Bay dotted with dramatic limestone karsts.',
+                        'midday' => 'Paddle by sea canoe through hidden sea caves and mangrove lagoons at Hong Island and Panak Island.',
+                        'afternoon' => 'Visit iconic James Bond Island (Khao Phing Kan) and enjoy lunch at the stilted floating village of Koh Panyee.',
+                        'evening' => 'Return to your Phuket hotel for your final evening shopping or unwinding at a beachfront cafe.'
+                    ],
+                    5 => [
+                        'title' => 'Phuket Check-out & Onward Transfer / Departure',
+                        'morning' => 'Savor breakfast at your hotel and enjoy relaxed morning leisure time before check-out.',
+                        'midday' => 'Meet your driver for a smooth private road or coastal transfer toward your next destination or Phuket Airport.',
+                        'afternoon' => 'Stop briefly for last-minute Thai souvenirs and tropical snacks along the way.',
+                        'evening' => 'Conclude your Phuket stay with wonderful island memories and effortless onward connections.'
+                    ]
+                ]
+            ],
+
+            'krabi' => [
+                'name' => 'Krabi',
+                'days' => [
+                    1 => [
+                        'title' => 'Arrival in Krabi, Ao Nang Check-in & Sunset Beach Walk',
+                        'morning' => 'Arrive in Krabi via scenic coastal highway or ferry transfer and check into your Ao Nang beachside resort.',
+                        'midday' => 'Take time to refresh and enjoy views of Krabi\'s signature dramatic limestone cliffs rising behind the coastline.',
+                        'afternoon' => 'Stroll along Ao Nang Beach promenade, browsing beachwear boutiques and seaside cafes.',
+                        'evening' => 'Dine at a beachfront restaurant watching longtail boats silhouette against the glowing sunset sky.'
+                    ],
+                    2 => [
+                        'title' => 'Krabi 4-Island Hopping: Railay, Phra Nang Cave & Chicken Island',
+                        'morning' => 'Board a traditional longtail boat or speedboat from Ao Nang for Krabi\'s iconic 4-Island marine tour.',
+                        'midday' => 'Walk across the white sandbar connecting Tup and Mor Islands at low tide and photograph dramatic Chicken Island.',
+                        'afternoon' => 'Snorkel in the crystal-clear waters off Poda Island and visit the stunning cliffs and lagoon at Railay and Phra Nang Cave Beach.',
+                        'evening' => 'Return to Ao Nang in the late afternoon and unwind with a soothing traditional Thai massage or night market stroll.'
+                    ],
+                    3 => [
+                        'title' => 'Emerald Pool, Hot Springs & Tiger Cave Temple Discovery',
+                        'morning' => 'Venture inland through Krabi\'s lush tropical rainforest to swim in the mineral-rich turquoise Emerald Pool (Sa Morakot).',
+                        'midday' => 'Soak in the natural warm jungle cascades of Krabi Hot Springs nestled beneath shaded rainforest canopies.',
+                        'afternoon' => 'Visit the revered Tiger Cave Temple (Wat Tham Sua), admiring limestone caves and optional panoramic hilltop viewpoints.',
+                        'evening' => 'Return to Krabi Town or Ao Nang for a relaxing evening of local Thai street food and coastal hospitality.'
+                    ],
+                    4 => [
+                        'title' => 'Hong Islands Lagoon Cruise & Kayak Exploration',
+                        'morning' => 'Set sail toward the pristine Hong Islands archipelago, renowned for secluded bays and powdery white sands.',
+                        'midday' => 'Glide inside the hidden Hong Lagoon surrounded by sheer cliff walls and kayak gently over shallow emerald waters.',
+                        'afternoon' => 'Relax on Pakbia and Lading Islands before returning across the calm bay.',
+                        'evening' => 'Enjoy a farewell coastal dinner reflecting on your serene island escape in Krabi.'
+                    ],
+                    5 => [
+                        'title' => 'Leisure Morning in Krabi & Airport Departure Transfer',
+                        'morning' => 'Enjoy a leisurely breakfast by the palms and take a final morning walk along the shoreline.',
+                        'midday' => 'Complete hotel check-out and meet your private chauffeur for a comfortable transfer to Krabi International Airport.',
+                        'afternoon' => 'Arrive at the airport in good time for check-in and onward flight boarding.',
+                        'evening' => 'Depart Thailand with cherished memories of turquoise lagoons, warm hospitality, and island sunsets.'
+                    ]
+                ]
+            ],
+
+            'thailand' => [
+                'name' => 'Thailand',
+                'days' => [
+                    1 => [
+                        'title' => 'Arrival in Thailand, Resort Check-in & Evening Market Walk',
+                        'morning' => 'Arrive at the international airport in Thailand where your local host welcomes you with a private AC transfer.',
+                        'midday' => 'Check into your hotel, refresh, and settle into the warm tropical atmosphere.',
+                        'afternoon' => 'Explore nearby coastal promenades or vibrant shopping boulevards for an effortless introduction.',
+                        'evening' => 'Sample authentic Thai street food, pad thai, and mango sticky rice at a lively local night market.'
+                    ],
+                    2 => [
+                        'title' => 'Signature Island Hopping & Coral Reef Snorkeling Excursion',
+                        'morning' => 'Head to the pier after breakfast for a full-day speedboat excursion across Thailand\'s turquoise waters.',
+                        'midday' => 'Swim and snorkel around coral bays and white-sand beaches with scenic coastal photo stops.',
+                        'afternoon' => 'Enjoy a freshly prepared island lunch before relaxing along peaceful palm-fringed shores.',
+                        'evening' => 'Return to the mainland and spend the evening unwinding at a coastal cafe.'
+                    ],
+                    3 => [
+                        'title' => 'Temples, Viewpoints & Cultural Heritage Tour',
+                        'morning' => 'Visit revered golden Buddhist temples and hilltop viewpoints overlooking the coastline or skyline.',
+                        'midday' => 'Discover local artisan workshops, vibrant flower markets, and historic quarters.',
+                        'afternoon' => 'Take leisure time for shopping or a rejuvenating traditional Thai spa session.',
+                        'evening' => 'Watch the sunset from a panoramic viewpoint before enjoying dinner at a popular local restaurant.'
+                    ],
+                    4 => [
+                        'title' => 'Leisure Beach Day & Optional Adventure Activities',
+                        'morning' => 'Enjoy a relaxed breakfast and unhurried morning beside the pool or sandy shoreline.',
+                        'midday' => 'Opt for optional water sports, island kayaking, or a cultural show experience.',
+                        'afternoon' => 'Explore boutique cafes and coastal markets for unique Thai handicrafts and souvenirs.',
+                        'evening' => 'Celebrate your final evening in Thailand with a memorable farewell dinner.'
+                    ],
+                    5 => [
+                        'title' => 'Hotel Check-out & Private Airport Departure Transfer',
+                        'morning' => 'Enjoy breakfast at the hotel, pack your bags, and complete check-out formalities.',
+                        'midday' => 'Meet your driver for a smooth private transfer to the airport.',
+                        'afternoon' => 'Arrive at the terminal with ample time for duty-free shopping and boarding.',
+                        'evening' => 'Fly back home with unforgettable memories of your Thailand getaway.'
                     ]
                 ]
             ]

@@ -494,7 +494,14 @@ if (!empty($quotationData)) {
 
     $gallery_image = $quotationData['gallery_image'] ?? '';
     $gallery_image_list = $quotationData['gallery_image_list'] ?? '';
-    $tour_package_image = !empty($gallery_image) ? (defined('SITE_URL') ? rtrim(SITE_URL, '/') . '/' . ltrim($gallery_image, '/') : $gallery_image) : '';
+    $customCoverImg = trim((string) ($parsedDescription['cover_image'] ?? ($parsedDescription['coverImage'] ?? ($parsedDescription['image'] ?? ($quotationData['tour_package_image'] ?? '')))));
+    if (!empty($gallery_image)) {
+        $tour_package_image = preg_match('#^https?://#i', $gallery_image) ? $gallery_image : (defined('SITE_URL') ? rtrim(SITE_URL, '/') . '/' . ltrim($gallery_image, '/') : $gallery_image);
+    } elseif (!empty($customCoverImg)) {
+        $tour_package_image = preg_match('#^https?://#i', $customCoverImg) ? $customCoverImg : (defined('SITE_URL') ? rtrim(SITE_URL, '/') . '/' . ltrim($customCoverImg, '/') : $customCoverImg);
+    } else {
+        $tour_package_image = '';
+    }
 
     $quoteId = '#' . (defined('SITE_NAME') ? substr(strtoupper(preg_replace('/[^a-zA-Z]/', '', SITE_NAME)), 0, 3) : 'MIT') . '/' . $quotationId;
     $quotation_time = $quotationData['quotation_time'] ?? date('Y-m-d H:i:s');
@@ -595,7 +602,7 @@ if (!empty($quotationData)) {
         $exclusions = array_filter(array_map('trim', explode("\n", strip_tags(str_replace(['<br>', '</li>', '<p>', ','], "\n", $exclusions)))));
     }
 
-    $tour_package_image = $postData['coverImage'] ?? ($postData['image'] ?? '');
+    $tour_package_image = $postData['coverImage'] ?? ($postData['cover_image'] ?? ($postData['image'] ?? ''));
     $quoteId = '#DRAFT-PROPOSAL';
     $quotation_time = date('Y-m-d H:i:s');
     $travelDate = $postData['travelDate'] ?? ($postData['travel_date'] ?? date('Y-m-d', strtotime('+7 days')));

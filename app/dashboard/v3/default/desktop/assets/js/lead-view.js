@@ -4949,7 +4949,7 @@
                     <select class="leads-filter-select v3-select-full itin-day-hotel-select" data-day-index="${num}">
                       ${hotelSelectHtml}
                     </select>
-                    <input type="text" class="v3-modal-input itin-day-hotel-custom ${hotel && !hotelSelectHtml.includes("selected") ? "" : "v3-hidden"}" value="${hotel}" placeholder="Enter custom hotel name...">
+                    <input type="text" class="v3-modal-input itin-day-hotel-custom ${hotel && (!hotelSelectHtml.includes("selected") || hotelSelectHtml.includes('value="custom" selected')) ? "" : "v3-hidden"}" value="${escapeHtml(hotel)}" placeholder="Enter custom hotel name...">
                   </div>
                 </div>
 
@@ -6881,7 +6881,7 @@
         });
       });
 
-      // Direct CTA & Empty-state CTA to start custom itinerary (opens Form Builder by default, with Aleya AI tab)
+      // Direct CTA & Empty-state CTA to start custom itinerary (opens Form view by default, with Aleya AI tab)
       $(document).on(
         "click",
         "#btnStartCustomItinFromEmpty, #btnStartCustomItinAiDirect",
@@ -7827,6 +7827,12 @@
             duration_days: durationDays,
             number_of_days: durationNights,
             overview: self.cleanLeadStringValue($("#itineraryCustomOverview").val().trim()),
+            cover_image: self.selectedPackage
+              ? self.selectedPackage.tour_package_image ||
+                self.selectedPackage.cover_image ||
+                self.selectedPackage.gallery_image ||
+                ""
+              : "",
             itinerary: structuredItin,
             inclusions: self.cleanLeadStringValue($("#itineraryCustomInclusions").val().trim()),
             exclusions: self.cleanLeadStringValue($("#itineraryCustomExclusions").val().trim()),
@@ -8247,6 +8253,7 @@
             itinerary: structuredItin,
             coverImage: self.selectedPackage
               ? self.selectedPackage.tour_package_image ||
+                self.selectedPackage.cover_image ||
                 self.selectedPackage.gallery_image ||
                 ""
               : "",
