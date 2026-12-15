@@ -224,13 +224,28 @@ if (!function_exists('iswEnsureLandingPageTables')) {
     }
 }
 
+if (!function_exists('iswLandingPageSiteThemeColor')) {
+    function iswLandingPageSiteThemeColor(): string
+    {
+        $raw = defined('SITE_THEME_COLOUR') ? trim((string) SITE_THEME_COLOUR) : '';
+        if (preg_match('/^#[0-9a-fA-F]{6}$/', $raw)) {
+            return strtolower($raw);
+        }
+        if (preg_match('/^#[0-9a-fA-F]{3}$/', $raw)) {
+            return strtolower('#' . $raw[1] . $raw[1] . $raw[2] . $raw[2] . $raw[3] . $raw[3]);
+        }
+        return '#4f46e5';
+    }
+}
+
 if (!function_exists('iswLandingPageParseTokens')) {
     function iswLandingPageParseTokens($raw): array
     {
+        $sitePrimary = iswLandingPageSiteThemeColor();
         $defaults = [
-            'primary_color' => '#4f46e5',
+            'primary_color' => $sitePrimary,
             'secondary_color' => '#0f172a',
-            'accent_color' => '#06b6d4',
+            'accent_color' => $sitePrimary,
             'background_color' => '#ffffff',
             'surface_color' => '#f8fafc',
             'text_color' => '#0f172a',
@@ -263,6 +278,19 @@ if (!function_exists('iswLandingPageListThemes')) {
                 ORDER BY lpt_is_system ASC, lpt_id DESC";
         $res = @mysqli_query($connection, $sql);
         $themes = [];
+        $sitePrimary = iswLandingPageSiteThemeColor();
+        $themes[] = [
+            'id' => 0,
+            'site_id' => $siteId,
+            'name' => 'Site Brand Theme',
+            'slug' => 'site-brand-theme',
+            'category' => 'brand',
+            'description' => 'Uses your active website theme color (' . strtoupper($sitePrimary) . ') for all CTA buttons and primary accents.',
+            'tokens' => iswLandingPageParseTokens(['primary_color' => $sitePrimary, 'accent_color' => $sitePrimary]),
+            'style_prompt' => 'Use the tenant website primary brand color (' . $sitePrimary . ') for all CTA buttons, links, highlights, and hero accents with clean modern cards and high contrast.',
+            'is_system' => true,
+            'created_at' => '',
+        ];
         if ($res) {
             while ($row = mysqli_fetch_assoc($res)) {
                 $themes[] = [
@@ -451,7 +479,7 @@ Return ONLY a valid JSON object (no markdown wrappers) with this exact schema:
 }
 Rules:
 1. Make the page visually polished, modern, responsive, and production-ready with realistic copy (never Lorem Ipsum).
-2. Use the provided theme tokens strictly for colors, fonts, and border radius.
+2. Use the provided theme tokens strictly for colors, fonts, and border radius—all primary CTA buttons, primary links, and brand highlights MUST use {$tokens['primary_color']}.
 3. Keep CSS self-contained (use modern Flexbox/Grid, box-sizing: border-box, system/Google font stack).
 4. Ensure high text-to-background contrast and accessible buttons/links.
 5. {$formInstruction}

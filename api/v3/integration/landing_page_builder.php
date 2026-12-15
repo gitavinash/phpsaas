@@ -167,7 +167,7 @@ function lpbFormatPageRow(array $row, string $origin, bool $includeCode = true):
 
 function lpbFetchPageById($connection, string $pageTable, string $themeTable, int $siteId, int $pageId): ?array
 {
-    $sql = "SELECT p.*, COALESCE(t.lpt_name, 'Custom Style') AS theme_name
+    $sql = "SELECT p.*, COALESCE(t.lpt_name, IF(p.lp_theme_id = 0, 'Site Brand Theme', 'Custom Style')) AS theme_name
             FROM `{$pageTable}` p
             LEFT JOIN `{$themeTable}` t ON t.lpt_id = p.lp_theme_id
             WHERE p.lp_id = {$pageId} AND p.lp_site_id = {$siteId}
@@ -249,7 +249,7 @@ if ($method === 'GET') {
     $themes = iswLandingPageListThemes($connection, $siteId);
 
     $pages = [];
-    $sqlPages = "SELECT p.*, COALESCE(t.lpt_name, 'Custom Style') AS theme_name
+    $sqlPages = "SELECT p.*, COALESCE(t.lpt_name, IF(p.lp_theme_id = 0, 'Site Brand Theme', 'Custom Style')) AS theme_name
                  FROM `{$pageTable}` p
                  LEFT JOIN `{$themeTable}` t ON t.lpt_id = p.lp_theme_id
                  WHERE p.lp_site_id = {$siteId}
@@ -349,8 +349,8 @@ if ($method === 'POST' || $method === 'PUT') {
             $prompt = "Create a high-converting landing page for {$title}.";
         }
 
-        $themeStylePrompt = '';
         $themeTokens = iswLandingPageParseTokens($payload['tokens'] ?? []);
+        $themeStylePrompt = 'Use the active primary brand color (' . $themeTokens['primary_color'] . ') for all CTA buttons, links, and primary highlights.';
         if ($themeId > 0) {
             $tRes = @mysqli_query($connection, "SELECT * FROM `{$themeTable}` WHERE lpt_id = {$themeId} AND (lpt_site_id = {$siteId} OR lpt_is_system = 1) LIMIT 1");
             if ($tRes && ($tRow = mysqli_fetch_assoc($tRes))) {

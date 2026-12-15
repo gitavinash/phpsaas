@@ -68,11 +68,12 @@
     state: {
       eventsBound: false,
       origin: "",
+      siteThemeColor: "#4f46e5",
       ai: { has_key: false, source: "none" },
       themes: [],
       pages: [],
       webForms: [],
-      selectedThemeId: 0,
+      selectedThemeId: null,
       currentPage: null,
       chatMessages: [],
       stageMode: "preview",
@@ -85,11 +86,27 @@
       studioOpen: false,
     },
 
+    getSitePrimaryColor: function () {
+      if (this.state.siteThemeColor) return this.state.siteThemeColor;
+      const cssVar = getComputedStyle(document.documentElement).getPropertyValue("--theme-color").trim();
+      return /^#[0-9a-fA-F]{6}$/.test(cssVar) ? cssVar : "#4f46e5";
+    },
+
     init: function () {
       const $root = $("#pluginLandingPageBuilderApp");
       if (!$root.length) {
         document.body.classList.remove("v3-lpb-studio-active");
         return;
+      }
+
+      const siteHex = String($root.data("site-theme-color") || "").trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(siteHex)) {
+        this.state.siteThemeColor = siteHex;
+      } else {
+        const cssVar = getComputedStyle(document.documentElement).getPropertyValue("--theme-color").trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(cssVar)) {
+          this.state.siteThemeColor = cssVar;
+        }
       }
 
       if (!this.state.eventsBound) {
@@ -227,7 +244,7 @@
           self.state.pages = Array.isArray(d.pages) ? d.pages : [];
           self.state.webForms = Array.isArray(d.web_forms) ? d.web_forms : [];
 
-          if (!self.state.selectedThemeId && self.state.themes.length > 0) {
+          if (self.state.selectedThemeId === null && self.state.themes.length > 0) {
             self.selectTheme(self.state.themes[0].id);
           }
 
@@ -281,9 +298,9 @@
     createSwatchStrip: function (tokens) {
       const $strip = $('<div class="lpb-theme-swatches"></div>');
       const colors = [
-        tokens.primary_color || "#4f46e5",
+        tokens.primary_color || this.getSitePrimaryColor(),
         tokens.secondary_color || "#0f172a",
-        tokens.accent_color || "#06b6d4",
+        tokens.accent_color || this.getSitePrimaryColor(),
         tokens.background_color || "#ffffff",
       ];
       colors.forEach((hex) => {
@@ -296,7 +313,7 @@
     createMiniMockup: function (tokens, ctaLabel) {
       const tok = tokens || {};
       const bg = tok.background_color || "#ffffff";
-      const primary = tok.primary_color || "#4f46e5";
+      const primary = tok.primary_color || this.getSitePrimaryColor();
       const secondary = tok.secondary_color || "#0f172a";
       const accent = tok.accent_color || "#06b6d4";
 
@@ -337,9 +354,10 @@
       if (!found) return;
       this.state.selectedThemeId = found.id;
       const tok = found.tokens || {};
-      $("#lpbTokenPrimary").val(tok.primary_color || "#4f46e5");
+      const sitePrimary = this.getSitePrimaryColor();
+      $("#lpbTokenPrimary").val(tok.primary_color || sitePrimary);
       $("#lpbTokenSecondary").val(tok.secondary_color || "#0f172a");
-      $("#lpbTokenAccent").val(tok.accent_color || "#06b6d4");
+      $("#lpbTokenAccent").val(tok.accent_color || sitePrimary);
       $("#lpbTokenBg").val(tok.background_color || "#ffffff");
       $("#lpbTokenText").val(tok.text_color || "#0f172a");
       if (tok.heading_font) $("#lpbTokenHeadingFont").val(tok.heading_font);
@@ -368,10 +386,11 @@
     collectCurrentTokens: function () {
       const selected = this.state.themes.find((t) => Number(t.id) === Number(this.state.selectedThemeId));
       const base = selected && selected.tokens ? Object.assign({}, selected.tokens) : {};
+      const sitePrimary = this.getSitePrimaryColor();
       return Object.assign(base, {
-        primary_color: $("#lpbTokenPrimary").val() || "#4f46e5",
+        primary_color: $("#lpbTokenPrimary").val() || sitePrimary,
         secondary_color: $("#lpbTokenSecondary").val() || "#0f172a",
-        accent_color: $("#lpbTokenAccent").val() || "#06b6d4",
+        accent_color: $("#lpbTokenAccent").val() || sitePrimary,
         background_color: $("#lpbTokenBg").val() || "#ffffff",
         text_color: $("#lpbTokenText").val() || "#0f172a",
         heading_font: $("#lpbTokenHeadingFont").val() || "Plus Jakarta Sans",
@@ -635,7 +654,7 @@
       $("#lpbMetaTitleInput").val(page.meta_title || "");
       $("#lpbWebFormSelect").val(page.web_form_uid || "");
 
-      if (page.theme_id) {
+      if (page.theme_id !== undefined && page.theme_id !== null) {
         this.selectTheme(page.theme_id);
       }
       if (page.theme_tokens) {
@@ -1007,9 +1026,10 @@
       $("#lpbThemeFormTitle").html('<i class="fi fi-rr-add"></i> Create Custom Theme');
       $("#lpbThemeNameInput, #lpbThemeDescInput, #lpbThemeStylePromptInput").val("");
       $("#lpbThemeCategoryInput").val("custom");
-      $("#lpbThemePrimary").val("#4f46e5");
+      const sitePrimary = this.getSitePrimaryColor();
+      $("#lpbThemePrimary").val(sitePrimary);
       $("#lpbThemeSecondary").val("#0f172a");
-      $("#lpbThemeAccent").val("#06b6d4");
+      $("#lpbThemeAccent").val(sitePrimary);
       $("#lpbThemeBg").val("#ffffff");
       $("#lpbThemeText").val("#0f172a");
     },
@@ -1146,9 +1166,10 @@
       $(document).on("click", "#lpbOpenSaveThemeFromTokensBtn", function () {
         const tok = self.collectCurrentTokens();
         self.resetThemeEditor();
-        $("#lpbThemePrimary").val(tok.primary_color || "#4f46e5");
+        const sitePrimary = self.getSitePrimaryColor();
+        $("#lpbThemePrimary").val(tok.primary_color || sitePrimary);
         $("#lpbThemeSecondary").val(tok.secondary_color || "#0f172a");
-        $("#lpbThemeAccent").val(tok.accent_color || "#06b6d4");
+        $("#lpbThemeAccent").val(tok.accent_color || sitePrimary);
         $("#lpbThemeBg").val(tok.background_color || "#ffffff");
         $("#lpbThemeText").val(tok.text_color || "#0f172a");
         if (tok.heading_font) $("#lpbThemeHeadingFont").val(tok.heading_font);
@@ -1286,9 +1307,10 @@
         $("#lpbThemeCategoryInput").val(theme.category || "custom");
         $("#lpbThemeDescInput").val(theme.description || "");
         $("#lpbThemeStylePromptInput").val(theme.style_prompt || "");
-        $("#lpbThemePrimary").val(tok.primary_color || "#4f46e5");
+        const sitePrimary = self.getSitePrimaryColor();
+        $("#lpbThemePrimary").val(tok.primary_color || sitePrimary);
         $("#lpbThemeSecondary").val(tok.secondary_color || "#0f172a");
-        $("#lpbThemeAccent").val(tok.accent_color || "#06b6d4");
+        $("#lpbThemeAccent").val(tok.accent_color || sitePrimary);
         $("#lpbThemeBg").val(tok.background_color || "#ffffff");
         $("#lpbThemeText").val(tok.text_color || "#0f172a");
         if (tok.heading_font) $("#lpbThemeHeadingFont").val(tok.heading_font);

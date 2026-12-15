@@ -13,9 +13,18 @@ if (!in_array($initialView, ['studio', 'pages', 'themes'], true)) {
     $initialView = 'pages';
 }
 $brandDefault = defined('SITE_NAME') ? (string) SITE_NAME : '';
+$siteThemeColor = '#4f46e5';
+if (defined('SITE_THEME_COLOUR')) {
+    $rawThemeHex = trim((string) SITE_THEME_COLOUR);
+    if (preg_match('/^#[0-9a-fA-F]{6}$/', $rawThemeHex)) {
+        $siteThemeColor = strtolower($rawThemeHex);
+    } elseif (preg_match('/^#[0-9a-fA-F]{3}$/', $rawThemeHex)) {
+        $siteThemeColor = strtolower('#' . $rawThemeHex[1] . $rawThemeHex[1] . $rawThemeHex[2] . $rawThemeHex[2] . $rawThemeHex[3] . $rawThemeHex[3]);
+    }
+}
 ?>
 
-<div class="ev-dash-wrapper lpb-wrapper" id="pluginLandingPageBuilderApp" data-initial-tab="<?php echo htmlspecialchars($initialView, ENT_QUOTES, 'UTF-8'); ?>" data-default-brand="<?php echo htmlspecialchars($brandDefault, ENT_QUOTES, 'UTF-8'); ?>">
+<div class="ev-dash-wrapper lpb-wrapper" id="pluginLandingPageBuilderApp" data-initial-tab="<?php echo htmlspecialchars($initialView, ENT_QUOTES, 'UTF-8'); ?>" data-default-brand="<?php echo htmlspecialchars($brandDefault, ENT_QUOTES, 'UTF-8'); ?>" data-site-theme-color="<?php echo htmlspecialchars($siteThemeColor, ENT_QUOTES, 'UTF-8'); ?>">
 
     <!-- ================================================================
          1. DASHBOARD HUB VIEW (Saved Pages & Theme Library)
@@ -171,7 +180,7 @@ $brandDefault = defined('SITE_NAME') ? (string) SITE_NAME : '';
                         <div class="lpb-color-grid">
                             <div class="lpb-color-item">
                                 <label for="lpbThemePrimary">Primary</label>
-                                <input type="color" id="lpbThemePrimary" value="#4f46e5">
+                                <input type="color" id="lpbThemePrimary" value="<?php echo htmlspecialchars($siteThemeColor, ENT_QUOTES, 'UTF-8'); ?>">
                             </div>
                             <div class="lpb-color-item">
                                 <label for="lpbThemeSecondary">Dark</label>
@@ -339,7 +348,7 @@ $brandDefault = defined('SITE_NAME') ? (string) SITE_NAME : '';
                     <div class="lpb-color-grid">
                         <div class="lpb-color-item">
                             <label for="lpbTokenPrimary">Primary</label>
-                            <input type="color" id="lpbTokenPrimary" value="#4f46e5">
+                            <input type="color" id="lpbTokenPrimary" value="<?php echo htmlspecialchars($siteThemeColor, ENT_QUOTES, 'UTF-8'); ?>">
                         </div>
                         <div class="lpb-color-item">
                             <label for="lpbTokenSecondary">Dark</label>
