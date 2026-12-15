@@ -5236,7 +5236,8 @@ $(document).ready(function (e) {
               if (!subHref) return;
               const subParsed = new URL(subHref, window.location.origin);
               const subPath = (subParsed.pathname.replace(/\/+$/, "") || "") + "/";
-              if (subPath === path) {
+              const subSearch = subParsed.search || "";
+              if (subPath === path && subSearch === search) {
                 subLink.classList.add("active");
                 const subLi = subLink.closest("li");
                 if (subLi) subLi.classList.add("active");

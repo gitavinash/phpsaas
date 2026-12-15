@@ -758,8 +758,8 @@
     font-size: 13px !important;
     font-weight: 600 !important;
     color: #ffffff !important;
-    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%) !important;
-    border: 1px solid #4338ca !important;
+    background: var(--brand-700, var(--theme-color, #4f46e5)) !important;
+    border: 1px solid var(--brand-700, var(--theme-color, #4f46e5)) !important;
     display: inline-flex !important;
     align-items: center !important;
     gap: 7px !important;
@@ -772,7 +772,8 @@
 }
 
 .tq-footer-actions .tq-btn-submit:hover {
-    background: linear-gradient(135deg, #4338ca 0%, #3730a3 100%) !important;
+    background: var(--brand-800, var(--theme-color, #3730a3)) !important;
+    border-color: var(--brand-800, var(--theme-color, #3730a3)) !important;
     box-shadow: 0 5px 16px rgba(79, 70, 229, 0.32), 0 2px 4px rgba(79, 70, 229, 0.18) !important;
     transform: translateY(-1px);
 }

@@ -7,7 +7,7 @@
  * Strict V3 Rule: External CSS and External JS only, zero inline code, zero SQL queries.
  */
 
-$isLpbActive = (!defined('ENABLE_LANDING_PAGE_BUILDER') || ENABLE_LANDING_PAGE_BUILDER == '1' || ENABLE_LANDING_PAGE_BUILDER === 1 || ENABLE_LANDING_PAGE_BUILDER === 'true');
+$isLpbActive = (defined('ENABLE_LANDING_PAGE_BUILDER') && (ENABLE_LANDING_PAGE_BUILDER == '1' || ENABLE_LANDING_PAGE_BUILDER === 1 || ENABLE_LANDING_PAGE_BUILDER === 'true'));
 $initialView = isset($_GET['tab']) ? strtolower(trim((string) $_GET['tab'])) : 'pages';
 if (!in_array($initialView, ['studio', 'pages', 'themes'], true)) {
     $initialView = 'pages';

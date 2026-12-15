@@ -25,7 +25,7 @@ if (!$canUseLandingPages) {
     return;
 }
 
-$isLpbActive = (!defined('ENABLE_LANDING_PAGE_BUILDER') || ENABLE_LANDING_PAGE_BUILDER == '1' || ENABLE_LANDING_PAGE_BUILDER === 1 || ENABLE_LANDING_PAGE_BUILDER === 'true');
+$isLpbActive = (defined('ENABLE_LANDING_PAGE_BUILDER') && (ENABLE_LANDING_PAGE_BUILDER == '1' || ENABLE_LANDING_PAGE_BUILDER === 1 || ENABLE_LANDING_PAGE_BUILDER === 'true'));
 
 $lpReqPath   = (string) ($_SERVER['REQUEST_URI'] ?? '');
 $lpAdminBase = defined('ADMIN_BASE_URL') ? (string) ADMIN_BASE_URL : '';
@@ -38,23 +38,23 @@ if ($lpNormPath === '/' || $lpNormPath === null) {
 }
 
 $isLpbParentRoute = (strpos($lpNormPath, '/integration/landing_page_builder') !== false);
-$lpTabParam       = isset($_GET['tab']) ? strtolower(trim((string) $_GET['tab'])) : 'studio';
+$lpTabParam       = isset($_GET['tab']) ? strtolower(trim((string) $_GET['tab'])) : 'pages';
 if (!in_array($lpTabParam, ['studio', 'pages', 'themes'], true)) {
-    $lpTabParam = 'studio';
+    $lpTabParam = 'pages';
 }
 
 $lpMenuItems = [
+    [
+        'href'   => '/dashboard/integration/landing_page_builder/',
+        'icon'   => 'fi fi-rr-folder',
+        'label'  => 'Saved Pages',
+        'active' => ($isLpbParentRoute && $lpTabParam === 'pages'),
+    ],
     [
         'href'   => '/dashboard/integration/landing_page_builder/?tab=studio',
         'icon'   => 'fi fi-rr-sparkles',
         'label'  => 'AI Page Studio',
         'active' => ($isLpbParentRoute && $lpTabParam === 'studio'),
-    ],
-    [
-        'href'   => '/dashboard/integration/landing_page_builder/?tab=pages',
-        'icon'   => 'fi fi-rr-folder',
-        'label'  => 'Saved Pages',
-        'active' => ($isLpbParentRoute && $lpTabParam === 'pages'),
     ],
     [
         'href'   => '/dashboard/integration/landing_page_builder/?tab=themes',

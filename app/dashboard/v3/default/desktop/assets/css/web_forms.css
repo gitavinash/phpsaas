@@ -35,11 +35,10 @@
 #btnEmptyCreateForm,
 #btnOpenAddCustomField,
 #btnSaveCustomField {
-    background: #0284c7 !important;
-    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+    background: var(--brand-700, var(--theme-color, #0284c7)) !important;
     color: #ffffff !important;
     border: none !important;
-    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35) !important;
+    box-shadow: var(--brand-soft-glow, 0 2px 6px rgba(15, 23, 42, 0.16)) !important;
 }
 
 #pluginWebFormsApp .btn-v3-primary *,
@@ -84,9 +83,9 @@
 #btnEmptyCreateForm:hover,
 #btnOpenAddCustomField:hover,
 #btnSaveCustomField:hover {
-    background: linear-gradient(135deg, #0369a1 0%, #075985 100%) !important;
+    background: var(--brand-800, var(--theme-color, #0369a1)) !important;
     color: #ffffff !important;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.45) !important;
+    box-shadow: var(--brand-soft-glow, 0 4px 12px rgba(15, 23, 42, 0.24)) !important;
 }
 
 #pluginWebFormsApp .btn-v3-primary:hover *,

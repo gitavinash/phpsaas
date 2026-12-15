@@ -25,7 +25,7 @@ body.v3-lpb-studio-active main .container {
 }
 
 .lpb-wrapper .lpb-header-icon {
-  background: var(--brand-gradient, linear-gradient(135deg, #4f46e5 0%, #3730a3 100%));
+  background: var(--brand-700, var(--theme-color, #4f46e5));
   color: #ffffff;
   box-shadow: var(--brand-soft-glow);
 }
@@ -82,7 +82,6 @@ body.v3-lpb-studio-active main .container {
 .lpb-wrapper .lpb-btn-new-hero,
 .lpb-wrapper .lpb-chat-send-btn {
   background: var(--brand-700, var(--theme-color, #4f46e5));
-  background: var(--brand-gradient, linear-gradient(135deg, var(--brand-600, #4f46e5) 0%, var(--brand-800, #3730a3) 100%));
   color: #ffffff;
   border-color: transparent;
   box-shadow: var(--brand-soft-glow);
@@ -162,7 +161,7 @@ body.v3-lpb-studio-active main .container {
 }
 
 .lpb-wrapper .lpb-tab-btn.active {
-  background: var(--brand-gradient, linear-gradient(135deg, #4f46e5 0%, #3730a3 100%));
+  background: var(--brand-700, var(--theme-color, #4f46e5));
   color: #ffffff;
   box-shadow: var(--brand-soft-glow);
 }
@@ -483,7 +482,7 @@ body.v3-lpb-studio-active main .container {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: var(--brand-gradient, linear-gradient(135deg, #4f46e5 0%, #3730a3 100%));
+  background: var(--brand-700, var(--theme-color, #4f46e5));
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -569,7 +568,7 @@ body.v3-lpb-studio-active main .container {
 }
 
 .lpb-wrapper .lpb-msg-user .lpb-msg-bubble {
-  background: var(--brand-gradient, linear-gradient(135deg, #4f46e5 0%, #3730a3 100%));
+  background: var(--brand-700, var(--theme-color, #4f46e5));
   color: #ffffff;
   border-bottom-right-radius: 4px;
 }
@@ -700,7 +699,7 @@ body.v3-lpb-studio-active main .container {
   padding: 0 13px;
   font-size: 12px;
   border-radius: 8px;
-  background: var(--brand-gradient, linear-gradient(135deg, #4f46e5 0%, #3730a3 100%));
+  background: var(--brand-700, var(--theme-color, #4f46e5));
 }
 
 /* Section Checkboxes */
@@ -965,7 +964,7 @@ body.v3-lpb-studio-active main .container {
   height: 54px;
   margin: 0 auto 14px;
   border-radius: 15px;
-  background: var(--brand-gradient, linear-gradient(135deg, #4f46e5 0%, #3730a3 100%));
+  background: var(--brand-700, var(--theme-color, #4f46e5));
   color: #ffffff;
   font-size: 22px;
   display: flex;
@@ -1003,7 +1002,7 @@ body.v3-lpb-studio-active main .container {
   width: 45%;
   height: 100%;
   border-radius: 999px;
-  background: var(--brand-gradient, linear-gradient(90deg, var(--brand-600, #4f46e5), var(--brand-800, #3730a3)));
+  background: var(--brand-700, var(--theme-color, #4f46e5));
   animation: lpbSlide 1.3s ease-in-out infinite;
 }
 

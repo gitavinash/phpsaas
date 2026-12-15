@@ -262,9 +262,9 @@ if ($method === 'GET') {
             'icon'          => 'landing_page_builder',
             'config_url'    => '/dashboard/integration/landing_page_builder/',
             'toggle_key'    => 'enable_landing_page_builder',
-            'is_active'     => ($configMap['enable_landing_page_builder'] ?? '1') === '1',
-            'status_label'  => $lpCount > 0 ? "Active ({$lpCount} Pages)" : (($configMap['enable_landing_page_builder'] ?? '1') === '1' ? 'Active' : 'Available'),
-            'is_connected'  => $lpCount > 0 || ($configMap['enable_landing_page_builder'] ?? '1') === '1',
+            'is_active'     => ($configMap['enable_landing_page_builder'] ?? '0') === '1',
+            'status_label'  => $lpCount > 0 ? "Active ({$lpCount} Pages)" : (($configMap['enable_landing_page_builder'] ?? '0') === '1' ? 'Active' : 'Available'),
+            'is_connected'  => $lpCount > 0 || ($configMap['enable_landing_page_builder'] ?? '0') === '1',
             'is_configured' => $lpCount > 0,
             'features'      => [
                 'AI-powered landing page generation & iterative refine',

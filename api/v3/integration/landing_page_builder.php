@@ -285,7 +285,7 @@ if ($method === 'GET') {
     }
 
     $cfgRows = iswFetchSiteConfigRows($connection, $siteId, ['enable_landing_page_builder']);
-    $isPluginActive = (($cfgRows['enable_landing_page_builder'] ?? '1') === '1');
+    $isPluginActive = (($cfgRows['enable_landing_page_builder'] ?? '0') === '1');
     $aiCfg = iswResolveChatGptConfig($connection, $siteId);
 
     lpbJson([
