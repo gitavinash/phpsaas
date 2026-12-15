@@ -35,6 +35,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $ok = mysqli_query($connection, "UPDATE {$tblPrefix}order SET order_status = {$newStatus}, order_update = NOW() WHERE order_id = {$orderId} AND order_site_id = {$siteId}");
     if ($ok) {
+        $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 3) . '/lib/modules/') . 'orderEmail.php';
+        if (file_exists($orderEmailHelper)) {
+            require_once $orderEmailHelper;
+            $eventStatusMap = [
+                1 => 'confirmed',
+                2 => 'pending',
+                3 => 'cancelled',
+                4 => 'checked_in',
+            ];
+            sendOrderStatusUpdateCustomerEmail($connection, $orderId, $newStatus, [
+                'status_key' => $eventStatusMap[$newStatus] ?? '',
+            ]);
+        }
         evJsonResponse(['status' => 200, 'message' => 'Booking status updated.', 'data' => ['order_id' => $orderId, 'status' => $newStatus]]);
     }
     evJsonResponse(['status' => 'error', 'message' => 'Failed to update booking status.', 'data' => null], 500);

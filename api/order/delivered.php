@@ -121,6 +121,15 @@ createLog(
     $logInternal
 );
 
+$orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 2) . '/lib/modules/') . 'orderEmail.php';
+if (file_exists($orderEmailHelper)) {
+    require_once $orderEmailHelper;
+    sendOrderStatusUpdateCustomerEmail($connection, $idEsc, 6, [
+        'status_key'     => 'delivered',
+        'delivery_photo' => $photoUrl,
+    ]);
+}
+
 echo json_encode([
     'status' => 200,
     'msg' => 'Order marked as delivered successfully.'

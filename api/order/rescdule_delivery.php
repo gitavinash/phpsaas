@@ -104,6 +104,16 @@ createLog(
     $logInternal
 );
 
+$orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 2) . '/lib/modules/') . 'orderEmail.php';
+if (file_exists($orderEmailHelper)) {
+    require_once $orderEmailHelper;
+    sendOrderStatusUpdateCustomerEmail($connection, $idEsc, 9, [
+        'status_key'    => 'rescheduled',
+        'delivery_date' => $delivery_date,
+        'delivery_slot' => $preferred_time,
+    ]);
+}
+
 echo json_encode([
     'status' => 200,
     'msg' => 'Delivery rescheduled successfully.'

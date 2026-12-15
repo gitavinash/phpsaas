@@ -67,6 +67,13 @@ $insertLogQuery = createLog(
 
 if ($updateQuery && $updateOrderStatus && $insertLogQuery) {
     mysqli_query($connection, "COMMIT");
+    $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 2) . '/lib/modules/') . 'orderEmail.php';
+    if (file_exists($orderEmailHelper)) {
+        require_once $orderEmailHelper;
+        sendOrderStatusUpdateCustomerEmail($connection, $id, 4, [
+            'status_key' => 'out_for_delivery',
+        ]);
+    }
     echo json_encode(['status' => 200, 'msg' => 'Delivery agent assigned successfully.']);
 } else {
     mysqli_query($connection, "ROLLBACK");

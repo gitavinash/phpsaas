@@ -22,6 +22,16 @@
     
                                 $status=200;
                                 $msg='Order update successfully to deliver list';
+
+                                $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 3) . '/lib/modules/') . 'orderEmail.php';
+                                if (file_exists($orderEmailHelper)) {
+                                    require_once $orderEmailHelper;
+                                    sendOrderStatusUpdateCustomerEmail($connection, $id, 6, [
+                                        'status_key'    => 'delivered',
+                                        'email'         => $profile_email ?? '',
+                                        'customer_name' => trim(((string)($profile_first_name ?? '')) . ' ' . ((string)($profile_last_name ?? ''))),
+                                    ]);
+                                }
     
                             } else {
     

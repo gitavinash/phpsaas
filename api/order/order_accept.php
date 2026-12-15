@@ -57,6 +57,14 @@ createLog(
     $logInternal
 );
 
+$orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 2) . '/lib/modules/') . 'orderEmail.php';
+if (file_exists($orderEmailHelper)) {
+    require_once $orderEmailHelper;
+    sendOrderStatusUpdateCustomerEmail($connection, $idEsc, 1, [
+        'status_key' => 'confirmed',
+    ]);
+}
+
 echo json_encode([
     'status' => 200,
     'msg' => 'Order accepted successfully.'

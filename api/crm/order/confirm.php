@@ -53,11 +53,23 @@
 
                                         /** Send SMS */
 
-                                        include_once APP_SMS_TEMPLATE.$type.'/'.$action.'.php';
+                                        if (file_exists(APP_SMS_TEMPLATE.$type.'/'.$action.'.php')) {
+                                            include_once APP_SMS_TEMPLATE.$type.'/'.$action.'.php';
+                                        }
                                         
                                         /** Send Email */
 
-                                        include_once APP_EMAIL_TEMPLATE.$type.'/'.$action.'.php';
+                                        $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 3) . '/lib/modules/') . 'orderEmail.php';
+                                        if (file_exists($orderEmailHelper)) {
+                                            require_once $orderEmailHelper;
+                                            sendOrderStatusUpdateCustomerEmail($connection, $id, 1, [
+                                                'status_key'    => 'confirmed',
+                                                'email'         => $profile_email ?? '',
+                                                'customer_name' => trim(((string)($profile_first_name ?? '')) . ' ' . ((string)($profile_last_name ?? ''))),
+                                            ]);
+                                        } elseif (file_exists(APP_EMAIL_TEMPLATE.$type.'/'.$action.'.php')) {
+                                            include_once APP_EMAIL_TEMPLATE.$type.'/'.$action.'.php';
+                                        }
             
                                     } else {
             

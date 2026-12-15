@@ -567,3 +567,276 @@ if (!function_exists('sendNewOrderEmails')) {
         ];
     }
 }
+
+if (!function_exists('iswResolveOrderStatusMeta')) {
+    function iswResolveOrderStatusMeta($statusCode, array $context = []): array
+    {
+        $key = strtolower(trim((string)($context['status_key'] ?? '')));
+        $codeStr = trim((string)$statusCode);
+
+        // Internal-only operational statuses must never be exposed to customers
+        $internalOnlyKeys = ['assigned_vendor', 'waiting', 'rto'];
+        if (in_array($key, $internalOnlyKeys, true)) {
+            return ['send_customer' => false, 'key' => $key];
+        }
+
+        // Only customer-facing milestones are included here
+        $catalogByKey = [
+            'confirmed' => [
+                'label'   => 'Order Confirmed',
+                'message' => 'Great news! Your order has been confirmed and is now being prepared by our team.',
+                'bg'      => '#ecfdf5',
+                'color'   => '#047857',
+                'border'  => '#a7f3d0',
+            ],
+            'out_for_delivery' => [
+                'label'   => 'Out for Delivery',
+                'message' => 'Your order is out for delivery and will reach you soon!',
+                'bg'      => '#eff6ff',
+                'color'   => '#1d4ed8',
+                'border'  => '#bfdbfe',
+            ],
+            'checked_in' => [
+                'label'   => 'Checked In',
+                'message' => 'You have been checked in for your booking. We hope you enjoy the experience!',
+                'bg'      => '#ecfdf5',
+                'color'   => '#047857',
+                'border'  => '#a7f3d0',
+            ],
+            'delivered' => [
+                'label'   => 'Order Delivered',
+                'message' => 'Your order has been delivered! Thank you for letting us be a part of your special moments.',
+                'bg'      => '#ecfdf5',
+                'color'   => '#166534',
+                'border'  => '#bbf7d0',
+            ],
+            'cancelled' => [
+                'label'   => 'Order Cancelled',
+                'message' => 'Your order has been cancelled. If you have any questions or need assistance, please reach out to us on WhatsApp.',
+                'bg'      => '#fef2f2',
+                'color'   => '#b91c1c',
+                'border'  => '#fecaca',
+            ],
+            'rejected' => [
+                'label'   => 'Order Cancelled',
+                'message' => 'Your order could not be fulfilled and has been cancelled. Please reach out to us on WhatsApp for any assistance.',
+                'bg'      => '#fef2f2',
+                'color'   => '#b91c1c',
+                'border'  => '#fecaca',
+            ],
+            'rescheduled' => [
+                'label'   => 'Delivery Rescheduled',
+                'message' => 'Your order delivery has been rescheduled. Please review the updated delivery date and slot below.',
+                'bg'      => '#fffbeb',
+                'color'   => '#b45309',
+                'border'  => '#fde68a',
+            ],
+            'delivery_failed' => [
+                'label'   => 'Delivery Update',
+                'message' => 'We attempted to deliver your order, but could not complete the delivery. Please WhatsApp us so we can assist you right away.',
+                'bg'      => '#fef2f2',
+                'color'   => '#b91c1c',
+                'border'  => '#fecaca',
+            ],
+            'returned' => [
+                'label'   => 'Order Returned',
+                'message' => 'Your order has been marked as returned. Please reach out to us on WhatsApp if you need any help.',
+                'bg'      => '#fef2f2',
+                'color'   => '#b91c1c',
+                'border'  => '#fecaca',
+            ],
+            'pending' => [
+                'label'   => 'Order Pending',
+                'message' => 'Your order status is currently pending. Our team will update you shortly.',
+                'bg'      => '#fffbeb',
+                'color'   => '#b45309',
+                'border'  => '#fde68a',
+            ],
+        ];
+
+        $codeToKey = [
+            '0'  => 'pending',
+            '1'  => 'confirmed',
+            '3'  => 'cancelled',
+            '4'  => 'out_for_delivery',
+            '6'  => 'delivered',
+            '7'  => 'cancelled',
+            '8'  => 'returned',
+            '9'  => 'rescheduled',
+            '11' => 'delivery_failed',
+        ];
+
+        if ($key === '' && isset($codeToKey[$codeStr])) {
+            $key = $codeToKey[$codeStr];
+        }
+
+        if (!isset($catalogByKey[$key])) {
+            return ['send_customer' => false, 'key' => $key !== '' ? $key : $codeStr];
+        }
+
+        $meta = $catalogByKey[$key];
+        $meta['send_customer'] = true;
+        $meta['key'] = $key;
+
+        return $meta;
+    }
+}
+
+if (!function_exists('sendOrderStatusUpdateCustomerEmail')) {
+    function sendOrderStatusUpdateCustomerEmail($connection, $orderId, $statusCode, array $context = []): bool
+    {
+        $orderIdInt = (int)$orderId;
+        if (!$connection || $orderIdInt <= 0) {
+            return false;
+        }
+
+        $tblPrefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
+        $statusMeta = iswResolveOrderStatusMeta($statusCode, $context);
+        if (empty($statusMeta['send_customer'])) {
+            return false;
+        }
+
+        $deliveryDate     = trim((string)($context['delivery_date'] ?? ''));
+        $deliverySlot     = trim((string)($context['delivery_slot'] ?? ''));
+        $deliveryPhotoUrl = trim((string)($context['delivery_photo'] ?? ''));
+
+        $fingerprint = md5(implode('|', [
+            (string)$statusMeta['key'],
+            $statusMeta['label'],
+            $deliveryDate,
+            $deliverySlot,
+            $deliveryPhotoUrl,
+        ]));
+
+        // Prevent identical consecutive status email (e.g. double click or legacy confirm.php fallthrough)
+        if (empty($context['force'])) {
+            $lastRes = @mysqli_query(
+                $connection,
+                "SELECT order_meta_id, order_meta_value
+                 FROM {$tblPrefix}order_meta
+                 WHERE order_relation_id = {$orderIdInt}
+                   AND order_meta_key = 'last_customer_status_email'
+                 LIMIT 1"
+            );
+            if ($lastRes && mysqli_num_rows($lastRes) > 0) {
+                $lastRow = mysqli_fetch_assoc($lastRes);
+                if (trim((string)($lastRow['order_meta_value'] ?? '')) === $fingerprint) {
+                    return true;
+                }
+            }
+        }
+
+        $orderRow = iswFetchOrderEmailRow($connection, $orderIdInt);
+
+        $recipientEmail = '';
+        foreach ([$context['email'] ?? '', $orderRow['profile_email'] ?? '', $orderRow['user_email'] ?? ''] as $candEmail) {
+            $valid = iswExtractFirstValidEmail((string)$candEmail);
+            if ($valid !== '') {
+                $recipientEmail = $valid;
+                break;
+            }
+        }
+        if ($recipientEmail === '') {
+            return false;
+        }
+
+        $orderSiteId = !empty($orderRow['order_site_id'])
+            ? (int)$orderRow['order_site_id']
+            : (defined('SITE_ID') ? (int)SITE_ID : 0);
+        $ownerId = !empty($orderRow['site_owner_id']) ? (int)$orderRow['site_owner_id'] : 0;
+
+        $siteMeta = iswResolveOrderSiteMeta($connection, $orderSiteId, $ownerId);
+
+        $customerName = trim((string)($context['customer_name'] ?? ''));
+        if ($customerName === '') {
+            $customerName = trim((string)($orderRow['profile_display_name'] ?? ''));
+        }
+        if ($customerName === '') {
+            $customerName = trim(((string)($orderRow['profile_first_name'] ?? '')) . ' ' . ((string)($orderRow['profile_last_name'] ?? '')));
+        }
+
+        $siteName = trim((string)($context['site_name'] ?? ''));
+        if ($siteName === '' && !empty($orderRow['site_name'])) {
+            $siteName = trim((string)$orderRow['site_name']);
+        }
+        if ($siteName === '') {
+            $siteName = $siteMeta['site_name'];
+        }
+
+        $siteDomain = trim((string)($context['site_domain'] ?? ''));
+        if ($siteDomain === '' && !empty($orderRow['site_domain'])) {
+            $siteDomain = trim((string)$orderRow['site_domain']);
+        }
+        if ($siteDomain === '' && !empty($orderRow['site_url'])) {
+            $siteDomain = trim((string)$orderRow['site_url']);
+        }
+        if ($siteDomain === '') {
+            $siteDomain = $siteMeta['site_domain'];
+        }
+
+        $companyWhatsapp = trim((string)($context['company_whatsapp'] ?? ''));
+        if ($companyWhatsapp === '') {
+            $companyWhatsapp = $siteMeta['company_whatsapp'];
+        }
+
+        $templateFile = defined('EMAIL_TEMPLATE')
+            ? (EMAIL_TEMPLATE . 'order-status-update-customer.php')
+            : (dirname(__DIR__) . '/resource/email/order-status-update-customer.php');
+
+        if (!file_exists($templateFile)) {
+            error_log('Order status update email template missing: ' . $templateFile);
+            return false;
+        }
+
+        $order_id             = $orderIdInt;
+        $email                = $recipientEmail;
+        $profile_email        = $recipientEmail;
+        $profile_first_name   = (string)($orderRow['profile_first_name'] ?? '');
+        $profile_last_name    = (string)($orderRow['profile_last_name'] ?? '');
+        $profile_display_name = $customerName;
+        $statusLabel          = $statusMeta['label'];
+        $statusMessage        = $statusMeta['message'];
+        $statusBadgeBg        = $statusMeta['bg'];
+        $statusBadgeColor     = $statusMeta['color'];
+        $statusBadgeBorder    = $statusMeta['border'];
+        $suppressAutoSend     = false;
+        $emailIsNotDelivered  = null;
+
+        ob_start();
+        include $templateFile;
+        $capturedOutput = ob_get_clean();
+        if (!empty($capturedOutput)) {
+            error_log('Unexpected output during order status update email send: ' . trim($capturedOutput));
+        }
+
+        if (!empty($emailIsNotDelivered)) {
+            error_log("Order status update email failed for order #{$orderIdInt} ({$statusLabel}): {$emailIsNotDelivered}");
+            return false;
+        }
+
+        $fpEsc = mysqli_real_escape_string($connection, $fingerprint);
+        $siteIdForMeta = $orderSiteId > 0 ? $orderSiteId : (defined('SITE_ID') ? (int)SITE_ID : 0);
+        $existingMeta = @mysqli_query(
+            $connection,
+            "SELECT order_meta_id FROM {$tblPrefix}order_meta WHERE order_relation_id = {$orderIdInt} AND order_meta_key = 'last_customer_status_email' LIMIT 1"
+        );
+        if ($existingMeta && mysqli_num_rows($existingMeta) > 0) {
+            @mysqli_query(
+                $connection,
+                "UPDATE {$tblPrefix}order_meta SET order_meta_value = '{$fpEsc}' WHERE order_relation_id = {$orderIdInt} AND order_meta_key = 'last_customer_status_email'"
+            );
+        } else {
+            $ins = "INSERT INTO {$tblPrefix}order_meta (order_relation_id, order_site_id, order_meta_key, order_meta_value, order_meta_status)
+                    VALUES ({$orderIdInt}, {$siteIdForMeta}, 'last_customer_status_email', '{$fpEsc}', 1)";
+            if (!@mysqli_query($connection, $ins)) {
+                @mysqli_query(
+                    $connection,
+                    "INSERT INTO {$tblPrefix}order_meta (order_relation_id, order_meta_key, order_meta_value, order_meta_status)
+                     VALUES ({$orderIdInt}, 'last_customer_status_email', '{$fpEsc}', 1)"
+                );
+            }
+        }
+
+        return true;
+    }
+}
