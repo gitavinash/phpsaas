@@ -80,6 +80,12 @@ if ($checkTransaction = mysqli_query($connection, $validTransactionCheckQuery)) 
 
                     mysqli_query($connection, "COMMIT");
 
+                    $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 2) . '/modules/') . 'orderEmail.php';
+                    if (file_exists($orderEmailHelper)) {
+                        require_once $orderEmailHelper;
+                        sendNewOrderEmails($connection, $order_id);
+                    }
+
                     $urlToRedirect = (($order_product_type == 'corporate_subscription') ? '/corporate-subscription-status/' : '/thank-you/');
 
                     header("Location: {$urlToRedirect}?id={$id}&redirectUrl={$redirectTo}", TRUE, 301);
@@ -106,6 +112,12 @@ if ($checkTransaction = mysqli_query($connection, $validTransactionCheckQuery)) 
                 if ($updateOrderStatus && $updateCartStatus) {
 
                     mysqli_query($connection, "COMMIT");
+
+                    $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 2) . '/modules/') . 'orderEmail.php';
+                    if (file_exists($orderEmailHelper)) {
+                        require_once $orderEmailHelper;
+                        sendNewOrderEmails($connection, $order_id);
+                    }
 
                     $urlToRedirect = (($order_product_type == 'corporate_subscription') ? '/corporate-subscription-status/' : '/thank-you/');
 
@@ -213,6 +225,15 @@ if ($checkTransaction = mysqli_query($connection, $validTransactionCheckQuery)) 
                     }
 
                     mysqli_query($connection, "COMMIT");
+
+                    $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 2) . '/modules/') . 'orderEmail.php';
+                    if (file_exists($orderEmailHelper)) {
+                        require_once $orderEmailHelper;
+                        sendNewOrderEmails($connection, $order_id, [
+                            'email'         => $profile_email ?? '',
+                            'customer_name' => $profile_display_name ?? trim(((string)($profile_first_name ?? '')) . ' ' . ((string)($profile_last_name ?? ''))),
+                        ]);
+                    }
 
                     $urlToRedirect = (($order_product_type == 'corporate_subscription') ? '/corporate-subscription-status/' : '/thank-you/');
 

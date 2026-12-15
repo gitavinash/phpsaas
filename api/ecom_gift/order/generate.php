@@ -60,7 +60,13 @@ function generate($connection, $data)
                                 $status = 200;
                                 $msg = 'Redirect to payment mode';
                                 $transaction_id = base64_encode(mysqli_insert_id($connection));
-                                if ($paymentMode == 'cash') {
+                                if ($paymentMode == 'cash' || $paymentMode == 'cashOnDelivery') {
+
+                                    $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 3) . '/lib/modules/') . 'orderEmail.php';
+                                    if (file_exists($orderEmailHelper)) {
+                                        require_once $orderEmailHelper;
+                                        sendNewOrderEmails($connection, $order);
+                                    }
 
                                     $url = '/thank-you/?id=' . $transaction_id;
                                 } else {

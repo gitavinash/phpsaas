@@ -68,6 +68,10 @@ if (isset($id)) {
 
                 <?php
                 } else {
+                    if (defined('MODULES') && file_exists(MODULES . 'orderEmail.php')) {
+                        require_once MODULES . 'orderEmail.php';
+                        sendNewOrderEmails($connection, $order_id);
+                    }
                 ?>
 
                     <section class="bg-[#FAF7F5] py-10 sm:py-16 md:py-24 px-4">

@@ -112,6 +112,10 @@ if (isset($id)) {
 
 
                 } else {
+                    if (defined('MODULES') && file_exists(MODULES . 'orderEmail.php')) {
+                        require_once MODULES . 'orderEmail.php';
+                        sendNewOrderEmails($connection, $order_id);
+                    }
 
                 ?>
 

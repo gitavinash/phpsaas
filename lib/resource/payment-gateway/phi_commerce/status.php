@@ -100,6 +100,11 @@ if (isset($response['responseCode'])) {
             }
 
             if ($transactionStatus == 1) {
+                $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 3) . '/modules/') . 'orderEmail.php';
+                if (file_exists($orderEmailHelper)) {
+                    require_once $orderEmailHelper;
+                    sendNewOrderEmails($connection, $orderId);
+                }
                 header("Location: /thank-you/?txn_id={$txn_id}", TRUE, 301);
             } else {
                 header("Location: /error/?txn_id={$txn_id}", TRUE, 301);

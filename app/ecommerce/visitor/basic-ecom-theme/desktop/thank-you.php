@@ -68,11 +68,18 @@
                         
                         /** Send SMS */
 
-                        require_once APP_SMS_TEMPLATE.'order/cod.php';
+                        if (file_exists(APP_SMS_TEMPLATE.'order/cod.php')) {
+                            require_once APP_SMS_TEMPLATE.'order/cod.php';
+                        }
 
                         /** Send Email */
                         
-                        require_once APP_EMAIL_TEMPLATE.'order/cod.php';
+                        if (defined('MODULES') && file_exists(MODULES . 'orderEmail.php')) {
+                            require_once MODULES . 'orderEmail.php';
+                            sendNewOrderEmails($connection, $order_id);
+                        } elseif (file_exists(APP_EMAIL_TEMPLATE.'order/cod.php')) {
+                            require_once APP_EMAIL_TEMPLATE.'order/cod.php';
+                        }
                         
                         ?>
                     

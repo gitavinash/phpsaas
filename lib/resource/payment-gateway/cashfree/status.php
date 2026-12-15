@@ -76,6 +76,11 @@ if (isset($orderId)) {
                     mysqli_query($connection, "COMMIT");
                     $orderIdEncoded = base64_encode($dbOrderId);
                     if ($transactionStatus == 1) {
+                        $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 3) . '/modules/') . 'orderEmail.php';
+                        if (file_exists($orderEmailHelper)) {
+                            require_once $orderEmailHelper;
+                            sendNewOrderEmails($connection, $dbOrderId);
+                        }
                         header("Location: /thank-you/?order_id={$orderIdEncoded}&app={$siteApp}&orderType={$orderType}", TRUE, 301);
                     } else {
                         header("Location: /payment-failed/?order_id={$orderIdEncoded}&app={$siteApp}&orderType={$orderType}", TRUE, 301);

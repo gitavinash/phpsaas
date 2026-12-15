@@ -85,13 +85,24 @@ function generate($connection, $data)
                                     $msg = 'Redirect to payment mode';
                                     $transaction_id = base64_encode(mysqli_insert_id($connection));
 
-                                    if ($paymentMode == 'cashOnDelivery') {
+                                    if ($paymentMode == 'cashOnDelivery' || $paymentMode == 'cash') {
 
                                         /** Send SMS */
-                                        require_once APP_SMS_TEMPLATE . 'order/cod.php';
+                                        if (file_exists(APP_SMS_TEMPLATE . 'order/cod.php')) {
+                                            require_once APP_SMS_TEMPLATE . 'order/cod.php';
+                                        }
 
                                         /** Send Email */
-                                        require_once APP_EMAIL_TEMPLATE . 'order/cod.php';
+                                        $orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 3) . '/lib/modules/') . 'orderEmail.php';
+                                        if (file_exists($orderEmailHelper)) {
+                                            require_once $orderEmailHelper;
+                                            sendNewOrderEmails($connection, $order, [
+                                                'email'         => $profile_email ?? '',
+                                                'customer_name' => $profile_first_name ?? '',
+                                            ]);
+                                        } elseif (file_exists(APP_EMAIL_TEMPLATE . 'order/cod.php')) {
+                                            require_once APP_EMAIL_TEMPLATE . 'order/cod.php';
+                                        }
 
                                         $url = '/thank-you/?id=' . $transaction_id;
                                     } else {

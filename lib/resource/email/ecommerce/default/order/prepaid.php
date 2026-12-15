@@ -1,22 +1,15 @@
 <?php
 
-	include_once 'header.php';
-
-	$subject="Your Order OD{$order_id} is confirmed | ".SITE_NAME;
-
-	$email_body = "
-		
-		<table style='font-weight: normal;border-collapse: collapse;border: 0;margin: 0;padding: 0;font-family: Arial, sans-serif; width: 100%' >
-			<tr>
-				<td style='text-align: center'>
-					<p style='float:left; width: 100%; text-align: justify; font-size: 14px; line-height: 26px'>Hi {$profile_first_name}</p>
-					<p style='float:left; width: 100%; text-align: justify; font-size: 14px; line-height: 26px'>Thanks for shopping with ".SITE_NAME.". Your order number OD{$order_id} has been successful received.</p>
-					<p style='float:left; width: 100%; text-align: justify; font-size: 14px; line-height: 26px'></p>
-				</td>
-			</tr>
-    
-	";
-
-	include_once 'footer.php';
-
-?>
+$orderEmailHelper = (defined('MODULES') ? MODULES : dirname(__DIR__, 4) . '/modules/') . 'orderEmail.php';
+if (isset($connection) && !empty($order_id) && file_exists($orderEmailHelper)) {
+    require_once $orderEmailHelper;
+    sendNewOrderCustomerEmail($connection, (int)$order_id, [
+        'email'         => $email ?? ($profile_email ?? ''),
+        'customer_name' => $profile_display_name ?? trim(((string)($profile_first_name ?? '')) . ' ' . ((string)($profile_last_name ?? ''))),
+    ]);
+} else {
+    $sharedTemplate = (defined('EMAIL_TEMPLATE') ? EMAIL_TEMPLATE : dirname(__DIR__, 3) . '/') . 'new-order-customer.php';
+    if (file_exists($sharedTemplate)) {
+        include $sharedTemplate;
+    }
+}

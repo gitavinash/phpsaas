@@ -35,6 +35,10 @@ if ($targetOrderId !== '') {
                 $updCart = mysqli_query($connection, "UPDATE " . TABLE_PREFIX . "cart SET cart_status=1 WHERE cart_session_id='" . SESSION_ID . "' AND cart_site_id=" . SITE_ID);
                 if ($updCart) {
                     mysqli_query($connection, "COMMIT");
+                    if (defined('MODULES') && file_exists(MODULES . 'orderEmail.php')) {
+                        require_once MODULES . 'orderEmail.php';
+                        sendNewOrderEmails($connection, $resolvedOrderId);
+                    }
                 } else {
                     mysqli_query($connection, "ROLLBACK");
                     $orderError = true;
