@@ -78,6 +78,7 @@ if (isset($daterange)) {
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>coupons.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>subscribers.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>media-upload.css?v=<?php echo time(); ?>">
+    <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>landing_page_builder.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>read-notifications.css?v=<?php echo time(); ?>">
     <?php if ((int) date('n') === 12) { ?>
         <link rel="stylesheet" type="text/css" href="<?php echo ADMIN_STYLESHEET ?>year-recap.css?v=<?php echo time(); ?>">

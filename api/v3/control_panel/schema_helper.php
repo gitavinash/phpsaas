@@ -109,6 +109,37 @@ if (!function_exists('ensureControlPanelTables')) {
             // 8. Verify and auto-create missing columns in isw_app
             $ensureColumn("{$tblPrefix}app", "app_deletable", "tinyint(1) NOT NULL DEFAULT 0 AFTER `app_visiblity`");
 
+            // 9. Seed Standalone AI Landing Page Builder App & Default Theme if missing
+            try {
+                $chkApp = @mysqli_query($connection, "SELECT app_id FROM `{$tblPrefix}app` WHERE app_path = 'landing_page' LIMIT 1");
+                $lpAppId = 0;
+                if ($chkApp && mysqli_num_rows($chkApp) > 0) {
+                    $ar = mysqli_fetch_assoc($chkApp);
+                    $lpAppId = (int) ($ar['app_id'] ?? 0);
+                } else {
+                    $insApp = @mysqli_query(
+                        $connection,
+                        "INSERT INTO `{$tblPrefix}app` (app_title, app_description, app_image, app_path, app_primary_color, app_secondary_color, app_status, app_visiblity)
+                         VALUES ('AI Landing Page Builder', 'Standalone white-label AI landing page generator with reusable themes, live hosting, and HTML/ZIP export.', '', 'landing_page', '#4f46e5', '#7c3aed', 1, 1)"
+                    );
+                    if ($insApp) {
+                        $lpAppId = (int) mysqli_insert_id($connection);
+                    }
+                }
+                if ($lpAppId > 0) {
+                    $chkTheme = @mysqli_query($connection, "SELECT theme_id FROM `{$tblPrefix}theme` WHERE theme_app_id = {$lpAppId} AND theme_path = 'default' LIMIT 1");
+                    if ($chkTheme && mysqli_num_rows($chkTheme) === 0) {
+                        @mysqli_query(
+                            $connection,
+                            "INSERT INTO `{$tblPrefix}theme` (theme_app_id, theme_title, theme_path, theme_description, theme_image, theme_version, theme_status)
+                             VALUES ({$lpAppId}, 'Default Landing Portal', 'default', 'Clean white-label public portal & published landing page router.', '', '1.0', 1)"
+                        );
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Ignore if app/theme tables are not present in this environment
+            }
+
         } catch (\Throwable $e) {
             // Silently ignore if DB user lacks CREATE or ALTER TABLE privileges
         }

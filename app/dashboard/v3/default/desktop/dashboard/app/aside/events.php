@@ -218,6 +218,12 @@ $waAsideFile = __DIR__ . '/whatsapp_section.php';
 if (file_exists($waAsideFile)) {
     require_once $waAsideFile;
 }
+
+// Universal Landing Pages Parent Section (outside System & Settings)
+$lpAsideFile = __DIR__ . '/landing_page_section.php';
+if (file_exists($lpAsideFile)) {
+    require_once $lpAsideFile;
+}
 ?>
 
 <?php if ($isAdmin || $userRole === 'digital_marketing') { ?>

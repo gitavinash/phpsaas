@@ -4927,6 +4927,20 @@ $(document).ready(function (e) {
       }
     }
 
+    // 6c. AI Landing Page Builder Plugin Module
+    const $lpbApp = $("#pluginLandingPageBuilderApp");
+    if ($lpbApp.length > 0) {
+      if (window.V3LandingPageBuilder && typeof window.V3LandingPageBuilder.init === "function") {
+        window.V3LandingPageBuilder.init();
+      } else {
+        ensureScriptLoaded(ADMIN_JS + "landing_page_builder.js?v=" + Date.now(), function () {
+          if (window.V3LandingPageBuilder && typeof window.V3LandingPageBuilder.init === "function") {
+            window.V3LandingPageBuilder.init();
+          }
+        });
+      }
+    }
+
     // 7. Digital Marketing Dashboard Module
     const $mktDashboard = $("#digitalMarketingDashboardApp");
     if ($mktDashboard.length > 0) {

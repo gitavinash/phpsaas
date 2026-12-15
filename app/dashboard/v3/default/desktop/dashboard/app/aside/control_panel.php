@@ -134,6 +134,13 @@ if (isset($connection) && $connection && $siteId > 0) {
     <a href="/dashboard/whatsapp/templates/"><i class="fi fi-rr-bell-ring"></i> Reminders &amp; Templates</a>
 </li>
 
+<?php
+$lpAsideFile = __DIR__ . '/landing_page_section.php';
+if (file_exists($lpAsideFile)) {
+    require_once $lpAsideFile;
+}
+?>
+
 <!-- System Configuration -->
 <?php if ($isAdmin || $isSupport) { ?>
 <li class="header-section-name">

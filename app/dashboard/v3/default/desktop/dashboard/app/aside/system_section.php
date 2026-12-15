@@ -19,6 +19,12 @@ if (file_exists($waAsideSectionFile) && !defined('ISW_WA_ASIDE_LOADED')) {
     require_once $waAsideSectionFile;
 }
 
+// Render Landing Pages standalone parent section above System & Settings if not yet loaded
+$lpAsideSectionFile = __DIR__ . '/landing_page_section.php';
+if (file_exists($lpAsideSectionFile) && !defined('ISW_LP_ASIDE_LOADED')) {
+    require_once $lpAsideSectionFile;
+}
+
 $sysRoleRaw = isset($site_access_type)
     ? (string) $site_access_type
     : (defined('USER_TYPE') ? (string) USER_TYPE : 'visitor');
@@ -132,8 +138,8 @@ $activePluginDefs = [
     ['slug' => 'facebook',         'label' => 'Facebook Ads',    'href' => '/dashboard/integration/facebook/',         'icon' => 'fi fi-rr-bullseye-arrow',      'active' => $isFbActive],
     ['slug' => 'google_ads',       'label' => 'Google Ads',      'href' => '/dashboard/integration/google_ads/',       'icon' => 'fi fi-rr-search-alt',          'active' => $isGAdsActive],
     ['slug' => 'web_forms',        'label' => 'Web Forms',       'href' => '/dashboard/integration/web_forms/',        'icon' => 'fi fi-rr-browser',             'active' => $isWfActive],
-    ['slug' => 'social_video_hub', 'label' => 'Social Video Hub','href' => '/dashboard/integration/social_video_hub/', 'icon' => 'fi fi-rr-play-alt',            'active' => $isSvhActive],
-    ['slug' => 'whatsapp_web',     'label' => 'WhatsApp Web',    'href' => '/dashboard/integration/whatsapp_web/',     'icon' => 'fi fi-rr-comment-alt-middle',  'active' => $isWaWebActive],
+    ['slug' => 'social_video_hub', 'label' => 'Social Video Hub', 'href' => '/dashboard/integration/social_video_hub/', 'icon' => 'fi fi-rr-play-alt',            'active' => $isSvhActive],
+    ['slug' => 'whatsapp_web',     'label' => 'WhatsApp Web',     'href' => '/dashboard/integration/whatsapp_web/',     'icon' => 'fi fi-rr-comment-alt-middle',  'active' => $isWaWebActive],
     ['slug' => 'smtp',             'label' => 'SMTP Email',      'href' => '/dashboard/integration/smtp/',             'icon' => 'fi fi-rr-envelope',            'active' => $isSmtpActive],
     ['slug' => 'workflows',        'label' => 'Workflows',       'href' => '/dashboard/integration/workflows/',        'icon' => 'fi fi-rr-code-branch',         'active' => $isWorkflowsActive],
     ['slug' => 'webhooks',         'label' => 'Webhooks',        'href' => '/dashboard/integration/webhooks/',         'icon' => 'fi fi-rr-plug-connection',     'active' => $isWhActive],

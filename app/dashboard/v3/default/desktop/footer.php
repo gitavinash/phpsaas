@@ -155,6 +155,7 @@
 				<script src="<?php echo ADMIN_JS ?>media-upload.js?v=<?php echo time(); ?>"></script>
 				<script src="<?php echo ADMIN_JS ?>blog.js?v=<?php echo time(); ?>"></script>
 				<script src="<?php echo ADMIN_JS ?>pages.js?v=<?php echo time(); ?>"></script>
+				<script src="<?php echo ADMIN_JS ?>landing_page_builder.js?v=<?php echo time(); ?>"></script>
 				<script src="<?php echo ADMIN_JS ?>read-notifications.js?v=<?php echo time(); ?>"></script>
 				<?php if ((int) date('n') === 12) { ?>
 					<script src="<?php echo ADMIN_JS ?>year-recap.js?v=<?php echo time(); ?>"></script>

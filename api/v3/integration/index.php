@@ -126,6 +126,16 @@ if ($method === 'GET') {
         $svhCount = (int)($svhRow['cnt'] ?? 0);
     }
 
+    // Check AI Landing Page Builder pages count
+    $lpCount = 0;
+    $lpTblChk = @mysqli_query($connection, "SHOW TABLES LIKE '" . TABLE_PREFIX . "landing_page'");
+    if ($lpTblChk && mysqli_num_rows($lpTblChk) > 0) {
+        $lpRes = @mysqli_query($connection, "SELECT COUNT(*) as cnt FROM " . TABLE_PREFIX . "landing_page WHERE lp_site_id = {$siteId}");
+        if ($lpRes && ($lpRow = mysqli_fetch_assoc($lpRes))) {
+            $lpCount = (int)($lpRow['cnt'] ?? 0);
+        }
+    }
+
     // Check API/Credential configuration map per plugin
     $pgConfiguredMap = [
         'razorpay'     => !empty($configMap['razorpay_key_id']),
@@ -155,8 +165,9 @@ if ($method === 'GET') {
         'upi'              => '/app/dashboard/v3/default/desktop/assets/images/integration/upi.svg',
         'webhooks'         => '/app/dashboard/v3/default/desktop/assets/images/integration/webhooks.svg',
         'chatgpt'          => '/app/dashboard/v3/default/desktop/assets/images/integration/chatgpt.svg',
-        'social_video_hub' => '',
-        'workflows'        => '',
+        'social_video_hub'     => '',
+        'landing_page_builder' => '',
+        'workflows'            => '',
     ];
 
     $plugins = [
@@ -239,6 +250,26 @@ if ($method === 'GET') {
                 'Vertical video reels showcase',
                 'Direct catalog tagging per video',
                 'Publish / Draft workflow with category filtering'
+            ]
+        ],
+        [
+            'id'            => 'landing_page_builder',
+            'slug'          => 'landing_page_builder',
+            'title'         => 'AI Landing Page Builder',
+            'category'      => 'content',
+            'category_name' => 'Content & Media',
+            'description'   => 'Generate responsive landing pages with AI, save reusable themes & outputs, embed CRM web forms, publish live, or export HTML/ZIP.',
+            'icon'          => 'landing_page_builder',
+            'config_url'    => '/dashboard/integration/landing_page_builder/',
+            'toggle_key'    => 'enable_landing_page_builder',
+            'is_active'     => ($configMap['enable_landing_page_builder'] ?? '1') === '1',
+            'status_label'  => $lpCount > 0 ? "Active ({$lpCount} Pages)" : (($configMap['enable_landing_page_builder'] ?? '1') === '1' ? 'Active' : 'Available'),
+            'is_connected'  => $lpCount > 0 || ($configMap['enable_landing_page_builder'] ?? '1') === '1',
+            'is_configured' => $lpCount > 0,
+            'features'      => [
+                'AI-powered landing page generation & iterative refine',
+                'Reusable theme presets + custom saved themes',
+                '1-click HTML / ZIP download & live /lp/ publishing'
             ]
         ],
         // Messaging
@@ -576,8 +607,9 @@ if ($method === 'POST' || $method === 'PUT') {
             'whatsapp_web'        => 'enable_whatsapp_web_api',
             'google_ads'          => 'enable_google_ads',
             'web_forms'           => 'enable_web_forms',
-            'social_video_hub'    => 'enable_social_video_hub',
-            'smtp'                => 'enable_smtp_email',
+            'social_video_hub'     => 'enable_social_video_hub',
+            'landing_page_builder' => 'enable_landing_page_builder',
+            'smtp'                 => 'enable_smtp_email',
             'upi'                 => 'enable_upi',
             'webhooks'            => 'enable_webhooks',
             'workflows'           => 'enable_workflows',

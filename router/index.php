@@ -348,6 +348,12 @@ switch ($urlStructure[0]) {
 		require_once 'web-form.php';
 		break;
 
+	/** For Public AI Landing Page view */
+
+	case 'lp':
+		require_once 'landing-page.php';
+		break;
+
 	/** For Public Shareable Year Recap ("Web Story") view */
 
 	case 'story':

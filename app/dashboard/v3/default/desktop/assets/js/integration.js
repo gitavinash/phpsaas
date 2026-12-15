@@ -56,6 +56,7 @@
         google_ads: "brand-google",
         web_forms: "brand-web-forms",
         social_video_hub: "brand-web-forms",
+        landing_page_builder: "brand-chatgpt",
         whatsapp_web: "brand-whatsapp",
         smtp: "brand-smtp",
         razorpay: "brand-razorpay",
@@ -83,6 +84,9 @@
       }
       if (slug === "social_video_hub") {
         return '<i class="fi fi-rr-play-alt"></i>';
+      }
+      if (slug === "landing_page_builder") {
+        return '<i class="fi fi-rr-magic-wand"></i>';
       }
       if (slug === "workflows") {
         return '<i class="fi fi-rr-workflow"></i>';

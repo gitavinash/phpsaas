@@ -37,6 +37,15 @@ if (file_exists($checkPhysicalFile)) {
 					require_once $link_status . '.php';
 				}
 			} else {
+				if (defined('SITE_APP') && strtolower((string) SITE_APP) === 'landing_page' && !empty($urlStructure[0])) {
+					$tblPrefix = defined('TABLE_PREFIX') ? (string) TABLE_PREFIX : 'isw_';
+					$escLpSlug = mysqli_real_escape_string($connection, trim((string) $urlStructure[0]));
+					$chkLp = @mysqli_query($connection, "SELECT lp_id FROM `{$tblPrefix}landing_page` WHERE lp_site_id = " . (int) SITE_ID . " AND lp_slug = '{$escLpSlug}' AND lp_status = 'published' LIMIT 1");
+					if ($chkLp && mysqli_num_rows($chkLp) > 0) {
+						require_once ROUTER . 'landing-page.php';
+						exit();
+					}
+				}
 				require_once 'pagination.php';
 			}
 		}

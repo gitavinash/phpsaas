@@ -351,6 +351,12 @@ $waAsideSectionFile = __DIR__ . '/whatsapp_section.php';
 if (file_exists($waAsideSectionFile)) {
     require_once $waAsideSectionFile;
 }
+
+// 8. LANDING PAGES (Displayed above System & Settings section)
+$lpAsideSectionFile = __DIR__ . '/landing_page_section.php';
+if (file_exists($lpAsideSectionFile)) {
+    require_once $lpAsideSectionFile;
+}
 ?>
 
 <!-- 9. SYSTEM & SETTINGS (Always at end of menus) -->
