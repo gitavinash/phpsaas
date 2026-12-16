@@ -5,7 +5,7 @@
  */
 ?>
 <!-- Overview Highlights Strip -->
-<div class="tools-overview-pillars" aria-label="Toolkit highlights">
+<!-- <div class="tools-overview-pillars" aria-label="Toolkit highlights">
     <div class="pillar-chip">
         <i class="fas fa-bolt" aria-hidden="true"></i>
         <span>8 Free Tools · Instant Use</span>
@@ -22,7 +22,7 @@
         <i class="fas fa-link" aria-hidden="true"></i>
         <span>Built-In Smart Short Links</span>
     </div>
-</div>
+</div> -->
 
 <!-- Tools Overview Directory -->
 <section class="tools-directory-section" aria-label="Free Business Tools Overview">
