@@ -143,6 +143,14 @@ if ($isTools404) {
                     require __DIR__ . '/includes/tools-utm-workspace.php';
                 } elseif ($activeToolKey === 'google-review-card') {
                     require __DIR__ . '/includes/tools-review-workspace.php';
+                } elseif ($activeToolKey === 'email-signature-generator') {
+                    require __DIR__ . '/includes/tools-email-signature-workspace.php';
+                } elseif ($activeToolKey === 'roas-cpl-calculator') {
+                    require __DIR__ . '/includes/tools-roas-calculator-workspace.php';
+                } elseif ($activeToolKey === 'whatsapp-template-formatter') {
+                    require __DIR__ . '/includes/tools-whatsapp-formatter-workspace.php';
+                } elseif ($activeToolKey === 'whatsapp-link-generator') {
+                    require __DIR__ . '/includes/tools-whatsapp-link-workspace.php';
                 } else {
                     require __DIR__ . '/includes/tools-hub-directory.php';
                 }
@@ -242,6 +250,10 @@ if ($isTools404) {
                     <a href="/tools/qr-code-generator/">QR Code Generator</a>
                     <a href="/tools/utm-builder/">UTM Campaign Builder</a>
                     <a href="/tools/google-review-card/">Google Review Card</a>
+                    <a href="/tools/email-signature-generator/">Email Signature Builder</a>
+                    <a href="/tools/roas-cpl-calculator/">ROAS &amp; CPL Calculator</a>
+                    <a href="/tools/whatsapp-template-formatter/">WhatsApp Formatter</a>
+                    <a href="/tools/whatsapp-link-generator/">WhatsApp Link Generator</a>
                 </div>
 
                 <div class="footer-links">
@@ -295,6 +307,9 @@ if ($isTools404) {
     <?php elseif ($activeToolKey === 'utm-builder' || $activeToolKey === 'google-review-card'): ?>
         <script
             src="<?php echo USER_JS ?>tools-growth.js?v=<?php echo filemtime(__DIR__ . '/assets/js/tools-growth.js'); ?>"></script>
+    <?php elseif (in_array($activeToolKey, ['email-signature-generator', 'roas-cpl-calculator', 'whatsapp-template-formatter', 'whatsapp-link-generator'], true)): ?>
+        <script
+            src="<?php echo USER_JS ?>tools-suite.js?v=<?php echo filemtime(__DIR__ . '/assets/js/tools-suite.js'); ?>"></script>
     <?php endif; ?>
 </body>
 

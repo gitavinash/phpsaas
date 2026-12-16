@@ -8,6 +8,10 @@
         ['path' => '/tools/qr-code-generator/', 'priority' => '0.9'],
         ['path' => '/tools/utm-builder/', 'priority' => '0.9'],
         ['path' => '/tools/google-review-card/', 'priority' => '0.9'],
+        ['path' => '/tools/email-signature-generator/', 'priority' => '0.9'],
+        ['path' => '/tools/roas-cpl-calculator/', 'priority' => '0.9'],
+        ['path' => '/tools/whatsapp-template-formatter/', 'priority' => '0.9'],
+        ['path' => '/tools/whatsapp-link-generator/', 'priority' => '0.9'],
     ];
 
     $todayDate = date('Y-m-d');

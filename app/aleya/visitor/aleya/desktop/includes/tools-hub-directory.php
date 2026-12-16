@@ -1,14 +1,14 @@
 <?php
 /**
  * Tools Overview Page (/tools/)
- * Showcases toolkit benefits, all dedicated SEO tool pages, and how the tools work together.
+ * Showcases toolkit benefits, all 7 live dedicated SEO tool pages, and connected workflow.
  */
 ?>
 <!-- Overview Highlights Strip -->
 <div class="tools-overview-pillars" aria-label="Toolkit highlights">
     <div class="pillar-chip">
         <i class="fas fa-bolt" aria-hidden="true"></i>
-        <span>100% Free &amp; Instant</span>
+        <span>7 Free Tools · Instant Use</span>
     </div>
     <div class="pillar-chip">
         <i class="fas fa-user-check" aria-hidden="true"></i>
@@ -55,27 +55,6 @@
                 </a>
             </article>
         <?php endforeach; ?>
-
-        <article class="panel-card tool-directory-card upcoming-card">
-            <div class="tool-dir-head">
-                <div class="tool-dir-icon muted" aria-hidden="true">
-                    <i class="fas fa-wand-magic-sparkles"></i>
-                </div>
-                <span class="tool-hub-badge muted">Coming Soon</span>
-            </div>
-            <h2>More Growth Tools</h2>
-            <p class="tool-dir-desc">
-                We are building additional free utilities for travel agencies and local businesses, including a Branded Email Signature Generator and Marketing ROI Calculator.
-            </p>
-            <ul class="tool-dir-features">
-                <li><i class="fas fa-clock" aria-hidden="true"></i><span>HTML Email Signature Builder</span></li>
-                <li><i class="fas fa-clock" aria-hidden="true"></i><span>Campaign ROAS &amp; CPL Calculator</span></li>
-                <li><i class="fas fa-clock" aria-hidden="true"></i><span>WhatsApp Broadcast Template Formatter</span></li>
-            </ul>
-            <a href="/onboarding/" class="nav-btn ghost tool-dir-cta">
-                <span>Explore Full Aleya CRM</span>
-            </a>
-        </article>
     </div>
 </section>
 
@@ -83,18 +62,18 @@
 <section class="tools-seo-section" aria-label="How Aleya Tools Work Together">
     <div class="tools-seo-header">
         <h2>How These Free Tools Power Your Growth Funnel</h2>
-        <p>Use them individually or connect them together to track offline scans and convert happy customers into 5-star reviews.</p>
+        <p>Use them individually or connect them together to capture leads, measure ad spend, and convert happy customers into 5-star reviews.</p>
     </div>
     <div class="tools-workflow-grid">
         <article class="panel-card tools-howto-card">
             <span class="qr-step-num">1</span>
-            <h3>Tag Every Marketing Link</h3>
-            <p>Start in the <a href="/tools/utm-builder/">UTM Campaign Builder</a> to attach clean source, medium, and campaign tags for GA4 attribution.</p>
+            <h3>Launch &amp; Track Campaigns</h3>
+            <p>Tag links in the <a href="/tools/utm-builder/">UTM Builder</a>, format broadcasts in the <a href="/tools/whatsapp-template-formatter/">WhatsApp Formatter</a>, and forecast ROI in the <a href="/tools/roas-cpl-calculator/">ROAS Calculator</a>.</p>
         </article>
         <article class="panel-card tools-howto-card">
             <span class="qr-step-num">2</span>
-            <h3>Turn Links into Branded QRs</h3>
-            <p>Send your tracked URL straight to the <a href="/tools/qr-code-generator/">QR Code Generator</a> with your logo for flyers, brochures, and packaging.</p>
+            <h3>Connect Every Touchpoint</h3>
+            <p>Turn URLs into branded QRs in the <a href="/tools/qr-code-generator/">QR Code Generator</a>, share one-tap <a href="/tools/whatsapp-link-generator/">WhatsApp Links</a>, and brand emails with <a href="/tools/email-signature-generator/">HTML Signatures</a>.</p>
         </article>
         <article class="panel-card tools-howto-card">
             <span class="qr-step-num">3</span>

@@ -1402,7 +1402,7 @@ a.tool-hub-card:hover {
 
 .tools-related-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -1442,11 +1442,337 @@ a.tool-hub-card:hover {
   font-weight: 700;
 }
 
+/* ---------- HTML Email Signature Builder ---------- */
+.sig-inbox-shell {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 14px;
+}
+
+.sig-inbox-topbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.sig-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.sig-dot.red {
+  background: #ef4444;
+}
+
+.sig-dot.yellow {
+  background: #f59e0b;
+}
+
+.sig-dot.green {
+  background: #10b981;
+}
+
+.sig-inbox-subject {
+  margin-left: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.sig-inbox-body {
+  padding: 16px;
+}
+
+.sig-dummy-greeting {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--border-light);
+}
+
+.sig-render-mount {
+  overflow-x: auto;
+}
+
+/* ---------- ROAS & CPL Calculator ---------- */
+.roas-health-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.roas-health-pill.profitable {
+  background: rgba(5, 150, 105, 0.12);
+  color: #059669;
+}
+
+.roas-health-pill.breakeven {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+
+.roas-health-pill.loss {
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+}
+
+.roas-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.roas-kpi-card {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+}
+
+.roas-kpi-card.highlight {
+  background: linear-gradient(135deg, rgba(0, 100, 122, 0.08) 0%, rgba(3, 136, 166, 0.04) 100%);
+  border-color: rgba(0, 100, 122, 0.25);
+}
+
+.roas-kpi-card span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.roas-kpi-card strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--text-primary);
+  margin: 2px 0;
+}
+
+.roas-kpi-card.highlight strong {
+  color: var(--primary);
+}
+
+.roas-kpi-card small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.roas-funnel-rows {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  margin-bottom: 14px;
+}
+
+.roas-metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border-subtle);
+  font-size: 0.84rem;
+}
+
+.roas-metric-row:last-child {
+  border-bottom: none;
+}
+
+.roas-metric-row span {
+  color: var(--text-secondary);
+}
+
+.roas-metric-row strong {
+  color: var(--text-primary);
+}
+
+/* ---------- WhatsApp Broadcast Formatter & Link Generator ---------- */
+.wa-toolbar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.wa-toolbar-head .qr-field-label {
+  margin-bottom: 0;
+}
+
+.wa-char-count {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.wa-char-count.over {
+  color: var(--danger);
+}
+
+.wa-format-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.wa-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.wa-tool-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.wa-tool-btn.accent {
+  background: var(--primary-soft);
+  border-color: rgba(0, 100, 122, 0.25);
+  color: var(--primary);
+}
+
+.wa-var-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.wa-compliance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.wa-check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.wa-check-item.ok i {
+  color: var(--success);
+}
+
+.wa-check-item.warn i {
+  color: var(--warning);
+}
+
+.wa-phone-backdrop {
+  background: #efeae2;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+  background-size: 14px 14px;
+  border-radius: var(--radius-md);
+  padding: 18px 14px;
+  margin-bottom: 14px;
+}
+
+.wa-bubble-card {
+  background: #ffffff;
+  border-radius: 12px 12px 12px 2px;
+  padding: 12px 14px 10px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+  max-width: 100%;
+  word-wrap: break-word;
+}
+
+.wa-bubble-card.outgoing {
+  background: #d9fdd3;
+  border-radius: 12px 12px 2px 12px;
+}
+
+.wa-bubble-header {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #111b21;
+  margin-bottom: 6px;
+}
+
+.wa-bubble-header.hidden,
+.wa-bubble-footer.hidden,
+.wa-bubble-cta.hidden {
+  display: none;
+}
+
+.wa-bubble-body {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #111b21;
+  white-space: pre-wrap;
+}
+
+.wa-bubble-body code {
+  background: rgba(15, 23, 42, 0.08);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 0.8rem;
+}
+
+.wa-var-chip {
+  background: rgba(0, 100, 122, 0.12);
+  color: #00647a;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.wa-bubble-footer {
+  font-size: 0.74rem;
+  color: #667781;
+  margin-top: 6px;
+}
+
+.wa-bubble-time {
+  text-align: right;
+  font-size: 0.68rem;
+  color: #667781;
+  margin-top: 4px;
+}
+
+.wa-bubble-cta {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e9edef;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #00a884;
+  font-weight: 600;
+  font-size: 0.84rem;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1024px) {
   .tools-hub-grid,
   .tools-howto-grid,
-  .tools-workflow-grid {
+  .tools-workflow-grid,
+  .tools-related-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1474,6 +1800,8 @@ a.tool-hub-card:hover {
   .tools-howto-grid,
   .tools-workflow-grid,
   .tools-related-grid,
+  .roas-kpi-grid,
+  .wa-var-inputs,
   .qr-two-col,
   .qr-three-col {
     grid-template-columns: minmax(0, 1fr);
