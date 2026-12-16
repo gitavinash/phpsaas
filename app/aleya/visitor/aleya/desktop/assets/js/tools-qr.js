@@ -85,7 +85,6 @@ document.addEventListener("DOMContentLoaded", function () {
   var el = {
     catBtns: document.querySelectorAll(".qr-cat-btn"),
     panes: document.querySelectorAll(".qr-input-pane"),
-    hubBtns: document.querySelectorAll("[data-hub-action]"),
     gmbModeBtns: document.querySelectorAll("[data-gmb-mode]"),
     gmbPanes: document.querySelectorAll("[data-gmb-pane]"),
     socialBtns: document.querySelectorAll("[data-social]"),
@@ -603,22 +602,29 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 
-  // Hub shortcut cards
-  el.hubBtns.forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var action = btn.dataset.hubAction;
-      if (action === "shortcut-gmb") {
-        setCategory("gmb");
-        var reviewBtn = document.querySelector('[data-gmb-mode="review"]');
-        if (reviewBtn) reviewBtn.click();
-      } else if (action === "shortcut-whatsapp") {
-        setCategory("whatsapp");
-      }
-      var workspace = document.getElementById("qrStudioWorkspace");
-      if (workspace) {
-        workspace.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    });
+  // Handoff listener from UTM Builder -> QR Code Studio
+  document.addEventListener("aleya:open-qr-url", function (ev) {
+    var detail = (ev && ev.detail) || {};
+    if (!detail.url) return;
+    if (el.websiteUrlInput) {
+      el.websiteUrlInput.value = detail.url;
+    }
+    if (el.oxtAliasInput) {
+      el.oxtAliasInput.value = "";
+    }
+    if (detail.shortUrl) {
+      state.shortCache[detail.url + "|"] = detail.shortUrl;
+      updateShortResultUi(detail.shortUrl);
+    }
+    if (detail.cta && el.frameLabelInput) {
+      state.ctaEditedManually = true;
+      state.frameLabel = detail.cta;
+      el.frameLabelInput.value = detail.cta;
+    }
+    setCategory("website");
+    if (!detail.shortUrl) {
+      requestShortUrl(false);
+    }
   });
 
   el.gmbModeBtns.forEach(function (btn) {
@@ -1266,6 +1272,28 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // Initial render
-  setCategory("gmb");
+  // Initial render (supports query-param handoff from UTM Builder)
+  var initParams = new URLSearchParams(window.location.search);
+  var handoffUrl = initParams.get("url");
+  var handoffShort = initParams.get("short_url");
+  var handoffCta = initParams.get("cta");
+
+  if (handoffUrl) {
+    if (el.websiteUrlInput) el.websiteUrlInput.value = handoffUrl;
+    if (handoffShort) {
+      state.shortCache[handoffUrl + "|"] = handoffShort;
+      updateShortResultUi(handoffShort);
+    }
+    if (handoffCta && el.frameLabelInput) {
+      state.ctaEditedManually = true;
+      state.frameLabel = handoffCta;
+      el.frameLabelInput.value = handoffCta;
+    }
+    setCategory("website");
+    if (!handoffShort) {
+      requestShortUrl(false);
+    }
+  } else {
+    setCategory("gmb");
+  }
 });

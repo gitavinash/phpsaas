@@ -3,6 +3,10 @@
    Modular External Stylesheet
    =================================== */
 
+body.tools-page {
+  overflow-x: clip;
+}
+
 .tools-page .nav-link.active {
   color: var(--primary);
   font-weight: 600;
@@ -37,7 +41,8 @@
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-button.tool-hub-card:hover {
+button.tool-hub-card:hover,
+a.tool-hub-card:hover {
   transform: translateY(-2px);
   border-color: rgba(0, 100, 122, 0.35);
   box-shadow: var(--shadow-md);
@@ -128,6 +133,12 @@ button.tool-hub-card:hover {
 .qr-preview-column {
   min-width: 0;
   max-width: 100%;
+}
+
+.qr-preview-column {
+  position: sticky;
+  top: 90px;
+  align-self: start;
 }
 
 .qr-config-column {
@@ -762,9 +773,9 @@ button.tool-hub-card:hover {
 
 /* ---------- Right Column: Live Preview & Export ---------- */
 .qr-preview-sticky {
-  position: sticky;
-  top: 96px;
-  padding: 22px;
+  padding: 18px;
+  max-height: calc(100vh - 106px);
+  overflow-y: auto;
 }
 
 .qr-preview-top {
@@ -804,7 +815,7 @@ button.tool-hub-card:hover {
 .qr-stage-backdrop {
   background: radial-gradient(circle at top, #f1f5f9 0%, #e2e8f0 100%);
   border-radius: var(--radius-lg);
-  padding: 24px 18px;
+  padding: 16px 14px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -813,14 +824,14 @@ button.tool-hub-card:hover {
 .qr-card-stage {
   background: #ffffff;
   border-radius: 20px;
-  padding: 18px 18px 14px;
+  padding: 16px 16px 12px;
   box-shadow: 0 18px 36px rgba(15, 23, 42, 0.12);
   border: 1px solid rgba(15, 23, 42, 0.08);
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
-  max-width: 310px;
+  max-width: 290px;
 }
 
 .qr-card-stage.frame-none {
@@ -829,7 +840,7 @@ button.tool-hub-card:hover {
 }
 
 .qr-canvas-mount {
-  width: 248px;
+  width: 216px;
   max-width: 100%;
   height: auto;
   aspect-ratio: 1 / 1;
@@ -994,9 +1005,448 @@ button.tool-hub-card:hover {
   display: block;
 }
 
+/* ---------- Multi-Tool Workspace Switching ---------- */
+.tool-workspace-pane {
+  display: none;
+}
+
+.tool-workspace-pane.active {
+  display: grid;
+}
+
+/* ---------- UTM Builder ---------- */
+.utm-output-box {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+}
+
+.utm-url-readout {
+  font-family: monospace;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  color: var(--primary);
+  word-break: break-all;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.utm-tags-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.utm-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.utm-tag-pill strong {
+  color: var(--text-primary);
+}
+
+.qr-dl-btn.utm-span-2 {
+  grid-column: span 2;
+}
+
+/* ---------- Printable Review Card Studio ---------- */
+.rc-card-preview {
+  width: 100%;
+  max-width: 320px;
+  background: #ffffff;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.16);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  text-align: center;
+}
+
+.rc-card-header-band {
+  padding: 22px 20px 18px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #00647a 0%, #0388a6 100%);
+}
+
+.rc-card-preview.theme-google .rc-card-header-band {
+  background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+}
+
+.rc-card-preview.theme-dark .rc-card-header-band {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+}
+
+.rc-card-preview.theme-crimson .rc-card-header-band {
+  background: linear-gradient(135deg, #ba3034 0%, #8f1d21 100%);
+}
+
+.rc-preview-logo {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  margin: 0 auto 10px;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.14);
+}
+
+.rc-preview-logo.hidden {
+  display: none;
+}
+
+.rc-card-header-band h4 {
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.rc-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #fbbf24;
+  font-size: 1rem;
+}
+
+.rc-card-body {
+  padding: 18px 20px 14px;
+}
+
+.rc-headline {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 5px;
+}
+
+.rc-subtitle {
+  font-size: 0.8rem;
+  color: #475569;
+  line-height: 1.45;
+  margin: 0 0 14px;
+}
+
+.rc-qr-box {
+  width: 196px;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  padding: 10px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rc-qr-box svg,
+.rc-qr-box canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rc-google-pill {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.rc-google-pill i {
+  color: #ea4335;
+}
+
+.rc-credit-footer {
+  padding: 10px 16px 12px;
+  margin-top: 0;
+  background: #f8fafc;
+}
+
+/* ---------- SEO Breadcrumb, Directory & Guide Sections ---------- */
+.tools-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.tools-breadcrumb a {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.tools-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.tools-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.tool-directory-card {
+  display: flex;
+  flex-direction: column;
+  padding: 26px;
+}
+
+.tool-dir-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tool-dir-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 1.25rem;
+}
+
+.tool-dir-icon.muted {
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+}
+
+.tool-directory-card h2 {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.tool-dir-desc {
+  font-size: 0.94rem;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+.tool-dir-features {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 22px;
+  flex: 1;
+}
+
+.tool-dir-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.tool-dir-features i {
+  color: var(--primary);
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.tool-directory-card.upcoming-card .tool-dir-features i {
+  color: var(--text-muted);
+}
+
+.tool-dir-cta {
+  align-self: flex-start;
+}
+
+.tools-seo-section {
+  margin-top: 48px;
+  padding-top: 36px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.tools-seo-header {
+  max-width: 680px;
+  margin-bottom: 24px;
+}
+
+.tools-seo-header h2 {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.tools-seo-header p {
+  font-size: 0.96rem;
+  color: var(--text-secondary);
+}
+
+.tools-howto-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tools-howto-card {
+  padding: 20px;
+}
+
+.tools-howto-card .qr-step-num {
+  margin-bottom: 12px;
+}
+
+.tools-howto-card h3 {
+  font-size: 1rem;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.tools-howto-card p {
+  font-size: 0.87rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.tools-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 860px;
+}
+
+.tools-hero-back {
+  margin-top: 18px;
+}
+
+.tools-back-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  color: var(--primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+
+.tools-back-pill:hover {
+  border-color: var(--primary);
+  transform: translateX(-2px);
+}
+
+.tools-overview-pillars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.pillar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.pillar-chip i {
+  color: var(--primary);
+}
+
+.tools-workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.tools-workflow-grid a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tools-related-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tools-related-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tools-related-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 100, 122, 0.35);
+  box-shadow: var(--shadow-md);
+}
+
+.tools-related-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.tools-related-meta h3 {
+  font-size: 1rem;
+  color: var(--text-primary);
+  margin: 0 0 2px;
+}
+
+.tools-related-meta p {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.tools-related-card .btn-arrow {
+  color: var(--primary);
+  font-weight: 700;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1024px) {
-  .tools-hub-grid {
+  .tools-hub-grid,
+  .tools-howto-grid,
+  .tools-workflow-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1004,8 +1454,13 @@ button.tool-hub-card:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .qr-preview-sticky {
+  .qr-preview-column {
     position: static;
+  }
+
+  .qr-preview-sticky {
+    max-height: none;
+    overflow-y: visible;
   }
 }
 
@@ -1015,6 +1470,10 @@ button.tool-hub-card:hover {
   }
 
   .tools-hub-grid,
+  .tools-directory-grid,
+  .tools-howto-grid,
+  .tools-workflow-grid,
+  .tools-related-grid,
   .qr-two-col,
   .qr-three-col {
     grid-template-columns: minmax(0, 1fr);

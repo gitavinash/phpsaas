@@ -157,9 +157,10 @@
                     <h4>Product</h4>
                     <a href="/#features">Features</a>
                     <a href="/#pricing">Pricing</a>
-                    <a href="/#workflow">How It Works</a>
-                    <a href="/#testimonials">Reviews</a>
-                    <a href="/tools/">Tools &amp; QR Studio</a>
+                    <a href="/tools/">Free Business Tools</a>
+                    <a href="/tools/qr-code-generator/">QR Code Generator</a>
+                    <a href="/tools/utm-builder/">UTM Builder</a>
+                    <a href="/tools/google-review-card/">Review Card Maker</a>
                 </div>
 
                 <div class="footer-links">

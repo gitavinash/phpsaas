@@ -52,6 +52,16 @@
 
     }
 
+    if (defined('SITE_THEME') && strtolower((string) SITE_THEME) === 'aleya') {
+        echo "
+        <sitemap>
+            <loc>".SITE_URL."/sitemap/tools/</loc>
+            <lastmod>".date('c')."</lastmod>
+            <changefreq>weekly</changefreq>
+            <priority>0.9</priority>
+        </sitemap>";
+    }
+
 echo "
 </sitemapindex>";
 

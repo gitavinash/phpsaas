@@ -2270,7 +2270,8 @@ ol {
 
 .panel-card h3 {
   font-size: 1.2rem;
-  color: var(--text-primary);
+  /* color: var(--text-primary); */
+  color: #ffffff;
   margin-bottom: 10px;
 }
 
