@@ -966,4 +966,213 @@ document.addEventListener("DOMContentLoaded", function () {
     renderWaLinkPreview();
     requestWaShortLink(false);
   }
+
+  /* =========================================================
+     5. Dedicated URL Shortener Tool
+     ========================================================= */
+  var usLongInput = document.getElementById("usLongUrlInput");
+  if (usLongInput) {
+    var HISTORY_KEY = "aleya_short_links_v1";
+    var us = {
+      longInput: usLongInput,
+      aliasInput: document.getElementById("usAliasInput"),
+      pasteBtn: document.getElementById("usPasteBtn"),
+      shortenBtn: document.getElementById("usShortenBtn"),
+      errBanner: document.getElementById("usErrorBanner"),
+      historyList: document.getElementById("usHistoryList"),
+      savingsBadge: document.getElementById("usSavingsBadge"),
+      shortDisplay: document.getElementById("usShortUrlDisplay"),
+      longPreview: document.getElementById("usLongPreview"),
+      copyBtn: document.getElementById("usCopyBtn"),
+      openBtn: document.getElementById("usOpenBtn"),
+      sendToQrBtn: document.getElementById("usSendToQrBtn"),
+      toast: document.getElementById("usToast"),
+      activeShortUrl: "",
+      activeLongUrl: "",
+    };
+
+    function loadHistory() {
+      try {
+        var raw = localStorage.getItem(HISTORY_KEY);
+        var parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHistory(shortUrl, longUrl) {
+      var list = loadHistory().filter(function (item) {
+        return item && item.shortUrl !== shortUrl;
+      });
+      list.unshift({ shortUrl: shortUrl, longUrl: longUrl });
+      if (list.length > 8) list = list.slice(0, 8);
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+      } catch (e) {
+        // Ignore quota errors
+      }
+      renderHistory();
+    }
+
+    function renderHistory() {
+      if (!us.historyList) return;
+      var list = loadHistory();
+      us.historyList.innerHTML = "";
+      if (!list.length) {
+        var hint = document.createElement("p");
+        hint.className = "qr-field-hint";
+        hint.textContent = "Your recently shortened links will appear here.";
+        us.historyList.appendChild(hint);
+        return;
+      }
+
+      list.forEach(function (item) {
+        var row = document.createElement("div");
+        row.className = "us-history-item";
+
+        var urls = document.createElement("div");
+        urls.className = "us-history-urls";
+        var strong = document.createElement("strong");
+        strong.textContent = item.shortUrl;
+        var span = document.createElement("span");
+        span.textContent = item.longUrl;
+        urls.appendChild(strong);
+        urls.appendChild(span);
+
+        var actions = document.createElement("div");
+        actions.className = "us-history-actions";
+
+        var copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "qr-mini-btn";
+        copyBtn.textContent = "Copy";
+        copyBtn.addEventListener("click", function () {
+          copyPlainText(item.shortUrl, us.toast, "Copied " + item.shortUrl);
+        });
+
+        var openLink = document.createElement("a");
+        openLink.href = item.shortUrl;
+        openLink.target = "_blank";
+        openLink.rel = "noopener noreferrer";
+        openLink.className = "qr-mini-btn";
+        openLink.setAttribute("aria-label", "Open short link");
+        var icon = document.createElement("i");
+        icon.className = "fas fa-arrow-up-right-from-square";
+        openLink.appendChild(icon);
+
+        actions.appendChild(copyBtn);
+        actions.appendChild(openLink);
+        row.appendChild(urls);
+        row.appendChild(actions);
+        us.historyList.appendChild(row);
+      });
+    }
+
+    function executeShorten(showFeedback) {
+      var normalized = safeHttpUrl(us.longInput.value);
+      if (!normalized) {
+        if (showFeedback && us.errBanner) {
+          us.errBanner.textContent = "Please enter a valid destination URL (e.g. https://aleya.in).";
+          us.errBanner.classList.add("visible");
+        }
+        return;
+      }
+
+      var alias = (us.aliasInput && us.aliasInput.value.trim()) || "";
+      if (us.errBanner) {
+        us.errBanner.textContent = "";
+        us.errBanner.classList.remove("visible");
+      }
+
+      if (us.shortenBtn) {
+        us.shortenBtn.disabled = true;
+        us.shortenBtn.querySelector("span").textContent = "Shortening…";
+      }
+
+      shortenUrlRequest(normalized, alias)
+        .then(function (resp) {
+          if (resp.ok && resp.data && resp.data.status === "success" && resp.data.short_url) {
+            us.activeShortUrl = resp.data.short_url;
+            us.activeLongUrl = resp.data.long_url || normalized;
+
+            if (us.shortDisplay) us.shortDisplay.textContent = us.activeShortUrl;
+            if (us.longPreview) us.longPreview.textContent = "Redirects to: " + us.activeLongUrl;
+            if (us.openBtn) us.openBtn.setAttribute("href", us.activeShortUrl);
+
+            if (us.savingsBadge) {
+              var saved = Math.max(0, Math.round((1 - us.activeShortUrl.length / us.activeLongUrl.length) * 100));
+              us.savingsBadge.textContent = saved > 0 ? "Saved " + saved + "% length" : "301 Redirect";
+            }
+
+            saveHistory(us.activeShortUrl, us.activeLongUrl);
+            if (showFeedback) showToast(us.toast, "Short URL ready: " + us.activeShortUrl);
+          } else if (us.errBanner) {
+            us.errBanner.textContent = (resp.data && resp.data.msg) || "Could not shorten URL.";
+            us.errBanner.classList.add("visible");
+          }
+        })
+        .catch(function () {
+          if (us.errBanner) {
+            us.errBanner.textContent = "Network error while reaching shortener service.";
+            us.errBanner.classList.add("visible");
+          }
+        })
+        .finally(function () {
+          if (us.shortenBtn) {
+            us.shortenBtn.disabled = false;
+            us.shortenBtn.querySelector("span").textContent = "Shorten URL";
+          }
+        });
+    }
+
+    if (us.pasteBtn) {
+      us.pasteBtn.addEventListener("click", function () {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          navigator.clipboard
+            .readText()
+            .then(function (txt) {
+              if (txt) {
+                us.longInput.value = txt.trim();
+                us.longInput.focus();
+              }
+            })
+            .catch(function () {
+              us.longInput.focus();
+            });
+        } else {
+          us.longInput.focus();
+        }
+      });
+    }
+
+    if (us.shortenBtn) {
+      us.shortenBtn.addEventListener("click", function () {
+        executeShorten(true);
+      });
+    }
+
+    if (us.copyBtn) {
+      us.copyBtn.addEventListener("click", function () {
+        if (us.activeShortUrl) {
+          copyPlainText(us.activeShortUrl, us.toast, "Short link copied: " + us.activeShortUrl);
+        }
+      });
+    }
+
+    if (us.sendToQrBtn) {
+      us.sendToQrBtn.addEventListener("click", function (e) {
+        if (!us.activeLongUrl) return;
+        e.preventDefault();
+        var params = new URLSearchParams();
+        params.set("url", us.activeLongUrl);
+        params.set("cta", "Scan Link");
+        if (us.activeShortUrl) params.set("short_url", us.activeShortUrl);
+        window.location.href = "/tools/qr-code-generator/?" + params.toString();
+      });
+    }
+
+    renderHistory();
+    executeShorten(false);
+  }
 });

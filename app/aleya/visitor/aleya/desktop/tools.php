@@ -151,6 +151,8 @@ if ($isTools404) {
                     require __DIR__ . '/includes/tools-whatsapp-formatter-workspace.php';
                 } elseif ($activeToolKey === 'whatsapp-link-generator') {
                     require __DIR__ . '/includes/tools-whatsapp-link-workspace.php';
+                } elseif ($activeToolKey === 'url-shortener') {
+                    require __DIR__ . '/includes/tools-url-shortener-workspace.php';
                 } else {
                     require __DIR__ . '/includes/tools-hub-directory.php';
                 }
@@ -248,6 +250,7 @@ if ($isTools404) {
                     <h4>Free Tools</h4>
                     <a href="/tools/">All Business Tools</a>
                     <a href="/tools/qr-code-generator/">QR Code Generator</a>
+                    <a href="/tools/url-shortener/">URL Shortener</a>
                     <a href="/tools/utm-builder/">UTM Campaign Builder</a>
                     <a href="/tools/google-review-card/">Google Review Card</a>
                     <a href="/tools/email-signature-generator/">Email Signature Builder</a>
@@ -307,7 +310,7 @@ if ($isTools404) {
     <?php elseif ($activeToolKey === 'utm-builder' || $activeToolKey === 'google-review-card'): ?>
         <script
             src="<?php echo USER_JS ?>tools-growth.js?v=<?php echo filemtime(__DIR__ . '/assets/js/tools-growth.js'); ?>"></script>
-    <?php elseif (in_array($activeToolKey, ['email-signature-generator', 'roas-cpl-calculator', 'whatsapp-template-formatter', 'whatsapp-link-generator'], true)): ?>
+    <?php elseif (in_array($activeToolKey, ['email-signature-generator', 'roas-cpl-calculator', 'whatsapp-template-formatter', 'whatsapp-link-generator', 'url-shortener'], true)): ?>
         <script
             src="<?php echo USER_JS ?>tools-suite.js?v=<?php echo filemtime(__DIR__ . '/assets/js/tools-suite.js'); ?>"></script>
     <?php endif; ?>

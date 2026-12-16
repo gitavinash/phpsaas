@@ -299,22 +299,63 @@ $toolsCatalog = [
             ],
         ],
     ],
+    'url-shortener' => [
+        'slug'        => 'url-shortener',
+        'path'        => '/tools/url-shortener/',
+        'name'        => 'URL Shortener',
+        'short_desc'  => 'Clean short links with optional custom slugs & QR handoff',
+        'icon'        => 'fas fa-link',
+        'badge'       => 'Free Tool',
+        'title'       => 'Free URL Shortener & Custom Short Link Generator | Aleya',
+        'description' => 'Shorten long website, Google Maps, payment, and UTM campaign URLs into clean, fast-redirecting short links with optional custom slugs and instant QR code generation.',
+        'keywords'    => 'url shortener, free link shortener, custom short url generator, shorten long url, branded short link',
+        'tag'         => 'Free Link Management Tool',
+        'h1'          => 'Free URL Shortener & Custom Link Tool.',
+        'hero_lead'   => 'Turn bulky website, Google Maps, booking, and UTM campaign links into clean, memorable short URLs with optional custom slugs and one-click QR code creation.',
+        'cta_label'   => 'Shorten a URL',
+        'features'    => [
+            'Instant 301 Redirect Short Links with Optional Custom Slugs',
+            'Automatic URL Validation & Character Reduction Summary',
+            'Local Session History to Re-Copy or Open Recent Short Links',
+            'One-Click Handoff to QR Code Studio with Your Brand Logo',
+        ],
+        'howto'       => [
+            ['name' => 'Paste Your Long URL', 'text' => 'Enter or paste any destination URL such as a landing page, Google Review link, itinerary, or UTM campaign URL.'],
+            ['name' => 'Add an Optional Custom Slug', 'text' => 'Leave blank for an automatic compact code, or type a memorable custom slug for your brand or offer.'],
+            ['name' => 'Generate & Copy Your Short Link', 'text' => 'Click Shorten URL to generate your final short link and copy it to your clipboard in one click.'],
+            ['name' => 'Convert to a Branded QR Code', 'text' => 'Click Create QR Code to open your shortened link directly in QR Code Studio for print flyers and standees.'],
+        ],
+        'faqs'        => [
+            [
+                'q' => 'Do short links created here expire?',
+                'a' => 'No. Short links created through Aleya Tools remain active with permanent 301 redirection so your flyers, bios, and WhatsApp broadcasts keep working.',
+            ],
+            [
+                'q' => 'Can I customize the slug of my shortened URL?',
+                'a' => 'Yes. Enter any custom alphanumeric slug (letters, numbers, hyphens, or underscores) in the optional slug field before clicking Shorten URL.',
+            ],
+            [
+                'q' => 'Is there a character limit for destination URLs?',
+                'a' => 'Destination URLs up to 255 characters can be shortened directly. All query parameters such as UTM tracking tags are preserved on redirect.',
+            ],
+        ],
+    ],
 ];
 
 $hubSeo = [
     'slug'        => '',
     'path'        => '/tools/',
     'name'        => 'Free Business Growth Tools',
-    'title'       => 'Free Business Tools: QR Code, UTM, Review Card, Email & WhatsApp | Aleya',
-    'description' => 'Explore 7 free online business tools by Aleya: QR Code Generator, UTM Builder, Google Review Card Maker, HTML Email Signature Builder, ROAS & CPL Calculator, and WhatsApp Tools.',
-    'keywords'    => 'aleya business tools, free qr code generator, utm campaign builder, google review card maker, html email signature builder, roas cpl calculator, whatsapp template formatter',
+    'title'       => 'Free Business Tools: QR Code, Shortener, UTM, Review & WhatsApp | Aleya',
+    'description' => 'Explore 8 free online business tools by Aleya: QR Code Generator, URL Shortener, UTM Builder, Google Review Card Maker, Email Signature Builder, ROAS Calculator, and WhatsApp Tools.',
+    'keywords'    => 'aleya business tools, free qr code generator, url shortener, utm campaign builder, google review card maker, html email signature builder, roas cpl calculator, whatsapp template formatter',
     'tag'         => 'Aleya Free Business Tools',
     'h1'          => 'Free Business Growth Tools for Modern Teams.',
-    'hero_lead'   => 'Seven free, no-signup tools to power your marketing and customer experience—from branded QR codes, UTM tracking, and Google review cards to HTML email signatures, ROAS calculators, and WhatsApp broadcasts.',
+    'hero_lead'   => 'Eight free, no-signup tools to power your marketing and customer experience—from branded QR codes, short URLs, UTM tracking, and Google review cards to HTML email signatures, ROAS calculators, and WhatsApp broadcasts.',
     'faqs'        => [
         [
             'q' => 'Do I need an Aleya account to use these free business tools?',
-            'a' => 'No. All 7 tools on Aleya Tools—including QR Code Generator, UTM Builder, Review Card Maker, Email Signature Builder, ROAS & CPL Calculator, and WhatsApp tools—are 100% free with no sign-up required.',
+            'a' => 'No. All 8 tools on Aleya Tools—including QR Code Generator, URL Shortener, UTM Builder, Review Card Maker, Email Signature Builder, ROAS & CPL Calculator, and WhatsApp tools—are 100% free with no sign-up required.',
         ],
         [
             'q' => 'Are the generated QR codes, signatures, and review cards ready for commercial use?',

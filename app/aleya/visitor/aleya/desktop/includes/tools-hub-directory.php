@@ -8,7 +8,7 @@
 <div class="tools-overview-pillars" aria-label="Toolkit highlights">
     <div class="pillar-chip">
         <i class="fas fa-bolt" aria-hidden="true"></i>
-        <span>7 Free Tools · Instant Use</span>
+        <span>8 Free Tools · Instant Use</span>
     </div>
     <div class="pillar-chip">
         <i class="fas fa-user-check" aria-hidden="true"></i>
@@ -73,7 +73,7 @@
         <article class="panel-card tools-howto-card">
             <span class="qr-step-num">2</span>
             <h3>Connect Every Touchpoint</h3>
-            <p>Turn URLs into branded QRs in the <a href="/tools/qr-code-generator/">QR Code Generator</a>, share one-tap <a href="/tools/whatsapp-link-generator/">WhatsApp Links</a>, and brand emails with <a href="/tools/email-signature-generator/">HTML Signatures</a>.</p>
+            <p>Turn URLs into branded QRs in the <a href="/tools/qr-code-generator/">QR Code Generator</a>, create compact links in the <a href="/tools/url-shortener/">URL Shortener</a>, share <a href="/tools/whatsapp-link-generator/">WhatsApp Links</a>, and brand emails with <a href="/tools/email-signature-generator/">HTML Signatures</a>.</p>
         </article>
         <article class="panel-card tools-howto-card">
             <span class="qr-step-num">3</span>
