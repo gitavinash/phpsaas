@@ -242,7 +242,7 @@ function getLinkShortenerBaseUrl($connection)
     return $protocol . 'dc.local';
 }
 
-function longToShortUrl($connection, $longUrl)
+function longToShortUrl($connection, $longUrl, $overrideBaseUrl = '')
 {
     if (empty($longUrl) || !($connection instanceof mysqli)) {
         return '';
@@ -277,7 +277,7 @@ function longToShortUrl($connection, $longUrl)
             }
         }
 
-        $baseUrl = getLinkShortenerBaseUrl($connection);
+        $baseUrl = ($overrideBaseUrl !== '') ? rtrim((string)$overrideBaseUrl, '/') : getLinkShortenerBaseUrl($connection);
         return $baseUrl . '/' . base64_encode((string)$shortId) . '/';
     } catch (\Throwable $e) {
         error_log('[longToShortUrl] Error: ' . $e->getMessage());

@@ -51,8 +51,9 @@ if (empty($data)) {
     }
 }
 
-$longUrl = trim((string)($data['url'] ?? ($data['long_url'] ?? ($_POST['url'] ?? ($_POST['long_url'] ?? ($_REQUEST['url'] ?? ($_REQUEST['long_url'] ?? ($_GET['url'] ?? ''))))))));
-$alias   = trim((string)($data['alias'] ?? ($data['custom_slug'] ?? ($_POST['alias'] ?? ($_POST['custom_slug'] ?? ($_REQUEST['alias'] ?? ($_REQUEST['custom_slug'] ?? ($_GET['alias'] ?? ''))))))));
+$longUrl     = trim((string)($data['url'] ?? ($data['long_url'] ?? ($_POST['url'] ?? ($_POST['long_url'] ?? ($_REQUEST['url'] ?? ($_REQUEST['long_url'] ?? ($_GET['url'] ?? ''))))))));
+$alias       = trim((string)($data['alias'] ?? ($data['custom_slug'] ?? ($_POST['alias'] ?? ($_POST['custom_slug'] ?? ($_REQUEST['alias'] ?? ($_REQUEST['custom_slug'] ?? ($_GET['alias'] ?? ''))))))));
+$shortDomain = strtolower(trim((string)($data['short_domain'] ?? ($data['domain'] ?? ($_POST['short_domain'] ?? ($_POST['domain'] ?? ($_REQUEST['short_domain'] ?? ($_REQUEST['domain'] ?? ($_GET['short_domain'] ?? ($_GET['domain'] ?? ''))))))))));
 
 if (empty($longUrl)) {
     http_response_code(400);
@@ -80,10 +81,27 @@ if (!filter_var($longUrl, FILTER_VALIDATE_URL)) {
     exit();
 }
 
+if (strlen($longUrl) > 255) {
+    http_response_code(400);
+    echo json_encode([
+        'status' => 'error',
+        'code'   => 400,
+        'msg'    => 'Destination URL exceeds 255 characters. Please shorten the URL parameters or turn off URL shortening to encode directly.'
+    ]);
+    exit();
+}
+
 $tblPrefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : 'isw_';
 $userId    = defined('USER_ID') ? (int)USER_ID : 0;
 $siteId    = defined('SITE_ID') ? (int)SITE_ID : 0;
-$baseUrl   = function_exists('getLinkShortenerBaseUrl') ? getLinkShortenerBaseUrl($connection) : (defined('SITE_URL') ? SITE_URL : 'http://dc.local');
+
+$allowedShortDomains = [
+    'oxt.best' => 'https://oxt.best',
+];
+$overrideBaseUrl = $allowedShortDomains[$shortDomain] ?? '';
+$baseUrl = ($overrideBaseUrl !== '')
+    ? $overrideBaseUrl
+    : (function_exists('getLinkShortenerBaseUrl') ? getLinkShortenerBaseUrl($connection) : (defined('SITE_URL') ? SITE_URL : 'http://dc.local'));
 
 // If custom alias is requested
 if (!empty($alias)) {
@@ -158,7 +176,7 @@ if (!empty($alias)) {
 }
 
 // Standard short URL generation
-$shortUrl = longToShortUrl($connection, $longUrl);
+$shortUrl = longToShortUrl($connection, $longUrl, $overrideBaseUrl);
 
 if (!empty($shortUrl)) {
     $code = trim((string)parse_url($shortUrl, PHP_URL_PATH), '/');

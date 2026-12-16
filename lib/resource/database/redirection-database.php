@@ -11,7 +11,7 @@
     redirection_code varchar(10) NOT NULL,
     redirection_parent_id bigint(20) NOT NULL,
     redirection_from varchar(255) NOT NULL,
-    redirection_to varchar(255) NOT NULL,
+    redirection_to text NOT NULL,
     redirection_http_status varchar(4) NOT NULL,
     redirection_owner_id bigint(20) NOT NULL,
     redirection_site_id bigint(20) NOT NULL,

@@ -89,6 +89,7 @@
                 <a href="#features" class="nav-link">Features</a>
                 <a href="#workflow" class="nav-link">How It Works</a>
                 <a href="#pricing" class="nav-link">Pricing</a>
+                <a href="/tools/" class="nav-link">Tools</a>
                 <a href="#testimonials" class="nav-link">Reviews</a>
 
                 <div class="nav-actions">
@@ -1059,6 +1060,7 @@
                     <a href="#pricing">Pricing</a>
                     <a href="#workflow">How It Works</a>
                     <a href="#testimonials">Reviews</a>
+                    <a href="/tools/">Tools &amp; QR Studio</a>
                 </div>
 
                 <div class="footer-links">
