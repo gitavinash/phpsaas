@@ -8,7 +8,7 @@
 <!-- <div class="tools-overview-pillars" aria-label="Toolkit highlights">
     <div class="pillar-chip">
         <i class="fas fa-bolt" aria-hidden="true"></i>
-        <span>8 Free Tools · Instant Use</span>
+        <span>11 Free Tools · Instant Use</span>
     </div>
     <div class="pillar-chip">
         <i class="fas fa-user-check" aria-hidden="true"></i>
@@ -77,8 +77,8 @@
         </article>
         <article class="panel-card tools-howto-card">
             <span class="qr-step-num">3</span>
-            <h3>Collect 5-Star Counter Reviews</h3>
-            <p>Print an A5 standee from the <a href="/tools/google-review-card/">Google Review Card Maker</a> so delighted customers leave reviews in seconds.</p>
+            <h3>Close Sales &amp; Collect Payments</h3>
+            <p>Price quotes with the <a href="/tools/gst-margin-calculator/">GST &amp; Margin Calculator</a>, send <a href="/tools/invoice-generator/">PDF Invoices</a>, accept <a href="/tools/upi-payment-qr-generator/">UPI Payments</a>, and collect <a href="/tools/google-review-card/">5-Star Reviews</a>.</p>
         </article>
     </div>
 </section>

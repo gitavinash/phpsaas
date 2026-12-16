@@ -1861,6 +1861,244 @@ a.tool-hub-card:hover {
   flex-shrink: 0;
 }
 
+/* ---------- UPI Payment QR & Invoice / GST Tools ---------- */
+.hidden {
+  display: none !important;
+}
+
+.upi-vpa-chip {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-family: monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.upi-apps-strip {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.upi-apps-strip span {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.inv-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inv-item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) 70px 100px 76px 34px;
+  gap: 8px;
+  align-items: center;
+}
+
+.inv-remove-btn {
+  width: 34px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  color: var(--danger);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inv-remove-btn:hover {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.3);
+}
+
+.inv-add-btn {
+  margin-top: 10px;
+}
+
+.inv-paper-shell {
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 14px;
+  font-size: 0.78rem;
+  color: #334155;
+}
+
+.inv-paper-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--primary);
+}
+
+.inv-paper-head strong,
+.inv-paper-billto strong {
+  display: block;
+  color: #0f172a;
+  font-size: 0.88rem;
+}
+
+.inv-paper-logo {
+  height: 32px;
+  max-width: 110px;
+  object-fit: contain;
+  margin-bottom: 6px;
+}
+
+.inv-paper-title-col {
+  text-align: right;
+}
+
+.inv-doc-type {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--primary);
+  font-size: 0.92rem;
+  letter-spacing: 0.03em;
+}
+
+.inv-muted-line {
+  display: block;
+  font-size: 0.72rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.inv-paper-billto {
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--border-light);
+}
+
+.inv-section-micro {
+  display: block;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.inv-paper-table-wrap {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+
+.inv-paper-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.inv-paper-table th {
+  text-align: left;
+  padding: 6px;
+  background: #f8fafc;
+  color: #0f172a;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.inv-paper-table th:nth-child(n + 2),
+.inv-paper-table td:nth-child(n + 2) {
+  text-align: right;
+}
+
+.inv-paper-table td {
+  padding: 6px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.inv-paper-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.inv-paper-upi-box {
+  text-align: center;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.inv-paper-upi-box span {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: #475569;
+  margin-top: 3px;
+}
+
+.inv-qr-mini {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+}
+
+.inv-qr-mini svg,
+.inv-qr-mini canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.inv-paper-totals {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inv-total-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+}
+
+.inv-total-line.grand {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid #cbd5e1;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--primary);
+}
+
+.inv-paper-notes {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+@media (max-width: 640px) {
+  .inv-item-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1024px) {
   .tools-hub-grid,

@@ -13,6 +13,9 @@
         ['path' => '/tools/whatsapp-template-formatter/', 'priority' => '0.9'],
         ['path' => '/tools/whatsapp-link-generator/', 'priority' => '0.9'],
         ['path' => '/tools/url-shortener/', 'priority' => '0.9'],
+        ['path' => '/tools/upi-payment-qr-generator/', 'priority' => '0.9'],
+        ['path' => '/tools/gst-margin-calculator/', 'priority' => '0.9'],
+        ['path' => '/tools/invoice-generator/', 'priority' => '0.9'],
     ];
 
     $todayDate = date('Y-m-d');

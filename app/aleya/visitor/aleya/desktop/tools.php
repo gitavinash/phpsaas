@@ -153,6 +153,12 @@ if ($isTools404) {
                     require __DIR__ . '/includes/tools-whatsapp-link-workspace.php';
                 } elseif ($activeToolKey === 'url-shortener') {
                     require __DIR__ . '/includes/tools-url-shortener-workspace.php';
+                } elseif ($activeToolKey === 'upi-payment-qr-generator') {
+                    require __DIR__ . '/includes/tools-upi-qr-workspace.php';
+                } elseif ($activeToolKey === 'gst-margin-calculator') {
+                    require __DIR__ . '/includes/tools-gst-margin-workspace.php';
+                } elseif ($activeToolKey === 'invoice-generator') {
+                    require __DIR__ . '/includes/tools-invoice-workspace.php';
                 } else {
                     require __DIR__ . '/includes/tools-hub-directory.php';
                 }
@@ -257,6 +263,9 @@ if ($isTools404) {
                     <a href="/tools/roas-cpl-calculator/">ROAS &amp; CPL Calculator</a>
                     <a href="/tools/whatsapp-template-formatter/">WhatsApp Formatter</a>
                     <a href="/tools/whatsapp-link-generator/">WhatsApp Link Generator</a>
+                    <a href="/tools/upi-payment-qr-generator/">UPI Payment QR</a>
+                    <a href="/tools/gst-margin-calculator/">GST &amp; Margin Calculator</a>
+                    <a href="/tools/invoice-generator/">Invoice PDF Generator</a>
                 </div>
 
                 <div class="footer-links">
@@ -299,7 +308,7 @@ if ($isTools404) {
         <span>Chat with us</span>
     </a>
 
-    <?php if ($activeToolKey === 'qr-code-generator' || $activeToolKey === 'google-review-card'): ?>
+    <?php if (in_array($activeToolKey, ['qr-code-generator', 'google-review-card', 'upi-payment-qr-generator', 'invoice-generator'], true)): ?>
         <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.9.2/lib/qr-code-styling.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
     <?php endif; ?>
@@ -313,6 +322,9 @@ if ($isTools404) {
     <?php elseif (in_array($activeToolKey, ['email-signature-generator', 'roas-cpl-calculator', 'whatsapp-template-formatter', 'whatsapp-link-generator', 'url-shortener'], true)): ?>
         <script
             src="<?php echo USER_JS ?>tools-suite.js?v=<?php echo filemtime(__DIR__ . '/assets/js/tools-suite.js'); ?>"></script>
+    <?php elseif (in_array($activeToolKey, ['upi-payment-qr-generator', 'gst-margin-calculator', 'invoice-generator'], true)): ?>
+        <script
+            src="<?php echo USER_JS ?>tools-billing.js?v=<?php echo filemtime(__DIR__ . '/assets/js/tools-billing.js'); ?>"></script>
     <?php endif; ?>
 </body>
 
