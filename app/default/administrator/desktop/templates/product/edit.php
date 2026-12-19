@@ -245,62 +245,12 @@ $variantLabelData = iswDecodeVariantLabels((string)$variant_labels);
                         ?>
                     </div>
                     <div class="productAddOnsDetails generalTab" style="display: none;">
-                        <div class="productDiv">
-                            <div class="form-group">
-                                <label>Select add-on product ( select multiple )</label>
-                                <select name="addOnProducts[]" class="form-control inside-shadow selectSimilarProduct"
-                                    multiple="multiple">
-                                    <?php
-
-                                    $allProductList = mysqli_query($connection, "SELECT product_id as varientProductId, product_title as varientProductTitle, product_thumbnail as varientProductThumbnail, link_url as varientProductURL FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id = product_id WHERE link_status=200 AND link_type='product' AND product_status=1 AND product_id!='{$id}' AND link_site_id=" . SITE_ID . " ORDER BY product_title ASC");
-                                    $allProductOptionsDropDown = '';
-
-                                    $varientProductList = []; // initialize
-
-                                    if (!empty($inventory_addons)) {
-                                        $decoded = base64_decode($inventory_addons, true);
-                                        $similarProductsList = json_decode($decoded, true);
-
-                                        if (is_array($similarProductsList)) {
-                                            $selectedIds = [];
-
-                                            foreach ($similarProductsList as $item) {
-                                                if (isset($item[0])) {
-                                                    $selectedIds[] = $item[0];
-                                                }
-                                            }
-
-                                            while ($productData = mysqli_fetch_assoc($allProductList)) {
-                                                extract($productData); // defines $varientProductId, $varientProductTitle, etc.
-
-                                                $isSelected = in_array($varientProductId, $selectedIds) ? "selected" : "";
-
-                                                $varientProductList[] = "<option value='{$varientProductId}' {$isSelected}>{$varientProductTitle}</option>";
-                                            }
-
-                                            echo implode('', $varientProductList);
-                                        } else {
-                                            // fallback if decoding failed
-                                            while ($productData = mysqli_fetch_assoc($allProductList)) {
-                                                extract($productData);
-                                                echo "<option value='{$varientProductId}'>{$varientProductTitle}</option>";
-                                            }
-                                        }
-                                    } else {
-                                        // fallback if no variation set
-                                        while ($productData = mysqli_fetch_assoc($allProductList)) {
-                                            extract($productData);
-                                            echo "<option value='{$varientProductId}'>{$varientProductTitle}</option>";
-                                        }
-                                    }
-
-
-
-                                    ?>
-                                </select>
-                            </div>
-                        </div>
-
+                        <?php
+                        $addonCurrentProductId = (int)$id;
+                        $addonSavedRaw = (string)($inventory_addons ?? '');
+                        $addonPrefillIsDefault = false;
+                        require __DIR__ . '/addons-builder.php';
+                        ?>
                     </div>
                     <div class="productAdditionalDetails generalTab" style="display: none;">
 
@@ -547,7 +497,6 @@ $variantLabelData = iswDecodeVariantLabels((string)$variant_labels);
             }
         });
     }
-
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initProductTabs);

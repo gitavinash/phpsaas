@@ -33,35 +33,6 @@ $dupHeight = (string)($dupRow['inventory_height'] ?? '');
 $dupPreloadedGallery = ($dupData !== null) ? $dupData['preloaded_gallery'] : array();
 $dupGallerySource = ($dupData !== null) ? (string)$dupData['encoded_source_id'] : '';
 
-$selectedAddonIds = array();
-if (!empty($dupRow['inventory_addons'])) {
-    $decodedAddon = json_decode((string)(base64_decode((string)$dupRow['inventory_addons'], true) ?: ''), true);
-    if (is_array($decodedAddon)) {
-        foreach ($decodedAddon as $addonItem) {
-            if (is_array($addonItem) && isset($addonItem[0])) {
-                $selectedAddonIds[] = (string)$addonItem[0];
-            }
-        }
-    }
-}
-
-$allProductList = mysqli_query($connection, "SELECT product_id, product_title, product_thumbnail, link_url FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id = product_id WHERE link_status=200 AND link_type='product' AND product_status=1 AND link_site_id=" . SITE_ID . " ORDER BY product_title ASC");
-$addOnProductOptions = '';
-
-if ($allProductList && mysqli_num_rows($allProductList) != 0) {
-    while ($productData = mysqli_fetch_assoc($allProductList)) {
-        $optId = (string)($productData['product_id'] ?? '');
-        $optTitle = (string)($productData['product_title'] ?? '');
-        $optThumb = (string)($productData['product_thumbnail'] ?? '');
-        $optUrl = (string)($productData['link_url'] ?? '');
-        $optValEsc = iswEscHtml("{$optId}&&{$optTitle}&&{$optThumb}&&{$optUrl}");
-        $optTitleEsc = iswEscHtml($optTitle);
-
-        $addonSel = in_array($optId, $selectedAddonIds, true) ? ' selected' : '';
-        $addOnProductOptions .= "<option value='{$optValEsc}'{$addonSel}>{$optTitleEsc}</option>";
-    }
-}
-
 $dupMetaTitle = (string)($dupRow['meta_title'] ?? '');
 $dupMetaDesc = (string)($dupRow['meta_description'] ?? '');
 $dupMetaKey = (string)($dupRow['meta_keyword'] ?? '');
@@ -250,16 +221,18 @@ $variantLabelData = iswDecodeVariantLabels((string)($dupProductMeta['variant_lab
                         ?>
                     </div>
                     <div class="productAddOnsDetails generalTab" style="display: none;">
-                        <div class="productDiv">
-                            <div class="form-group">
-                                <label>Select add-on product ( select multiple )</label>
-                                <select name="addOnProducts[]" class="form-control inside-shadow selectSimilarProduct"
-                                    multiple="multiple">
-                                    <?php echo $addOnProductOptions; ?>
-                                </select>
-                            </div>
-                        </div>
-
+                        <?php
+                        $addonCurrentProductId = 0;
+                        if ($dupData !== null) {
+                            $addonSavedRaw = (string)($dupRow['inventory_addons'] ?? '');
+                            $addonPrefillIsDefault = false;
+                        } else {
+                            require_once FUNCTIONS . 'productAddon.php';
+                            $addonSavedRaw = iswGetDefaultAddonsRaw($connection);
+                            $addonPrefillIsDefault = true;
+                        }
+                        require __DIR__ . '/addons-builder.php';
+                        ?>
                     </div>
                     <div class="productAdditionalDetails generalTab" style="display: none;">
 
@@ -478,8 +451,6 @@ $variantLabelData = iswDecodeVariantLabels((string)($dupProductMeta['variant_lab
             }
         });
     }
-
-
 
     if (document.readyState === 'loading') {
         $(document).ready(initProductTabs);

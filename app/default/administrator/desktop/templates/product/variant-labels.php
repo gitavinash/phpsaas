@@ -34,24 +34,24 @@ if (is_array($variantDecoded)) {
 
 // Products that can be picked as variants (live products on this site, except the current one).
 $variantProducts = array();
-$variantStmt = mysqli_prepare($connection, "SELECT product_id, product_title, product_thumbnail, link_url FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id = product_id WHERE link_status = 200 AND link_type = 'product' AND product_status = 1 AND link_site_id = ? AND product_id != ? ORDER BY product_title ASC");
-if ($variantStmt) {
-    $variantSiteId = (int)SITE_ID;
-    mysqli_stmt_bind_param($variantStmt, 'ii', $variantSiteId, $variantCurrentProductId);
-    if (mysqli_stmt_execute($variantStmt)) {
-        $variantResult = mysqli_stmt_get_result($variantStmt);
-        while ($variantResult && ($variantRow = mysqli_fetch_assoc($variantResult))) {
-            $variantProducts[] = array(
-                'id' => (int)$variantRow['product_id'],
-                'title' => (string)$variantRow['product_title'],
-                'thumb' => (string)$variantRow['product_thumbnail'],
-                'value' => (int)$variantRow['product_id'] . '&&' . (string)$variantRow['product_title'] . '&&' . (string)$variantRow['product_thumbnail'] . '&&' . (string)$variantRow['link_url'],
-            );
+$variantSiteId = (int)SITE_ID;
+$variantResult = mysqli_query($connection, "SELECT product_id, product_title, product_thumbnail, link_url FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id = product_id WHERE link_status = 200 AND link_type = 'product' AND product_status = 1 AND link_site_id = {$variantSiteId} AND product_site_id = {$variantSiteId} AND product_id != {$variantCurrentProductId} ORDER BY product_title ASC");
+if ($variantResult) {
+    $variantSeen = array();
+    while ($variantRow = mysqli_fetch_assoc($variantResult)) {
+        if (isset($variantSeen[(int)$variantRow['product_id']])) {
+            continue;
         }
-    } else {
-        error_log('product variant builder: product list query failed');
+        $variantSeen[(int)$variantRow['product_id']] = true;
+        $variantProducts[] = array(
+            'id' => (int)$variantRow['product_id'],
+            'title' => (string)$variantRow['product_title'],
+            'thumb' => (string)$variantRow['product_thumbnail'],
+            'value' => (int)$variantRow['product_id'] . '&&' . (string)$variantRow['product_title'] . '&&' . (string)$variantRow['product_thumbnail'] . '&&' . (string)$variantRow['link_url'],
+        );
     }
-    mysqli_stmt_close($variantStmt);
+} else {
+    error_log('product variant builder: product list query failed');
 }
 
 // Shared attribute + whether rows use different attributes.

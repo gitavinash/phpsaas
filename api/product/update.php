@@ -1,6 +1,7 @@
 <?php
 
 require_once FUNCTIONS . 'productVariant.php';
+require_once FUNCTIONS . 'productAddon.php';
 
 function update($connection, $data)
 {
@@ -234,16 +235,48 @@ function update($connection, $data)
                     );
                     $updateVariantLabels = $variantSync['ok'];
 
-                    if ($updateProduct && $addRedirect && $updateInventtory && $updateMeta && $updateTags && $updateProductMeta && $updateVariantLabels) {
+                    /* Add-ons: apply to other products and/or save as default for new products */
+
+                    $addonScope = iswAddonScopeFromPost($_POST['addonScope'] ?? '');
+                    $addonScopeCategory = (int)($_POST['addonScopeCategory'] ?? 0);
+                    $addonEntries = iswAddonEntriesFromPost($_POST['addOnProducts'] ?? array());
+                    $addonApplied = TRUE;
+                    $addonError = '';
+                    $addonMsg = '';
+                    if ($addonScope === 'category' && $addonScopeCategory <= 0) {
+
+                        $addonApplied = FALSE;
+                        $addonError = 'Please choose a category to apply the add-ons to';
+                    } elseif ($addonScope === 'all' || $addonScope === 'category') {
+
+                        $addonApply = iswApplyAddonsToProducts($connection, $addonEntries, $addonScope, $addonScopeCategory, (int)$id);
+                        $addonApplied = $addonApply['ok'];
+                        if (!$addonApplied) {
+                            $addonError = 'Could not apply add-ons to other products';
+                        } elseif ($addonApply['count'] > 0) {
+                            $addonMsg = ' Add-ons added to ' . (int)$addonApply['count'] . ' product' . (($addonApply['count'] === 1) ? '' : 's') . '.';
+                        }
+                    }
+                    if ($addonApplied && (string)($_POST['addonSetDefault'] ?? '') === '1') {
+
+                        $addonApplied = iswSaveDefaultAddons($connection, $addonEntries);
+                        if ($addonApplied) {
+                            $addonMsg .= empty($addonEntries) ? ' Default add-ons for new products cleared.' : ' Saved as default add-ons for new products.';
+                        } else {
+                            $addonError = 'Could not save the default add-ons for new products';
+                        }
+                    }
+
+                    if ($updateProduct && $addRedirect && $updateInventtory && $updateMeta && $updateTags && $updateProductMeta && $updateVariantLabels && $addonApplied) {
 
                         $status = 200;
-                        $msg = 'Product update successfully';
+                        $msg = 'Product update successfully.' . $addonMsg . $variantSync['warning'];
                         $redirect = "/dashboard/product/?type=edit&editor=true&id=" . base64_encode($id);
                         mysqli_query($connection, "COMMIT");
                     } else {
 
                         echo $updateProduct . ' && ' . $addRedirect . ' && ' . $updateInventtory . ' && ' . $updateMeta . ' && ' . $updateTags . ' && ' . $updateProductMeta;
-                        $msg = ($variantSync['ok'] || $variantSync['message'] === '') ? 'Something is wrong while updateing product' : $variantSync['message'];
+                        $msg = ($variantSync['ok'] || $variantSync['message'] === '') ? (($addonError === '') ? 'Something is wrong while updateing product' : $addonError) : $variantSync['message'];
                         mysqli_query($connection, "ROLLBACK");
                     }
                 } else {

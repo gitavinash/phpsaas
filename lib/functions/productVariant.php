@@ -417,7 +417,7 @@ if (!function_exists('iswSyncVariantGroup')) {
      * @param int[]  $selectedIds  variant ids chosen in the form
      * @param string $labelPayload raw posted variantLabels JSON
      * @param int[]  $previousIds  variant ids the product had before this save
-     * @return array('ok' => bool, 'message' => string)
+     * @return array('ok' => bool, 'message' => string, 'warning' => string)
      */
     function iswSyncVariantGroup($connection, $productId, $selectedIds, $labelPayload, $previousIds)
     {
@@ -431,8 +431,17 @@ if (!function_exists('iswSyncVariantGroup')) {
             }
             return $links;
         });
+        $warning = '';
         if (!$plan['ok']) {
-            return array('ok' => false, 'message' => $plan['message']);
+            // Too many products linked through existing data (e.g. legacy one-way links):
+            // don't block the save, just sync this product with the variants picked in the form.
+            $plan = iswVariantExpandGroup($productId, $selectedIds, $previousIds, function ($ids) {
+                return array();
+            }, PHP_INT_MAX, 0);
+            $warning = ' Only the selected variants were linked, because the existing variant group has more than ' . (int)ISW_VARIANT_GROUP_MAX . ' products.';
+            if (count($plan['group']) > ISW_VARIANT_GROUP_MAX) {
+                return array('ok' => false, 'message' => 'A variant group can have at most ' . (int)ISW_VARIANT_GROUP_MAX . ' products.', 'warning' => '');
+            }
         }
         $removed = $plan['removed'];
 
@@ -441,7 +450,7 @@ if (!function_exists('iswSyncVariantGroup')) {
         $res = mysqli_query($connection, "SELECT product_id, product_title, product_thumbnail, link_url FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id = product_id WHERE product_id IN (" . implode(',', array_map('intval', $plan['group'])) . ") AND product_site_id={$siteId} AND link_site_id={$siteId} AND link_type='product' AND link_status=200");
         if (!$res) {
             error_log('iswSyncVariantGroup: details query failed');
-            return array('ok' => false, 'message' => 'Could not load variant products.');
+            return array('ok' => false, 'message' => 'Could not load variant products.', 'warning' => '');
         }
         while ($row = mysqli_fetch_assoc($res)) {
             $details[(int)$row['product_id']] = array((string)$row['product_id'], (string)$row['product_title'], (string)$row['product_thumbnail'], (string)$row['link_url']);
@@ -479,7 +488,7 @@ if (!function_exists('iswSyncVariantGroup')) {
             if (!iswVariantWriteVariation($connection, $memberId, iswVariantEncodeEntries($entries))
                 || !iswVariantUpsertLabels($connection, $memberId, iswVariantLabelsJsonFor($memberId, $others, $labels))) {
                 error_log('iswSyncVariantGroup: write failed for product ' . $memberId);
-                return array('ok' => false, 'message' => 'Could not update linked variant products.');
+                return array('ok' => false, 'message' => 'Could not update linked variant products.', 'warning' => '');
             }
         }
 
@@ -504,11 +513,11 @@ if (!function_exists('iswSyncVariantGroup')) {
                 if (!iswVariantWriteVariation($connection, $removedId, iswVariantEncodeEntries($kept))
                     || !iswVariantUpsertLabels($connection, $removedId, $labelsJson)) {
                     error_log('iswSyncVariantGroup: unlink failed for product ' . $removedId);
-                    return array('ok' => false, 'message' => 'Could not update removed variant products.');
+                    return array('ok' => false, 'message' => 'Could not update removed variant products.', 'warning' => '');
                 }
             }
         }
 
-        return array('ok' => true, 'message' => '');
+        return array('ok' => true, 'message' => '', 'warning' => $warning);
     }
 }
