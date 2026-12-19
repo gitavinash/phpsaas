@@ -78,6 +78,7 @@ API/v3/
 | **Packages** | List Catalog | `GET` | `/api/v3/packages/list.php` |
 | **Packages** | Publish Package | `POST` | `/api/v3/packages/publish.php` |
 | **Itinerary** | AI Generator | `POST` | `/api/v3/itinerary/generate.php` |
+| **Itinerary** | Package Search (Send Itinerary) | `GET` | `/api/v3/itinerary/list.php` |
 | **Dashboard** | Executive KPIs | `GET` | `/api/v3/dashboard/overview.php` |
 | **WhatsApp** | List Chats | `GET` | `/api/v3/whatsapp/chats.php` |
 | **WhatsApp** | Send Message | `POST` | `/api/v3/whatsapp/messages.php` |
