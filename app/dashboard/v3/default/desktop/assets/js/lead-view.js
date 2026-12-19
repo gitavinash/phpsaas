@@ -6794,7 +6794,8 @@
                 } else {
                   duration = "Standard";
                 }
-                options += `<option value="${idx}" data-title="${pkg.tour_package_title}" data-duration="${duration}" data-price="${adultRate}">${pkg.tour_package_title} • ${duration} • ₹${adultRate}/person</option>`;
+                const safeTitle = escapeHtml(pkg.tour_package_title || "");
+                options += `<option value="${idx}" data-title="${safeTitle}" data-duration="${escapeHtml(duration)}" data-price="${escapeHtml(adultRate)}">${safeTitle} • ${escapeHtml(duration)} • ₹${escapeHtml(adultRate)}/person</option>`;
               });
               options += `<option value="custom" data-title="Create Custom Itinerary from Scratch" data-duration="Custom" data-price="0">Create Custom Itinerary from Scratch</option>`;
 
@@ -6821,17 +6822,17 @@
                     if (opt.id === "custom") {
                       return $(`
                         <div class="v3-select2-pkg-row">
-                          <span class="v3-select2-pkg-title"><i class="fi fi-rr-plus"></i> ${title}</span>
+                          <span class="v3-select2-pkg-title"><i class="fi fi-rr-plus"></i> ${escapeHtml(title)}</span>
                         </div>
                       `);
                     }
 
                     return $(`
                       <div class="v3-select2-pkg-row">
-                        <span class="v3-select2-pkg-title">${title}</span>
+                        <span class="v3-select2-pkg-title">${escapeHtml(title)}</span>
                         <div class="v3-select2-pkg-meta">
-                          ${duration ? `<span class="v3-select2-pkg-badge"><i class="fi fi-rr-calendar"></i> ${duration}</span>` : ""}
-                          <span class="v3-select2-pkg-price">₹${price} / person</span>
+                          ${duration ? `<span class="v3-select2-pkg-badge"><i class="fi fi-rr-calendar"></i> ${escapeHtml(duration)}</span>` : ""}
+                          <span class="v3-select2-pkg-price">₹${escapeHtml(price)} / person</span>
                         </div>
                       </div>
                     `);
@@ -6844,7 +6845,7 @@
                     const price = $el.data("price") || "";
                     if (opt.id === "custom") return title;
                     return $(
-                      `<span><strong>${title}</strong> ${duration ? `(${duration})` : ""} • ₹${price}/person</span>`,
+                      `<span><strong>${escapeHtml(title)}</strong> ${duration ? `(${escapeHtml(duration)})` : ""} • ₹${escapeHtml(price)}/person</span>`,
                     );
                   },
                 });

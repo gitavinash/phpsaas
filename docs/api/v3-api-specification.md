@@ -378,6 +378,12 @@ Triggers the smart heuristic AI itinerary generator to construct a customized da
   }
   ```
 
+#### `GET /api/v3/itinerary/list.php`
+Searches Live (`tour_package_status = 1`) tour packages of the current site for the lead "Send Itinerary" modal.
+- **Query:** `destination` (free text, `City`, `State, Country`, `City (State, Country)` or a lead subject such as `Kashmir Tour Package`), `theme` (optional, case-insensitive exact match), `search` (optional), `limit` (1-100, default 50).
+- **Matching:** the destination is split into place parts. First, every part must match the package city, state, country or title. If nothing matches, it falls back to any keyword (generic words like *tour*, *package*, *days* and numbers are ignored), ranked with title/city hits first.
+- **Response `200 OK`:** legacy shape `{status: 'success'|'warning', httpStatus, msg, count, itineraryList[]}`. `warning` with `httpStatus: 404` means no match.
+
 #### `GET /api/v3/itinerary/show.php`
 Renders the quotation presentation for client dispatch (supports `template=mit`, `standard`, `modern`, `aleya`).
 
