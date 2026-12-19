@@ -1,5 +1,7 @@
 <?php
 
+require_once FUNCTIONS . 'productVariant.php';
+
 function update($connection, $data)
 {
 
@@ -122,6 +124,15 @@ function update($connection, $data)
 
                     $brand = ((isset($brand)) ? $brand : 0);
 
+                    /** Variant ids before this save (to unlink removed variants) */
+
+                    $variantPreviousIds = array();
+                    if ($previousVariation = mysqli_query($connection, "SELECT inventory_variation FROM " . TABLE_PREFIX . "inventory INNER JOIN " . TABLE_PREFIX . "product ON product_id = inventory_relation_id WHERE inventory_relation_id=" . (int)$id . " AND product_site_id=" . (int)SITE_ID . " LIMIT 1")) {
+                        if ($previousVariationRow = mysqli_fetch_assoc($previousVariation)) {
+                            $variantPreviousIds = iswVariantEntryIds($previousVariationRow['inventory_variation']);
+                        }
+                    }
+
                     /** Start updating in products */
 
                     mysqli_query($connection, "START TRANSACTION");
@@ -190,6 +201,10 @@ function update($connection, $data)
 
                         foreach ($_POST['productMeta'] as $product_meta_key => $product_meta_value) {
 
+                            if ((string)$product_meta_key === 'variant_labels') {
+                                continue;
+                            }
+
                             if ($checkMeta = mysqli_query($connection, "SELECT product_meta_id FROM " . TABLE_PREFIX . "product_meta WHERE product_meta_key='{$product_meta_key}' AND product_meta_relation_id='{$id}' AND product_meta_site_id=" . SITE_ID)) {
 
                                 if (mysqli_num_rows($checkMeta) != 0) {
@@ -208,7 +223,18 @@ function update($connection, $data)
                         $updateProductMeta = true;
                     }
 
-                    if ($updateProduct && $addRedirect && $updateInventtory && $updateMeta && $updateTags && $updateProductMeta) {
+                    // Variants: sync the whole variant group (labels + links on every member)
+
+                    $variantSync = iswSyncVariantGroup(
+                        $connection,
+                        (int)$id,
+                        iswVariantSelectedIds($_POST['similarProducts'] ?? array()),
+                        $_POST['variantLabels'] ?? '',
+                        $variantPreviousIds
+                    );
+                    $updateVariantLabels = $variantSync['ok'];
+
+                    if ($updateProduct && $addRedirect && $updateInventtory && $updateMeta && $updateTags && $updateProductMeta && $updateVariantLabels) {
 
                         $status = 200;
                         $msg = 'Product update successfully';
@@ -217,7 +243,7 @@ function update($connection, $data)
                     } else {
 
                         echo $updateProduct . ' && ' . $addRedirect . ' && ' . $updateInventtory . ' && ' . $updateMeta . ' && ' . $updateTags . ' && ' . $updateProductMeta;
-                        $msg = 'Something is wrong while updateing product';
+                        $msg = ($variantSync['ok'] || $variantSync['message'] === '') ? 'Something is wrong while updateing product' : $variantSync['message'];
                         mysqli_query($connection, "ROLLBACK");
                     }
                 } else {

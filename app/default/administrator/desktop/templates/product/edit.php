@@ -1,5 +1,9 @@
 <?php
 
+require_once FUNCTIONS . 'duplicate.php';
+require_once FUNCTIONS . 'productVariant.php';
+
+$variant_labels = '';
 $id = base64_decode($id);
 
 if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX . "product, " . TABLE_PREFIX . "inventory, " . TABLE_PREFIX . "link, " . TABLE_PREFIX . "meta, " . TABLE_PREFIX . "category WHERE category_id=product_category AND inventory_relation_id=product_id AND link_type='product' AND link_relation_id=product_id AND meta_relation_id=link_id AND product_id='{$id}' AND link_status!=301 AND product_type='product' AND link_site_id=" . APP_SITE_ID . " LIMIT 1")) {
@@ -34,6 +38,8 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
 <?php
     }
 }
+
+$variantLabelData = iswDecodeVariantLabels((string)$variant_labels);
 
 ?>
 <div class="product-add-ui">
@@ -74,7 +80,7 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
                         <li id="productInventory">Inventory</li>
                         <li id="productShipping">Shipping</li>
                         <li id="productGallery">Gallery</li>
-                        <li id="productAttributesDetails">Attributes</li>
+                        <li id="productAttributesDetails">Variants</li>
                         <li id="productAddOnsDetails">Add Ons</li>
                         <li id="productAdditionalDetails">Additional Details</li>
                     </ul>
@@ -232,65 +238,11 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
                         ?>
                     </div>
                     <div class="productAttributesDetails generalTab" style="display: none;">
-                        <div class="productDiv">
-                            <div class="form-group">
-                                <label>Select product varients ( select multiple )</label>
-                                <select name="similarProducts[]" class="form-control inside-shadow selectSimilarProduct"
-                                    multiple="multiple">
-                                    <?php
-
-                                    $allProductList = mysqli_query($connection, "SELECT product_id as varientProductId, product_title as varientProductTitle, product_thumbnail as varientProductThumbnail, link_url as varientProductURL FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id = product_id WHERE link_status=200 AND link_type='product' AND product_status=1 AND product_id!='{$id}' AND link_site_id=" . SITE_ID . " ORDER BY product_title ASC");
-                                    $allProductOptionsDropDown = '';
-
-                                    $varientProductList = []; // initialize
-
-                                    if (!empty($inventory_variation)) {
-                                        $decoded = base64_decode($inventory_variation, true);
-                                        $similarProductsList = json_decode($decoded, true);
-
-                                        if (is_array($similarProductsList)) {
-                                            $selectedIds = [];
-
-                                            foreach ($similarProductsList as $item) {
-                                                if (isset($item[0])) {
-                                                    $selectedIds[] = $item[0];
-                                                }
-                                            }
-
-                                            while ($productData = mysqli_fetch_assoc($allProductList)) {
-                                                extract($productData); // defines $varientProductId, $varientProductTitle, etc.
-
-                                                $isSelected = in_array($varientProductId, $selectedIds) ? "selected" : "";
-                                                $value = "{$varientProductId}&&{$varientProductTitle}&&{$varientProductThumbnail}&&{$varientProductURL}";
-
-                                                $varientProductList[] = "<option value='{$value}' {$isSelected}>{$varientProductTitle}</option>";
-                                            }
-
-                                            echo implode('', $varientProductList);
-                                        } else {
-                                            // fallback if decoding failed
-                                            while ($productData = mysqli_fetch_assoc($allProductList)) {
-                                                extract($productData);
-                                                $value = "{$varientProductId}&&{$varientProductTitle}&&{$varientProductThumbnail}&&{$varientProductURL}";
-                                                echo "<option value='{$value}'>{$varientProductTitle}</option>";
-                                            }
-                                        }
-                                    } else {
-                                        // fallback if no variation set
-                                        while ($productData = mysqli_fetch_assoc($allProductList)) {
-                                            extract($productData);
-                                            $value = "{$varientProductId}&&{$varientProductTitle}&&{$varientProductThumbnail}&&{$varientProductURL}";
-                                            echo "<option value='{$value}'>{$varientProductTitle}</option>";
-                                        }
-                                    }
-
-
-
-                                    ?>
-                                </select>
-                            </div>
-                        </div>
-
+                        <?php
+                        $variantCurrentProductId = (int)$id;
+                        $variantSavedVariation = (string)($inventory_variation ?? '');
+                        require __DIR__ . '/variant-labels.php';
+                        ?>
                     </div>
                     <div class="productAddOnsDetails generalTab" style="display: none;">
                         <div class="productDiv">
@@ -595,6 +547,7 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
             }
         });
     }
+
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initProductTabs);

@@ -1,3 +1,14 @@
+<?php
+/** Variant labels: show the admin's label instead of the product name when set */
+require_once FUNCTIONS . 'productVariant.php';
+$variant_labels = '';
+if ($variantLabelMeta = mysqli_query($connection, "SELECT product_meta_value FROM " . TABLE_PREFIX . "product_meta WHERE product_meta_key='variant_labels' AND product_meta_relation_id=" . (int)$product_id . " AND product_meta_site_id=" . (int)SITE_ID . " LIMIT 1")) {
+    if ($variantLabelRow = mysqli_fetch_assoc($variantLabelMeta)) {
+        $variant_labels = (string)$variantLabelRow['product_meta_value'];
+    }
+}
+$variantLabelMap = iswGetVariantLabelMap($variant_labels);
+?>
 <?php require_once 'header.php' ?>
 <div class="common_banner">
     <h1 class="banner_title">Product</h1>
@@ -41,7 +52,7 @@
                         if (is_array($variation)) {
                             foreach ($variation as $item) {
                                 // Ensure expected keys exist
-                                $title = $item[1] ?? 'Untitled';
+                                $title = htmlspecialchars(iswVariantDisplayTitle($variantLabelMap, $item[0] ?? 0, (string) ($item[1] ?? 'Untitled')), ENT_QUOTES, 'UTF-8');
                                 $image = $item[2] ?? '';
                                 $link  = $item[3] ?? '#';
 

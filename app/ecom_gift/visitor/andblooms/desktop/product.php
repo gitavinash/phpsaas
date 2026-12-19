@@ -1,6 +1,7 @@
 <?php
 $whatsappUrl = 'https://wa.me/919910744119?text=' . ((isset($link_type)) ? (($link_type == 'product') ? urlencode('i want to know about ' . $product_title . ' ' . SITE_URL . ACTIVE_URL) : 'Hello') : 'Hello');
 
+$variant_labels = '';
 if ($checkProductMeta = mysqli_query($connection, "SELECT product_meta_key, product_meta_value FROM " . TABLE_PREFIX . "product_meta WHERE product_meta_relation_id='{$product_id}' AND product_meta_site_id=" . SITE_ID)) {
 
     if (mysqli_num_rows($checkProductMeta) != 0) {
@@ -23,6 +24,10 @@ if (isset($inventory_variation) && !empty($inventory_variation)) {
     $decodedVariation = base64_decode($inventory_variation);
     $productAttributes = json_decode($decodedVariation, true) ?: [];
 }
+
+/** Variant labels: show the admin's label instead of the product name when set */
+require_once FUNCTIONS . 'productVariant.php';
+$variantLabelMap = iswGetVariantLabelMap((string)$variant_labels);
 
 /** Decode and fetch add-ons */
 $productAddons = [];
@@ -328,19 +333,20 @@ require_once 'header.php';
                 }
                 $productVarient = implode(',', $productIds);
 
-                if ($productVarient = mysqli_query($connection, "SELECT product_title, product_image, link_url
+                if ($productVarient = mysqli_query($connection, "SELECT product_id, product_title, product_image, link_url
             FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id=product_id
             WHERE product_id IN ({$productVarient}) AND product_site_id=" . SITE_ID . " AND link_site_id=" . SITE_ID
                     . "
             AND link_type='product' AND link_status=200")) {
                     if (mysqli_num_rows($productVarient) > 0) {
                         echo '<div class="mb-6">';
-                        echo '<h3 class="text-lg font-semibold text-gray-800 mb-3">Available Variations</h3>';
+                        echo '<h3 class="text-lg font-semibold text-gray-800 mb-3">' . htmlspecialchars(iswVariantSectionHeading($variantLabelMap, 'Available Variations'), ENT_QUOTES, 'UTF-8') . '</h3>';
                         echo '<div
                     class="flex overflow-x-auto gap-4 pb-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
                     ';
 
                         while ($productVarientData = mysqli_fetch_assoc($productVarient)) {
+                            $variantDisplayTitle = htmlspecialchars(iswVariantDisplayTitle($variantLabelMap, $productVarientData['product_id'], $productVarientData['product_title']), ENT_QUOTES, 'UTF-8');
                             echo "<a href='{$productVarientData['link_url']}' class='flex-shrink-0 group'>";
                             echo "<div
                             class='relative w-32 h-40 rounded-lg overflow-hidden border-2 border-gray-200 hover:border-primary transition-all duration-300 hover:shadow-lg'>
@@ -353,7 +359,7 @@ require_once 'header.php';
                             echo "<div class='absolute bottom-0 left-0 right-0 p-2.5'>";
                             echo "<p class='text-white font-medium text-xs line-clamp-2 drop-shadow-lg'
                                     style='text-shadow: 0 2px 8px rgba(0,0,0,0.9);'>
-                                    {$productVarientData['product_title']}</p>";
+                                    {$variantDisplayTitle}</p>";
                             echo "</div>";
                             echo "<div
                                 class='absolute inset-0 bg-primary/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300'>

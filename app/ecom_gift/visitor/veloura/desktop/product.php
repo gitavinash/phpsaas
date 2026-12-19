@@ -12,6 +12,7 @@ if (empty($product_id)) {
 $siteBrandName = defined('SITE_NAME') && !empty(SITE_NAME) ? html_entity_decode(SITE_NAME, ENT_QUOTES, 'UTF-8') : 'AndBlooms';
 $whatsappUrl = 'https://wa.me/919910744119?text=' . ((isset($link_type)) ? (($link_type == 'product') ? urlencode('Hello ' . $siteBrandName . ' Team, I would like to enquire about ' . $product_title . ' ' . SITE_URL . ACTIVE_URL) : 'Hello') : 'Hello');
 
+$variant_labels = '';
 if ($checkProductMeta = mysqli_query($connection, "SELECT product_meta_key, product_meta_value FROM " . TABLE_PREFIX . "product_meta WHERE product_meta_relation_id='{$product_id}' AND product_meta_site_id=" . SITE_ID)) {
     if (mysqli_num_rows($checkProductMeta) != 0) {
         $productMeta = array();
@@ -27,6 +28,10 @@ if (isset($inventory_variation) && !empty($inventory_variation)) {
     $decodedVariation = base64_decode($inventory_variation);
     $productAttributes = json_decode($decodedVariation, true) ?: [];
 }
+
+/** Variant labels: show the admin's label instead of the product name when set */
+require_once FUNCTIONS . 'productVariant.php';
+$variantLabelMap = iswGetVariantLabelMap((string)$variant_labels);
 
 /** Decode and fetch add-ons */
 $productAddons = [];
@@ -217,12 +222,12 @@ $galleryJson = safe_html(json_encode($thumbnails, JSON_UNESCAPED_SLASHES | JSON_
             <!-- Variations / Attributes -->
             <?php if (!empty($productAttributes)): ?>
                 <div class="space-y-3 pt-2">
-                    <label class="block text-xs uppercase tracking-wider font-semibold text-[#635E59]">Select Size / Arrangement Style</label>
+                    <label class="block text-xs uppercase tracking-wider font-semibold text-[#635E59]"><?php echo safe_html(iswVariantSectionHeading($variantLabelMap, 'Select Size / Arrangement Style')); ?></label>
                     <div class="flex flex-wrap gap-2.5">
                         <?php foreach ($productAttributes as $idx => $attr): ?>
-                            <button type="button" class="vl-filter-tab text-xs py-2 px-4 <?php echo $idx === 0 ? 'is-active' : ''; ?>">
-                                <?php echo safe_html($attr[0] ?? 'Standard'); ?>
-                            </button>
+                            <a href="<?php echo safe_html((string) ($attr[3] ?? '#')); ?>" class="vl-filter-tab text-xs py-2 px-4">
+                                <?php echo safe_html(iswVariantDisplayTitle($variantLabelMap, $attr[0] ?? 0, (string) ($attr[1] ?? 'Standard'))); ?>
+                            </a>
                         <?php endforeach; ?>
                     </div>
                 </div>

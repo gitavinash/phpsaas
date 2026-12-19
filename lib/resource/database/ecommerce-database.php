@@ -106,6 +106,15 @@
 
   mysqli_query($connection, "ALTER TABLE ".TABLE_PREFIX."inventory
     ADD inventory_variation VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL AFTER inventory_sell_online");
+
+  /** Variant groups store every linked product: widen to LONGTEXT (guarded, see migrate-inventory-variation-longtext.php) */
+
+  $inventoryVariationColumn = mysqli_query($connection, "SHOW COLUMNS FROM ".TABLE_PREFIX."inventory LIKE 'inventory_variation'");
+  $inventoryVariationInfo = $inventoryVariationColumn ? mysqli_fetch_assoc($inventoryVariationColumn) : null;
+  if ($inventoryVariationInfo && stripos((string)$inventoryVariationInfo['Type'], 'varchar') === 0) {
+    mysqli_query($connection, "ALTER TABLE ".TABLE_PREFIX."inventory
+      MODIFY inventory_variation LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
+  }
   
   /** Order Table */
 

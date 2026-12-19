@@ -11,6 +11,7 @@ if (empty($product_id)) {
 
 $whatsappUrl = 'https://wa.me/919910744119?text=' . ((isset($link_type)) ? (($link_type == 'product') ? urlencode('i want to know about ' . $product_title . ' ' . SITE_URL . ACTIVE_URL) : 'Hello') : 'Hello');
 
+$variant_labels = '';
 if ($checkProductMeta = mysqli_query($connection, "SELECT product_meta_key, product_meta_value FROM " . TABLE_PREFIX . "product_meta WHERE product_meta_relation_id='{$product_id}' AND product_meta_site_id=" . SITE_ID)) {
     if (mysqli_num_rows($checkProductMeta) != 0) {
         $productMeta = array();
@@ -26,6 +27,10 @@ if (isset($inventory_variation) && !empty($inventory_variation)) {
     $decodedVariation = base64_decode($inventory_variation);
     $productAttributes = json_decode($decodedVariation, true) ?: [];
 }
+
+/** Variant labels: show the admin's label instead of the product name when set */
+require_once FUNCTIONS . 'productVariant.php';
+$variantLabelMap = iswGetVariantLabelMap((string)$variant_labels);
 
 /** Decode and fetch add-ons */
 $productAddons = [];
@@ -329,26 +334,27 @@ $galleryJson = safe_html(json_encode($thumbnails, JSON_UNESCAPED_SLASHES | JSON_
                 }
                 if (!empty($productIds)) {
                     $productVarientIds = implode(',', $productIds);
-                    if ($productVarient = mysqli_query($connection, "SELECT product_title, product_image, link_url
+                    if ($productVarient = mysqli_query($connection, "SELECT product_id, product_title, product_image, link_url
                         FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id=product_id
                         WHERE product_id IN ({$productVarientIds}) AND product_site_id=" . SITE_ID . " AND link_site_id=" . SITE_ID . "
                         AND link_type='product' AND link_status=200")) {
                         if (mysqli_num_rows($productVarient) > 0) {
             ?>
                             <div>
-                                <h2 class="font-serif text-lg font-medium text-[#1C1A18] mb-3">Available Variations</h2>
+                                <h2 class="font-serif text-lg font-medium text-[#1C1A18] mb-3"><?php echo safe_html(iswVariantSectionHeading($variantLabelMap, 'Available Variations')); ?></h2>
                                 <div class="flex overflow-x-auto gap-3 pb-2 scrollbar-none">
                                     <?php while ($productVarientData = mysqli_fetch_assoc($productVarient)): ?>
+                                        <?php $variantDisplayTitle = iswVariantDisplayTitle($variantLabelMap, $productVarientData['product_id'], ucwords((string) $productVarientData['product_title'])); ?>
                                         <a href="<?php echo safe_html((string) $productVarientData['link_url']); ?>"
                                             class="flex-shrink-0 group w-28 sm:w-32 rounded-xl overflow-hidden border border-[#E6DDD3] hover:border-[#183028] transition-all bg-white">
                                             <div class="relative aspect-[4/5] overflow-hidden bg-[#EFE8DC]">
                                                 <img src="<?php echo safe_html((string) $productVarientData['product_image']); ?>"
-                                                    alt="<?php echo safe_html((string) $productVarientData['product_title']); ?>"
+                                                    alt="<?php echo safe_html($variantDisplayTitle); ?>"
                                                     loading="lazy"
                                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                                 <div class="absolute inset-0 bg-gradient-to-t from-[#183028]/80 via-transparent to-transparent"></div>
                                                 <p class="absolute bottom-0 inset-x-0 p-2 text-white text-xs font-medium line-clamp-2">
-                                                    <?php echo safe_html(ucwords((string) $productVarientData['product_title'])); ?>
+                                                    <?php echo safe_html($variantDisplayTitle); ?>
                                                 </p>
                                             </div>
                                         </a>

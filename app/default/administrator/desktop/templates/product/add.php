@@ -1,5 +1,6 @@
 <?php
 require_once FUNCTIONS . 'duplicate.php';
+require_once FUNCTIONS . 'productVariant.php';
 
 $dupSourceId = iswGetDuplicateSourceId();
 $dupData = ($dupSourceId > 0) ? iswGetDuplicateRecord($connection, 'product', $dupSourceId, SITE_ID) : null;
@@ -32,18 +33,6 @@ $dupHeight = (string)($dupRow['inventory_height'] ?? '');
 $dupPreloadedGallery = ($dupData !== null) ? $dupData['preloaded_gallery'] : array();
 $dupGallerySource = ($dupData !== null) ? (string)$dupData['encoded_source_id'] : '';
 
-$selectedSimilarIds = array();
-if (!empty($dupRow['inventory_variation'])) {
-    $decodedVar = json_decode((string)(base64_decode((string)$dupRow['inventory_variation'], true) ?: ''), true);
-    if (is_array($decodedVar)) {
-        foreach ($decodedVar as $varItem) {
-            if (is_array($varItem) && isset($varItem[0])) {
-                $selectedSimilarIds[] = (string)$varItem[0];
-            }
-        }
-    }
-}
-
 $selectedAddonIds = array();
 if (!empty($dupRow['inventory_addons'])) {
     $decodedAddon = json_decode((string)(base64_decode((string)$dupRow['inventory_addons'], true) ?: ''), true);
@@ -57,7 +46,6 @@ if (!empty($dupRow['inventory_addons'])) {
 }
 
 $allProductList = mysqli_query($connection, "SELECT product_id, product_title, product_thumbnail, link_url FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id = product_id WHERE link_status=200 AND link_type='product' AND product_status=1 AND link_site_id=" . SITE_ID . " ORDER BY product_title ASC");
-$similarProductOptions = '';
 $addOnProductOptions = '';
 
 if ($allProductList && mysqli_num_rows($allProductList) != 0) {
@@ -69,9 +57,7 @@ if ($allProductList && mysqli_num_rows($allProductList) != 0) {
         $optValEsc = iswEscHtml("{$optId}&&{$optTitle}&&{$optThumb}&&{$optUrl}");
         $optTitleEsc = iswEscHtml($optTitle);
 
-        $simSel = in_array($optId, $selectedSimilarIds, true) ? ' selected' : '';
         $addonSel = in_array($optId, $selectedAddonIds, true) ? ' selected' : '';
-        $similarProductOptions .= "<option value='{$optValEsc}'{$simSel}>{$optTitleEsc}</option>";
         $addOnProductOptions .= "<option value='{$optValEsc}'{$addonSel}>{$optTitleEsc}</option>";
     }
 }
@@ -93,6 +79,7 @@ $selectedCategoryId = ($dupData !== null) ? (int)($dupRow['product_category'] ??
 $dupTagsCsv = ($dupData !== null) ? (string)$dupData['tags_csv'] : '';
 $dupFeatureImg = (string)($dupRow['product_image'] ?? '');
 $dupThumbImg = (string)($dupRow['product_thumbnail'] ?? '');
+$variantLabelData = iswDecodeVariantLabels((string)($dupProductMeta['variant_labels'] ?? ''));
 ?>
 
 <div class="product-add-ui">
@@ -129,7 +116,7 @@ $dupThumbImg = (string)($dupRow['product_thumbnail'] ?? '');
                         <li id="productInventory">Inventory</li>
                         <li id="productShipping">Shipping</li>
                         <li id="productGallery">Gallery</li>
-                        <li id="productAttributesDetails">Attributes</li>
+                        <li id="productAttributesDetails">Variants</li>
                         <li id="productAddOnsDetails">Add Ons</li>
                         <li id="productAdditionalDetails">Additional Details</li>
                     </ul>
@@ -256,16 +243,11 @@ $dupThumbImg = (string)($dupRow['product_thumbnail'] ?? '');
 
                     </div>
                     <div class="productAttributesDetails generalTab" style="display: none;">
-                        <div class="productDiv">
-                            <div class="form-group">
-                                <label>Select product varients ( select multiple )</label>
-                                <select name="similarProducts[]" class="form-control inside-shadow selectSimilarProduct"
-                                    multiple="multiple">
-                                    <?php echo $similarProductOptions; ?>
-                                </select>
-                            </div>
-                        </div>
-
+                        <?php
+                        $variantCurrentProductId = 0;
+                        $variantSavedVariation = (string)($dupRow['inventory_variation'] ?? '');
+                        require __DIR__ . '/variant-labels.php';
+                        ?>
                     </div>
                     <div class="productAddOnsDetails generalTab" style="display: none;">
                         <div class="productDiv">
@@ -496,6 +478,8 @@ $dupThumbImg = (string)($dupRow['product_thumbnail'] ?? '');
             }
         });
     }
+
+
 
     if (document.readyState === 'loading') {
         $(document).ready(initProductTabs);

@@ -2,6 +2,7 @@
 
 require_once LOGIN_CHECK;
 require_once FUNCTIONS . 'duplicate.php';
+require_once FUNCTIONS . 'productVariant.php';
 
 function publish($connection, $data)
 {
@@ -177,6 +178,9 @@ function publish($connection, $data)
 
                             foreach ($_POST['productMeta'] as $product_meta_key => $product_meta_value) {
 
+                                if ((string)$product_meta_key === 'variant_labels') {
+                                    continue;
+                                }
                                 $safeMetaKey = mysqli_real_escape_string($connection, (string)$product_meta_key);
                                 $safeMetaVal = mysqli_real_escape_string($connection, (string)$product_meta_value);
                                 $metaInserted = mysqli_query($connection, "INSERT INTO " . TABLE_PREFIX . "product_meta(product_meta_relation_id, product_meta_site_id, product_meta_key, product_meta_value, product_meta_status) VALUES('{$productID}', " . SITE_ID . ", '{$safeMetaKey}', '{$safeMetaVal}', 1)");
@@ -186,7 +190,18 @@ function publish($connection, $data)
                             }
                         }
 
-                        if ($addNewProduct && $addNewLink && $addNewInventory && $addNewMeta && $addNewTags && $addProductMeta) {
+                        /* Variants: sync the whole variant group (labels + links on every member) */
+
+                        $variantSync = iswSyncVariantGroup(
+                            $connection,
+                            (int)$productID,
+                            iswVariantSelectedIds($_POST['similarProducts'] ?? array()),
+                            $_POST['variantLabels'] ?? '',
+                            array()
+                        );
+                        $addVariantLabels = $variantSync['ok'];
+
+                        if ($addNewProduct && $addNewLink && $addNewInventory && $addNewMeta && $addNewTags && $addProductMeta && $addVariantLabels) {
 
                             $status = 200;
                             $msg = 'Product add successfully';
@@ -194,7 +209,7 @@ function publish($connection, $data)
                             mysqli_query($connection, "COMMIT");
                         } else {
 
-                            $msg = 'Something is wrong while adding new product';
+                            $msg = ($variantSync['ok'] || $variantSync['message'] === '') ? 'Something is wrong while adding new product' : $variantSync['message'];
                             mysqli_query($connection, "ROLLBACK");
                         }
                     } else {
