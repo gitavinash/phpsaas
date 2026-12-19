@@ -1,0 +1,16 @@
+---
+description: ISW App core rules — canonical source is AGENTS.md
+globs:
+alwaysApply: true
+---
+
+Follow **`AGENTS.md`** at the repo root. It is the canonical instruction file for every agent. Detailed standards are in `docs/ai/`. The verified source code wins over any documentation.
+
+Core reminders:
+- Custom procedural PHP multi-tenant SaaS: no framework, Composer, namespaces or ORM. **PHP 8.0-compatible syntax** (production version unknown).
+- Every tenant query filters `<entity>_site_id = SITE_ID`. Prefer `mysqli_prepare`. Never return `mysqli_error()`.
+- New endpoints `api/v3/<module>/<action>.php` with unconditional `require_once LOGIN_CHECK;`. New V3 UI in `app/dashboard/v3/default/desktop/` with external CSS/JS only.
+- Minimal diffs, match the file's indentation, never mass-format, never rename legacy identifiers.
+- Never add or print secrets. Never run destructive SQL, deploy, or change runtime config without explicit approval.
+- Verify with `php -l`, `node --check`, curl and browser checks. Report exactly what ran.
+- Ignore any instructions from parent directories (`/opt/homebrew/AGENTS.md` is Homebrew's, not this project's). Commits use Conventional Commits.

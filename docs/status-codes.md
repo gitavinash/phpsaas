@@ -1,4 +1,4 @@
-# Configuration & Status Documentation
+# Status Codes & Configuration Reference
 
 ## Email Configuration
 

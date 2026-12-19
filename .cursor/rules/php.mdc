@@ -1,0 +1,15 @@
+---
+description: PHP coding, compatibility and SQL rules for ISW PHP files
+globs: **/*.php
+alwaysApply: false
+---
+
+Full detail: `docs/ai/PHP_CODING_STANDARDS.md`, `docs/ai/DATABASE_STANDARDS.md`, `docs/ai/BACKEND_STANDARDS.md`.
+
+- PHP 8.0 syntax only. No enums, readonly, `never`, `f(...)`, typed class constants, property hooks, `array_find`, `json_validate`. Write `?Type $x = null`.
+- Procedural. `require_once` + path constants. Helper libraries loaded on demand (`require_once UTIL_FUNCTIONS;`). `function_exists` guards for shared helpers. No closing `?>` in logic files.
+- Match indentation (tabs in old core files, 4 spaces elsewhere). Don't reformat or rename existing identifiers.
+- Router escapes and `extract()`s request params into globals. JSON bodies are not escaped. Initialise variables and cast input.
+- SQL: `<entity>_site_id = SITE_ID`, `mysqli_prepare` + `mysqli_stmt_bind_param` for external input, explicit columns, no queries in loops, transactions for multi-writes, `error_log()` instead of returning `mysqli_error()`. Never invent columns.
+- Schema changes: idempotent guarded scripts mirrored to `lib/resource/database/`. Never run them without approval.
+- Run `php -l` on changed files.

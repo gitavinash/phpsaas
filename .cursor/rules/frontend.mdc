@@ -1,0 +1,14 @@
+---
+description: V3 SPA dashboard and visitor theme frontend rules
+globs: app/**/*.php,app/**/*.js,app/**/*.css
+alwaysApply: false
+---
+
+Full detail: `docs/ai/FRONTEND_STANDARDS.md`.
+
+- V3 (`app/dashboard/v3/default/desktop/`): no new inline CSS/JS (`style=`, `<style>`, `on*=`, `<script>`). Assets in `assets/css|js/<module>.*`, registered in `header.php`/`footer.php` or lazy-loaded with `ensureScriptLoaded`.
+- jQuery SPA: `main .container` swap. Delegated `$(document).on(...)`. Init on ready and `$(document).on('spa:loaded')` (jQuery event; native listeners never fire). `data-no-spa` forces a full load.
+- `/api/v3/<module>/<action>/` slash URLs only. No Bootstrap in V3. Use `admin.css` utilities and `--brand-*` tokens. SweetAlert2 v7 (`type:`). `popUpMessage()`. `enableButtonWithCTA` leaves the button disabled.
+- Edit unminified `app.js`/`admin.css`. Don't regenerate `.min` files.
+- Visitor themes: theme's own framework, partials, `DEFAULT_META`. Forms post hidden `type` + `recaptcha_token`.
+- Escape with `safe_html()`. Use `.text()` for untrusted data. No `console.log`. `node --check` changed JS.

@@ -1,0 +1,14 @@
+---
+description: Security requirements for endpoints, auth, uploads and templates
+globs: api/**/*.php,lib/modules/**/*.php,router/**/*.php
+alwaysApply: false
+---
+
+Full detail: `docs/ai/SECURITY_STANDARDS.md`. Many existing files violate these rules. Don't copy them; report them.
+
+- Unconditional `LOGIN_CHECK` on non-public endpoints. Role, tenant and owner checks. Never trust client-supplied role, site or user ids or the `user_type` cookie.
+- Prepared statements / casts. `safe_html()` output escaping (the router escapes for SQL, not HTML).
+- POST for mutations. Public endpoints, webhooks and cron verify a secret with `hash_equals`.
+- Uploads: `finfo` MIME + extension allow-list, generated names, never executable, under `upload/<domain>/`.
+- New passwords use `password_hash`/`password_verify`. Don't change the legacy login scheme without a task.
+- Never add or print secrets. Never return `mysqli_error()`, traces or paths.
