@@ -27,7 +27,7 @@ $input = evGetRequestInput();
 
 $eventId     = evDecodeId($input['id'] ?? 0);
 $title       = trim((string)($input['title'] ?? ''));
-$categoryId  = isset($input['category_id']) ? (int)$input['category_id'] : 0;
+$categoryId  = evDecodeId($input['category_id'] ?? 0);
 $slugInput   = trim((string)($input['slug'] ?? ''));
 $highlight   = trim((string)($input['highlight'] ?? ''));
 $description = trim((string)($input['description'] ?? ''));
@@ -255,6 +255,16 @@ try {
         $existing = mysqli_fetch_assoc($check);
         if (!$removeImage && $imageEsc === '') {
             $imageEsc = mysqli_real_escape_string($connection, (string)$existing['event_image']);
+        }
+
+        // Keep the live URL when the slug is unchanged, so assigning a category does not break existing links
+        $curLink = mysqli_query($connection, "SELECT link_url FROM {$tblPrefix}link WHERE link_relation_id = {$eventId} AND link_type = 'event' AND link_site_id = {$siteId} LIMIT 1");
+        if ($curLink && ($curRow = mysqli_fetch_assoc($curLink))) {
+            $curTail = basename(trim((string)$curRow['link_url'], '/'));
+            if ($curTail !== '' && evSlugify($curTail) === $slugTail) {
+                $fullSlug = (string)$curRow['link_url'];
+                $slugEsc = mysqli_real_escape_string($connection, $fullSlug);
+            }
         }
 
         // Check slug conflict excluding self

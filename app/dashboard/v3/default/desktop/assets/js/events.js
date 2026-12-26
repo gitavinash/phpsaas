@@ -464,7 +464,7 @@
       }
       let html = "";
       visible.forEach(function (item) {
-        const idVal = String(item.id || item.numeric_id);
+        const idVal = String(item.numeric_id || item.id);
         html += '<label class="ev-cat-radio-item"><input type="radio" name="category_id" value="' + self.esc(idVal) + '"' + (sel !== "0" && sel === idVal ? " checked" : "") + '><span>' + self.esc(item.title) + '</span></label>';
       });
       $box.html(html);
@@ -574,6 +574,7 @@
             $("#evFieldSlug").val(ev.slug + "-repeat").removeData("manual");
           } else {
             $("#evFieldSlug").val(ev.slug).data("manual", true);
+            $("#evTabShare").data("savedLink", { slug: ev.slug, url: ev.link_url });
           }
           $('input[name="category_id"][value="' + (ev.category_id || 0) + '"]').prop("checked", true);
           $("#evFieldHighlight").val(ev.highlight);
@@ -735,6 +736,7 @@
       self.resetMediaState();
       self.renderTagChips("");
       self.syncRepeatUi();
+      $("#evTabShare").removeData("savedLink");
       $("#evFieldMetaTitle, #evFieldFbTitle, #evFieldTwTitle, #evFieldSlug, #evShareMessageInput").removeData("manual");
       $('#evShareCtaPills .ev-cta-pill[data-custom-saved="1"]').remove();
       $("#evShareCtaPills .ev-cta-pill").removeClass("active").first().addClass("active");
@@ -778,6 +780,10 @@
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, "-")
         .replace(/^-+|-+$/g, "") || "upcoming-event";
+      const saved = $("#evTabShare").data("savedLink");
+      if (saved && saved.url && saved.slug === $("#evFieldSlug").val()) {
+        return origin + "/" + String(saved.url).replace(/^\/+/, "");
+      }
       return origin + "/events/" + slug + "/";
     },
 
