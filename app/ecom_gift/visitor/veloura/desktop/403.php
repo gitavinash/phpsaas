@@ -12,12 +12,6 @@ $errorLinkType = isset($link_type) ? (string)$link_type : '';
 $isDraftAccess = ($errorLinkStatus === '206');
 $isDraftProduct = ($isDraftAccess && $errorLinkType === 'product');
 
-$errorPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
-if ($errorPath === '' || $errorPath[0] !== '/') {
-    $errorPath = '/';
-}
-$staffLoginUrl = '/login/?redirect_url=' . rawurlencode($errorPath);
-
 $errorBadge = $isDraftAccess ? 'Not Yet Published' : 'Access Restricted';
 $errorHeading = $isDraftProduct
     ? 'This Creation Isn&rsquo;t Live Yet'
@@ -25,11 +19,11 @@ $errorHeading = $isDraftProduct
 $errorDescription = $isDraftProduct
     ? 'This product is currently saved as a draft and is not available to shoppers yet. Explore our latest fresh floral arrivals below.'
     : ($isDraftAccess
-        ? 'This page is currently saved as a draft and is visible only to our team until published. Explore our live arrivals below.'
+        ? 'This page is currently saved as a draft and is not publicly available yet. Explore our live arrivals below.'
         : 'You do not have permission to view this page. You can return home or browse our popular categories below.');
 
-$meta_title = ($isDraftAccess ? 'Draft Preview Restricted' : 'Access Restricted') . ' | ' . (defined('SITE_NAME') ? SITE_NAME : 'Store');
-$meta_description = $isDraftAccess ? 'This item is currently saved as a draft and restricted to store staff.' : 'Access to this resource is restricted.';
+$meta_title = ($isDraftAccess ? 'Not Yet Published' : 'Access Restricted') . ' | ' . (defined('SITE_NAME') ? SITE_NAME : 'Store');
+$meta_description = $isDraftAccess ? 'This item is currently saved as a draft and is not publicly available.' : 'Access to this resource is restricted.';
 $meta_robots = 'noindex, nofollow';
 $link_type = 'error_403';
 
@@ -52,12 +46,6 @@ include_once 'header.php';
                 <i class="ri-home-4-line" aria-hidden="true"></i>
                 <span>Return Home</span>
             </a>
-            <?php if ($isDraftAccess) { ?>
-                <a href="<?php echo htmlspecialchars($staffLoginUrl, ENT_QUOTES, 'UTF-8'); ?>" class="vl-filter-tab inline-flex items-center justify-center gap-1.5 w-full sm:w-auto">
-                    <i class="ri-login-box-line" aria-hidden="true"></i>
-                    <span>Staff Sign In to Preview</span>
-                </a>
-            <?php } ?>
         </div>
 
         <form action="/search/" method="GET" class="mb-8">
