@@ -31,7 +31,9 @@ if (isset($inventory_variation) && !empty($inventory_variation)) {
 
 /** Variant labels: show the admin's label instead of the product name when set */
 require_once FUNCTIONS . 'productVariant.php';
+$variantLabelData = iswDecodeVariantLabels((string)$variant_labels);
 $variantLabelMap = iswGetVariantLabelMap((string)$variant_labels);
+$selfVariantLabel = trim((string)($variantLabelData['self']['label'] ?? ''));
 
 /** Decode and fetch add-ons */
 $productAddons = [];
@@ -125,6 +127,7 @@ require_once 'header.php';
 $galleryJson = safe_html(json_encode($thumbnails, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 ?>
 
+<div data-pdp-variant-root>
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 md:py-12 pb-28 md:pb-24">
     <!-- Breadcrumb -->
     <nav class="flex items-center text-[#635E59] mb-4 sm:mb-8 overflow-x-auto scrollbar-none" aria-label="Breadcrumb">
@@ -220,18 +223,46 @@ $galleryJson = safe_html(json_encode($thumbnails, JSON_UNESCAPED_SLASHES | JSON_
             <?php endif; ?>
 
             <!-- Variations / Attributes -->
-            <?php if (!empty($productAttributes)): ?>
+            <?php if (!empty($productAttributes)):
+                $vlVariantEntries = array();
+                $vlSelfEntryLabel = $selfVariantLabel !== '' ? $selfVariantLabel : ucwords((string) $product_title);
+                $vlVariantEntries[(int) $product_id] = array(
+                    'id' => (int) $product_id,
+                    'label' => $vlSelfEntryLabel,
+                    'url' => (string) ($link_url ?? ACTIVE_URL),
+                    'active' => true,
+                );
+                foreach ($productAttributes as $attr) {
+                    $attrId = (int) ($attr[0] ?? 0);
+                    if ($attrId <= 0 || $attrId === (int) $product_id) {
+                        continue;
+                    }
+                    $vlVariantEntries[$attrId] = array(
+                        'id' => $attrId,
+                        'label' => iswVariantDisplayTitle($variantLabelMap, $attrId, (string) ($attr[1] ?? 'Standard')),
+                        'url' => (string) ($attr[3] ?? '#'),
+                        'active' => false,
+                    );
+                }
+                ksort($vlVariantEntries);
+                if (count($vlVariantEntries) > 1):
+            ?>
                 <div class="space-y-3 pt-2">
                     <label class="block text-xs uppercase tracking-wider font-semibold text-[#635E59]"><?php echo safe_html(iswVariantSectionHeading($variantLabelMap, 'Select Size / Arrangement Style')); ?></label>
                     <div class="flex flex-wrap gap-2.5">
-                        <?php foreach ($productAttributes as $idx => $attr): ?>
-                            <a href="<?php echo safe_html((string) ($attr[3] ?? '#')); ?>" class="vl-filter-tab text-xs py-2 px-4">
-                                <?php echo safe_html(iswVariantDisplayTitle($variantLabelMap, $attr[0] ?? 0, (string) ($attr[1] ?? 'Standard'))); ?>
+                        <?php foreach ($vlVariantEntries as $entry): ?>
+                            <a href="<?php echo safe_html($entry['url']); ?>"
+                                data-variant-switch
+                                <?php echo $entry['active'] ? 'aria-current="true"' : ''; ?>
+                                class="vl-filter-tab text-xs py-2 px-4<?php echo $entry['active'] ? ' is-active border-[#C47C68] text-[#C47C68] bg-white' : ''; ?>">
+                                <?php echo safe_html($entry['label']); ?>
                             </a>
                         <?php endforeach; ?>
                     </div>
                 </div>
-            <?php endif; ?>
+            <?php
+                endif;
+            endif; ?>
 
             <!-- Add-ons Selection -->
             <?php if (!empty($addonProducts)): ?>
@@ -357,5 +388,7 @@ $galleryJson = safe_html(json_encode($thumbnails, JSON_UNESCAPED_SLASHES | JSON_
         </section>
     <?php endif; ?>
 </div>
+</div>
 
+<script src="<?php echo JS_LIBRARY ?>product-variant-switcher.js?v=<?php echo file_exists(ROOT . JS_LIBRARY . 'product-variant-switcher.js') ? filemtime(ROOT . JS_LIBRARY . 'product-variant-switcher.js') : time(); ?>"></script>
 <?php include_once 'footer.php'; ?>

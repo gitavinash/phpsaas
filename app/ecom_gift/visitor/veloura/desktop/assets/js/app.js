@@ -110,7 +110,7 @@
     /**
      * Single Product & Workshop "Add to Bag" Handler
      */
-    $('#addToCart').on('click', function (e) {
+    $(document).on('click', '#addToCart', function (e) {
       e.preventDefault();
       const $btn = $(this);
       if ($btn.hasClass('is-loading')) return;

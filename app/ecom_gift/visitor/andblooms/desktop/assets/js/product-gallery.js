@@ -10,7 +10,20 @@
 (function () {
   'use strict';
 
+  var activeCleanup = null;
+
   function initProductGallery() {
+    if (typeof activeCleanup === 'function') {
+      activeCleanup();
+      activeCleanup = null;
+    }
+    var cleanupFns = [];
+    function bindWindow(eventName, handler) {
+      window.addEventListener(eventName, handler);
+      cleanupFns.push(function () {
+        window.removeEventListener(eventName, handler);
+      });
+    }
     var mainContainer = document.getElementById('productMainContainer');
     var mainImg = document.getElementById('mainProductImage');
     var ambientBg = document.getElementById('productAmbientBg');
@@ -485,14 +498,14 @@
         applyLightboxTransform();
       });
 
-      window.addEventListener('mousemove', function (e) {
+      bindWindow('mousemove', function (e) {
         if (!isDragging) return;
         lbPanX = e.clientX - dragStartX;
         lbPanY = e.clientY - dragStartY;
         applyLightboxTransform();
       });
 
-      window.addEventListener('mouseup', function () {
+      bindWindow('mouseup', function () {
         if (isDragging) {
           isDragging = false;
           applyLightboxTransform();
@@ -528,7 +541,7 @@
     }
 
     // Keyboard navigation
-    window.addEventListener('keydown', function (e) {
+    bindWindow('keydown', function (e) {
       if (!lightbox || lightbox.classList.contains('hidden')) return;
 
       if (e.key === 'Escape') {
@@ -559,7 +572,14 @@
 
     // Set initial active state
     setActiveImage(0);
+    activeCleanup = function () {
+      for (var i = 0; i < cleanupFns.length; i++) {
+        cleanupFns[i]();
+      }
+    };
   }
+
+  window.initProductGallery = initProductGallery;
 
   // Auto-init on DOMContentLoaded or immediate if ready
   if (document.readyState === 'loading') {

@@ -42,9 +42,9 @@ $(document).ready(function () {
   $(window).on("resize", function () {
     handleSticky(); // Re-run when window is resized
   });
-  /** Add to cart */
+  /** Add to cart (delegated for in-page variant swaps) */
 
-  $("#addToCart").click(function (e) {
+  $(document).on("click", "#addToCart", function (e) {
     e.preventDefault();
     $("#addToCart").hide();
     var productInfo = $("#productInfo").attr("value") || $("#productInfo").val() || "";
@@ -127,7 +127,7 @@ $(document).ready(function () {
     });
   });
 
-  $(".addAddOnProductToCart").click(function (e) {
+  $(document).on("click", ".addAddOnProductToCart", function (e) {
     e.preventDefault();
     $(".addAddOnProductToCart").hide();
 
@@ -550,4 +550,12 @@ $(document).ready(function () {
       });
     });
   }
+
+  // Re-sync PDP sticky bar and add-on state after in-page variant swap
+  document.addEventListener("pdp:variant-loaded", function () {
+    isMainProductAddedToCart = false;
+    if (typeof window.initAndbloomsPdpSticky === "function") {
+      window.initAndbloomsPdpSticky();
+    }
+  });
 });

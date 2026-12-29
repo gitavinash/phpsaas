@@ -244,58 +244,63 @@ $(document).ready(function () {
     }
   });
 
-  // PDP Sticky Action Bar + Add-on Filter Controls (migrated from product.php)
-  var $mediaSticky = $(".product-media-sticky");
-  var $desktopStickyCta = $(".desktop-sticky-cta");
-  var $desktopDefaultCta = $(".desktop-default-cta");
-  var $productDetails = $(".product-details");
+  // PDP Sticky Action Bar + Add-on Filter Controls (re-binds after variant swap)
+  function bindPdpStickyCta() {
+    var $mediaSticky = $(".product-media-sticky");
+    var $desktopStickyCta = $(".desktop-sticky-cta");
+    var $desktopDefaultCta = $(".desktop-default-cta");
+    var $productDetails = $(".product-details");
 
-  if ($desktopStickyCta.length && $desktopDefaultCta.length) {
-    function updatePdpStickyCta() {
-      if (window.innerWidth < 768) {
-        $desktopStickyCta.removeClass("is-active is-visible").css({ left: "", width: "" });
-        $desktopDefaultCta.removeClass("is-hidden");
-        return;
-      }
-      var defaultRect = $desktopDefaultCta[0].getBoundingClientRect();
-      if (defaultRect.bottom < 80) {
-        if ($productDetails.length && !$desktopStickyCta.hasClass("tbe-pdp-sticky")) {
-          var detailsRect = $productDetails[0].getBoundingClientRect();
-          $desktopStickyCta.css({
-            left: detailsRect.left + "px",
-            width: detailsRect.width + "px",
-          });
+    $(window).off("scroll.tbePdpCta resize.tbePdpCta");
+
+    if ($desktopStickyCta.length && $desktopDefaultCta.length) {
+      function updatePdpStickyCta() {
+        if (window.innerWidth < 768) {
+          $desktopStickyCta.removeClass("is-active is-visible").css({ left: "", width: "" });
+          $desktopDefaultCta.removeClass("is-hidden");
+          return;
         }
-        $desktopStickyCta.addClass("is-active is-visible");
-      } else {
-        $desktopStickyCta.removeClass("is-active is-visible");
+        var defaultRect = $desktopDefaultCta[0].getBoundingClientRect();
+        if (defaultRect.bottom < 80) {
+          if ($productDetails.length && !$desktopStickyCta.hasClass("tbe-pdp-sticky")) {
+            var detailsRect = $productDetails[0].getBoundingClientRect();
+            $desktopStickyCta.css({
+              left: detailsRect.left + "px",
+              width: detailsRect.width + "px",
+            });
+          }
+          $desktopStickyCta.addClass("is-active is-visible");
+        } else {
+          $desktopStickyCta.removeClass("is-active is-visible");
+        }
       }
-    }
 
-    updatePdpStickyCta();
-    $(window).on("scroll.tbePdpCta resize.tbePdpCta", updatePdpStickyCta);
-  } else if ($mediaSticky.length && $desktopStickyCta.length && $productDetails.length) {
-    function updateLegacyPdpSticky() {
-      if (window.innerWidth < 768) {
-        $desktopStickyCta.removeClass("is-active").css({ left: "", width: "" });
-        return;
+      updatePdpStickyCta();
+      $(window).on("scroll.tbePdpCta resize.tbePdpCta", updatePdpStickyCta);
+    } else if ($mediaSticky.length && $desktopStickyCta.length && $productDetails.length) {
+      function updateLegacyPdpSticky() {
+        if (window.innerWidth < 768) {
+          $desktopStickyCta.removeClass("is-active").css({ left: "", width: "" });
+          return;
+        }
+        var stickyTop = parseFloat(getComputedStyle($mediaSticky[0]).top) || 0;
+        var mediaRect = $mediaSticky[0].getBoundingClientRect();
+        var mediaHeight = $mediaSticky[0].offsetHeight;
+        var isStuck = mediaRect.top <= stickyTop + 1 && mediaRect.bottom >= stickyTop + mediaHeight - 1;
+        if (isStuck) {
+          var detailsRect = $productDetails[0].getBoundingClientRect();
+          $desktopStickyCta
+            .css({ left: detailsRect.left + "px", width: detailsRect.width + "px" })
+            .addClass("is-active");
+        } else {
+          $desktopStickyCta.removeClass("is-active");
+        }
       }
-      var stickyTop = parseFloat(getComputedStyle($mediaSticky[0]).top) || 0;
-      var mediaRect = $mediaSticky[0].getBoundingClientRect();
-      var mediaHeight = $mediaSticky[0].offsetHeight;
-      var isStuck = mediaRect.top <= stickyTop + 1 && mediaRect.bottom >= stickyTop + mediaHeight - 1;
-      if (isStuck) {
-        var detailsRect = $productDetails[0].getBoundingClientRect();
-        $desktopStickyCta
-          .css({ left: detailsRect.left + "px", width: detailsRect.width + "px" })
-          .addClass("is-active");
-      } else {
-        $desktopStickyCta.removeClass("is-active");
-      }
+      updateLegacyPdpSticky();
+      $(window).on("scroll.tbePdpCta resize.tbePdpCta", updateLegacyPdpSticky);
     }
-    updateLegacyPdpSticky();
-    $(window).on("scroll.tbePdpCta resize.tbePdpCta", updateLegacyPdpSticky);
   }
+  bindPdpStickyCta();
 
   $(document).on("click", ".addon-filter-btn", function () {
     var $btn = $(this);
@@ -428,8 +433,8 @@ $(document).ready(function () {
     $btn.data("tbeResetTimer", resetId);
   }
 
-  // Primary Add to Cart (Product & Event pages)
-  $("#addToCart").on("click", function (e) {
+  // Primary Add to Cart (Product & Event pages) - delegated for variant swaps
+  $(document).on("click", "#addToCart", function (e) {
     e.preventDefault();
     var $btn = $(this);
     var rawInfo = $("#productInfo").attr("value") || $("#productInfo").val() || "";
@@ -810,11 +815,10 @@ $(document).ready(function () {
     });
   });
 
-  // Quantity Control + Live Subtotal Sync
-  var $decrease = $("#decrease-quantity");
-  var $increase = $("#increase-quantity");
-  var $quantityInput = $("#quantity");
+  // Quantity Control + Live Subtotal Sync (delegated for variant swaps)
   function syncPdpQtyTotals() {
+    var $quantityInput = $("#quantity");
+    var $decrease = $("#decrease-quantity");
     if (!$quantityInput.length) return;
     var val = parseInt($quantityInput.val(), 10);
     if (Number.isNaN(val) || val < 1) val = 1;
@@ -832,24 +836,24 @@ $(document).ready(function () {
       $("#pdpMobilePrice").text(formatted);
     }
   }
-  if ($decrease.length && $increase.length && $quantityInput.length) {
-    $decrease.on("click", function () {
-      var val = parseInt($quantityInput.val(), 10) || 1;
-      if (val > 1) {
-        $quantityInput.val(val - 1);
-        syncPdpQtyTotals();
-      }
-    });
-    $increase.on("click", function () {
-      var val = parseInt($quantityInput.val(), 10) || 1;
-      if (val < 99) {
-        $quantityInput.val(val + 1);
-        syncPdpQtyTotals();
-      }
-    });
-    $quantityInput.on("input change", syncPdpQtyTotals);
-    syncPdpQtyTotals();
-  }
+  $(document).on("click", "#decrease-quantity", function () {
+    var $quantityInput = $("#quantity");
+    var val = parseInt($quantityInput.val(), 10) || 1;
+    if (val > 1) {
+      $quantityInput.val(val - 1);
+      syncPdpQtyTotals();
+    }
+  });
+  $(document).on("click", "#increase-quantity", function () {
+    var $quantityInput = $("#quantity");
+    var val = parseInt($quantityInput.val(), 10) || 1;
+    if (val < 99) {
+      $quantityInput.val(val + 1);
+      syncPdpQtyTotals();
+    }
+  });
+  $(document).on("input change", "#quantity", syncPdpQtyTotals);
+  syncPdpQtyTotals();
 
   // Legacy Checkbox Styling (chocolate, card, vase)
   $('label[for="chocolate"], label[for="card"], label[for="vase"]').on("click", function (e) {
@@ -868,12 +872,11 @@ $(document).ready(function () {
     }
   });
 
-  // WAI-ARIA Product Information Tabs
-  var $tabButtons = $(".tab-button");
-  var $tabContents = $(".tab-content");
-
+  // WAI-ARIA Product Information Tabs (delegated for variant swaps)
   function activateTab($targetBtn) {
     var tabName = $targetBtn.data("tab");
+    var $tabButtons = $(".tab-button");
+    var $tabContents = $(".tab-content");
     $tabButtons
       .removeClass("border-primary border-forest border-[#183028] text-primary text-forest text-[#183028]")
       .addClass("border-transparent text-[#5E5650]")
@@ -892,26 +895,25 @@ $(document).ready(function () {
       .removeAttr("hidden");
   }
 
-  if ($tabButtons.length) {
-    $tabButtons.on("click", function () {
-      activateTab($(this));
-    });
+  $(document).on("click", ".tab-button", function () {
+    activateTab($(this));
+  });
 
-    $tabButtons.on("keydown", function (e) {
-      var idx = $tabButtons.index(this);
-      var nextIdx = -1;
-      if (e.key === "ArrowRight") nextIdx = (idx + 1) % $tabButtons.length;
-      if (e.key === "ArrowLeft") nextIdx = (idx - 1 + $tabButtons.length) % $tabButtons.length;
-      if (e.key === "Home") nextIdx = 0;
-      if (e.key === "End") nextIdx = $tabButtons.length - 1;
-      if (nextIdx !== -1) {
-        e.preventDefault();
-        var $next = $tabButtons.eq(nextIdx);
-        activateTab($next);
-        $next.focus();
-      }
-    });
-  }
+  $(document).on("keydown", ".tab-button", function (e) {
+    var $tabButtons = $(".tab-button");
+    var idx = $tabButtons.index(this);
+    var nextIdx = -1;
+    if (e.key === "ArrowRight") nextIdx = (idx + 1) % $tabButtons.length;
+    if (e.key === "ArrowLeft") nextIdx = (idx - 1 + $tabButtons.length) % $tabButtons.length;
+    if (e.key === "Home") nextIdx = 0;
+    if (e.key === "End") nextIdx = $tabButtons.length - 1;
+    if (nextIdx !== -1) {
+      e.preventDefault();
+      var $next = $tabButtons.eq(nextIdx);
+      activateTab($next);
+      $next.focus();
+    }
+  });
 
   // Editorial Hero Slider with Pause Control & Reduced Motion Awareness
   var $slider = $("#heroSlider");
@@ -1105,6 +1107,13 @@ $(document).ready(function () {
   }
   updateUrgencyTimer();
   setInterval(updateUrgencyTimer, 60000);
+
+  document.addEventListener("pdp:variant-loaded", function () {
+    isMainProductAddedToCart = false;
+    bindPdpStickyCta();
+    syncPdpQtyTotals();
+    updateUrgencyTimer();
+  });
 
   // Recent Orders Toast Notification (safe DOM creation, zero HTML string interpolation)
   var orders = [];

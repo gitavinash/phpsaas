@@ -27,7 +27,9 @@ if (isset($inventory_variation) && !empty($inventory_variation)) {
 
 /** Variant labels: show the admin's label instead of the product name when set */
 require_once FUNCTIONS . 'productVariant.php';
+$variantLabelData = iswDecodeVariantLabels((string)$variant_labels);
 $variantLabelMap = iswGetVariantLabelMap((string)$variant_labels);
+$selfVariantLabel = trim((string)($variantLabelData['self']['label'] ?? ''));
 
 /** Decode and fetch add-ons */
 $productAddons = [];
@@ -136,6 +138,7 @@ require_once 'header.php';
     }
 </style>
 
+<div data-pdp-variant-root>
 <main class="container mx-auto px-4 py-8 pt-24 md:pb-32">
     <!-- Breadcrumb -->
     <nav class="flex items-center text-gray-500 mb-6 overflow-x-auto" aria-label="Breadcrumb">
@@ -178,7 +181,7 @@ require_once 'header.php';
                 <!-- Main Image Area with Zoom Flyout Anchor -->
                 <div class="product-main-view relative mb-3">
                     <!-- Main Product Image Container (Fixed square aspect ratio, never increases height on hover) -->
-                    <div class="product-image-container relative rounded-xl overflow-hidden bg-gray-50 aspect-square border border-gray-100 shadow-sm cursor-crosshair group select-none" id="productMainContainer">
+                    <div class="product-image-container relative rounded-xl overflow-hidden bg-gray-50 aspect-square border border-gray-100 shadow-sm cursor-crosshair group select-none" id="productMainContainer" data-gallery-images="<?php echo htmlspecialchars(json_encode($thumbnails, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>">
                         <!-- Dynamic Ambient Color Glow Background -->
                         <div id="productAmbientBg" class="product-ambient-bg"></div>
 
@@ -329,53 +332,68 @@ require_once 'header.php';
             if (!empty($productAttributes)) {
                 $productIds = array();
                 foreach ($productAttributes as $attribute) {
-                    $productIds[] = $attribute[0];
-                }
-                $productVarient = implode(',', $productIds);
-
-                if ($productVarient = mysqli_query($connection, "SELECT product_id, product_title, product_image, link_url
-            FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id=product_id
-            WHERE product_id IN ({$productVarient}) AND product_site_id=" . SITE_ID . " AND link_site_id=" . SITE_ID
-                    . "
-            AND link_type='product' AND link_status=200")) {
-                    if (mysqli_num_rows($productVarient) > 0) {
-                        echo '<div class="mb-6">';
-                        echo '<h3 class="text-lg font-semibold text-gray-800 mb-3">' . htmlspecialchars(iswVariantSectionHeading($variantLabelMap, 'Available Variations'), ENT_QUOTES, 'UTF-8') . '</h3>';
-                        echo '<div
-                    class="flex overflow-x-auto gap-4 pb-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
-                    ';
-
-                        while ($productVarientData = mysqli_fetch_assoc($productVarient)) {
-                            $variantDisplayTitle = htmlspecialchars(iswVariantDisplayTitle($variantLabelMap, $productVarientData['product_id'], $productVarientData['product_title']), ENT_QUOTES, 'UTF-8');
-                            echo "<a href='{$productVarientData['link_url']}' class='flex-shrink-0 group'>";
-                            echo "<div
-                            class='relative w-32 h-40 rounded-lg overflow-hidden border-2 border-gray-200 hover:border-primary transition-all duration-300 hover:shadow-lg'>
-                            ";
-                            echo "<div
-                                class='absolute inset-0 bg-cover bg-center group-hover:scale-110 transition-transform duration-300'
-                                style='background-image: url(\"{$productVarientData['product_image']}\");'></div>";
-                            echo "<div class='absolute inset-0 bg-gradient-to-t from-black/70 to-transparent'></div>
-                            ";
-                            echo "<div class='absolute bottom-0 left-0 right-0 p-2.5'>";
-                            echo "<p class='text-white font-medium text-xs line-clamp-2 drop-shadow-lg'
-                                    style='text-shadow: 0 2px 8px rgba(0,0,0,0.9);'>
-                                    {$variantDisplayTitle}</p>";
-                            echo "</div>";
-                            echo "<div
-                                class='absolute inset-0 bg-primary/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300'>
-                            </div>";
-                            echo "</div>";
-                            echo "</a>";
-                        }
-
-                        echo '</div>';
-                        echo '</div>';
+                    if (!empty($attribute[0])) {
+                        $productIds[] = (int) $attribute[0];
                     }
-                } else {
-                    if (DEVELOPMENT_MODE == true) {
-                        echo mysqli_error($connection);
+                }
+                if (!empty($productIds)) {
+                    $variantGroupIds = array_values(array_unique(array_merge(array((int) $product_id), $productIds)));
+                    $productVarient = implode(',', $variantGroupIds);
+
+                    if ($productVarient = mysqli_query($connection, "SELECT product_id, product_title, product_image, link_url
+                FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id=product_id
+                WHERE product_id IN ({$productVarient}) AND product_site_id=" . SITE_ID . " AND link_site_id=" . SITE_ID
+                        . "
+                AND link_type='product' AND link_status=200 ORDER BY product_id ASC")) {
+                        if (mysqli_num_rows($productVarient) > 1) {
+                            echo '<div class="mb-6">';
+                            echo '<h3 class="text-lg font-semibold text-gray-800 mb-3">' . htmlspecialchars(iswVariantSectionHeading($variantLabelMap, 'Available Variations'), ENT_QUOTES, 'UTF-8') . '</h3>';
+                            echo '<div
+                        class="flex overflow-x-auto gap-4 pb-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+                        ';
+
+                            while ($productVarientData = mysqli_fetch_assoc($productVarient)) {
+                                $isCurrentVariant = ((int) $productVarientData['product_id'] === (int) $product_id);
+                                $rawVariantLabel = $isCurrentVariant
+                                    ? ($selfVariantLabel !== '' ? $selfVariantLabel : $productVarientData['product_title'])
+                                    : iswVariantDisplayTitle($variantLabelMap, $productVarientData['product_id'], $productVarientData['product_title']);
+                                $variantDisplayTitle = htmlspecialchars($rawVariantLabel, ENT_QUOTES, 'UTF-8');
+                                $currentAttr = $isCurrentVariant ? " aria-current='true'" : '';
+                                $cardBorderClass = $isCurrentVariant
+                                    ? 'border-primary ring-2 ring-primary/30'
+                                    : 'border-gray-200 hover:border-primary';
+                                $variantHref = htmlspecialchars($productVarientData['link_url'], ENT_QUOTES, 'UTF-8');
+                                $variantImg = htmlspecialchars($productVarientData['product_image'], ENT_QUOTES, 'UTF-8');
+                                echo "<a href='{$variantHref}' data-variant-switch{$currentAttr} class='flex-shrink-0 group'>";
+                                echo "<div
+                                class='relative w-32 h-40 rounded-lg overflow-hidden border-2 {$cardBorderClass} transition-all duration-300 hover:shadow-lg'>
+                                ";
+                                echo "<div
+                                    class='absolute inset-0 bg-cover bg-center group-hover:scale-110 transition-transform duration-300'
+                                    style='background-image: url(\"{$variantImg}\");'></div>";
+                                echo "<div class='absolute inset-0 bg-gradient-to-t from-black/70 to-transparent'></div>
+                                ";
+                                echo "<div class='absolute bottom-0 left-0 right-0 p-2.5'>";
+                                echo "<p class='text-white font-medium text-xs line-clamp-2 drop-shadow-lg'
+                                        style='text-shadow: 0 2px 8px rgba(0,0,0,0.9);'>
+                                        {$variantDisplayTitle}</p>";
+                                echo "</div>";
+                                echo "<div
+                                    class='absolute inset-0 bg-primary/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300'>
+                                </div>";
+                                echo "</div>";
+                                echo "</a>";
+                            }
+
+                            echo '</div>';
+                            echo '</div>';
+                        }
                     } else {
-                        echo "Error in fetching product variations.";
+                        if (DEVELOPMENT_MODE == true) {
+                            echo mysqli_error($connection);
+                        } else {
+                            echo "Error in fetching product variations.";
+                        }
                     }
                 }
             }
@@ -794,79 +812,90 @@ WHERE p.product_status = 1
     </a>
 </div>
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const filterBtns = document.querySelectorAll('.addon-filter-btn');
-        const productCards = document.querySelectorAll('.addon-product-card');
-        const mediaSticky = document.querySelector('.product-media-sticky');
-        const desktopStickyCta = document.querySelector('.desktop-sticky-cta');
-        const desktopDefaultCta = document.querySelector('.desktop-default-cta');
-        const productDetails = document.querySelector('.product-details');
+    (function () {
+        document.addEventListener('click', function (e) {
+            var btn = e.target && e.target.closest ? e.target.closest('.addon-filter-btn') : null;
+            if (!btn) return;
+            var filterBtns = document.querySelectorAll('.addon-filter-btn');
+            var productCards = document.querySelectorAll('.addon-product-card');
+            var selectedCategory = btn.getAttribute('data-category');
 
-        filterBtns.forEach(btn => {
-            btn.addEventListener('click', function() {
-                const selectedCategory = this.getAttribute('data-category');
+            filterBtns.forEach(function (b) {
+                b.classList.remove('active', 'border-primary', 'text-primary');
+                b.classList.add('border-gray-300', 'text-gray-700');
+            });
+            btn.classList.add('active', 'border-primary', 'text-primary');
+            btn.classList.remove('border-gray-300', 'text-gray-700');
 
-                // Update active button
-                filterBtns.forEach(b => b.classList.remove('active', 'border-primary',
-                    'text-primary'));
-                filterBtns.forEach(b => b.classList.add('border-gray-300', 'text-gray-700'));
-                this.classList.add('active', 'border-primary', 'text-primary');
-                this.classList.remove('border-gray-300', 'text-gray-700');
-
-                // Filter products
-                productCards.forEach(card => {
-                    if (selectedCategory === 'all') {
-                        card.style.display = '';
-                    } else {
-                        const cardCategory = card.getAttribute('data-category');
-                        card.style.display = cardCategory === selectedCategory ? '' :
-                            'none';
-                    }
-                });
+            productCards.forEach(function (card) {
+                if (selectedCategory === 'all') {
+                    card.style.display = '';
+                } else {
+                    var cardCategory = card.getAttribute('data-category');
+                    card.style.display = cardCategory === selectedCategory ? '' : 'none';
+                }
             });
         });
 
-        if (mediaSticky && desktopStickyCta && productDetails) {
-            const updateStickyCta = () => {
-                if (window.innerWidth < 768) {
-                    desktopStickyCta.classList.remove('is-active');
-                    desktopStickyCta.style.left = '';
-                    desktopStickyCta.style.width = '';
-                    if (desktopDefaultCta) {
-                        desktopDefaultCta.classList.remove('is-hidden');
-                    }
-                    return;
-                }
+        var activeStickyHandler = null;
+        function initAndbloomsPdpSticky() {
+            if (activeStickyHandler) {
+                window.removeEventListener('scroll', activeStickyHandler);
+                window.removeEventListener('resize', activeStickyHandler);
+                activeStickyHandler = null;
+            }
+            var mediaSticky = document.querySelector('.product-media-sticky');
+            var desktopStickyCta = document.querySelector('.desktop-sticky-cta');
+            var desktopDefaultCta = document.querySelector('.desktop-default-cta');
+            var productDetails = document.querySelector('.product-details');
 
-                const stickyTop = parseFloat(getComputedStyle(mediaSticky).top) || 0;
-                const mediaRect = mediaSticky.getBoundingClientRect();
-                const mediaHeight = mediaSticky.offsetHeight;
-                const isStuck = mediaRect.top <= stickyTop + 1 &&
-                    mediaRect.bottom >= stickyTop + mediaHeight - 1;
-
-                if (isStuck) {
-                    const detailsRect = productDetails.getBoundingClientRect();
-                    desktopStickyCta.style.left = `${detailsRect.left}px`;
-                    desktopStickyCta.style.width = `${detailsRect.width}px`;
-                    desktopStickyCta.classList.add('is-active');
-                    if (desktopDefaultCta) {
-                        desktopDefaultCta.classList.add('is-hidden');
+            if (mediaSticky && desktopStickyCta && productDetails) {
+                activeStickyHandler = function () {
+                    if (window.innerWidth < 768) {
+                        desktopStickyCta.classList.remove('is-active');
+                        desktopStickyCta.style.left = '';
+                        desktopStickyCta.style.width = '';
+                        if (desktopDefaultCta) {
+                            desktopDefaultCta.classList.remove('is-hidden');
+                        }
+                        return;
                     }
-                } else {
-                    desktopStickyCta.classList.remove('is-active');
-                    if (desktopDefaultCta) {
-                        desktopDefaultCta.classList.remove('is-hidden');
-                    }
-                }
-            };
 
-            updateStickyCta();
-            window.addEventListener('scroll', updateStickyCta, {
-                passive: true
-            });
-            window.addEventListener('resize', updateStickyCta);
+                    var stickyTop = parseFloat(getComputedStyle(mediaSticky).top) || 0;
+                    var mediaRect = mediaSticky.getBoundingClientRect();
+                    var mediaHeight = mediaSticky.offsetHeight;
+                    var isStuck = mediaRect.top <= stickyTop + 1 &&
+                        mediaRect.bottom >= stickyTop + mediaHeight - 1;
+
+                    if (isStuck) {
+                        var detailsRect = productDetails.getBoundingClientRect();
+                        desktopStickyCta.style.left = detailsRect.left + 'px';
+                        desktopStickyCta.style.width = detailsRect.width + 'px';
+                        desktopStickyCta.classList.add('is-active');
+                        if (desktopDefaultCta) {
+                            desktopDefaultCta.classList.add('is-hidden');
+                        }
+                    } else {
+                        desktopStickyCta.classList.remove('is-active');
+                        if (desktopDefaultCta) {
+                            desktopDefaultCta.classList.remove('is-hidden');
+                        }
+                    }
+                };
+
+                activeStickyHandler();
+                window.addEventListener('scroll', activeStickyHandler, { passive: true });
+                window.addEventListener('resize', activeStickyHandler);
+            }
         }
-    });
+        window.initAndbloomsPdpSticky = initAndbloomsPdpSticky;
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initAndbloomsPdpSticky);
+        } else {
+            initAndbloomsPdpSticky();
+        }
+    })();
 </script>
 
 <!-- Amazon-Style Product Fullscreen Lightbox Modal -->
@@ -935,11 +964,13 @@ WHERE p.product_status = 1
     </div>
     <?php } ?>
 </div>
+</div>
 
 <script>
     window.PRODUCT_GALLERY_IMAGES = <?php echo json_encode($thumbnails, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 </script>
-<script src="<?php echo USER_JS ?>product-gallery.min.js?v=<?php echo time(); ?>"></script>
+<script src="<?php echo USER_JS ?>product-gallery.js?v=<?php echo file_exists(ROOT . USER_JS . 'product-gallery.js') ? filemtime(ROOT . USER_JS . 'product-gallery.js') : time(); ?>"></script>
+<script src="<?php echo JS_LIBRARY ?>product-variant-switcher.js?v=<?php echo file_exists(ROOT . JS_LIBRARY . 'product-variant-switcher.js') ? filemtime(ROOT . JS_LIBRARY . 'product-variant-switcher.js') : time(); ?>"></script>
 <?php
 
 require_once 'footer.php';

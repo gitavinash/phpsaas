@@ -30,7 +30,9 @@ if (isset($inventory_variation) && !empty($inventory_variation)) {
 
 /** Variant labels: show the admin's label instead of the product name when set */
 require_once FUNCTIONS . 'productVariant.php';
+$variantLabelData = iswDecodeVariantLabels((string)$variant_labels);
 $variantLabelMap = iswGetVariantLabelMap((string)$variant_labels);
+$selfVariantLabel = trim((string)($variantLabelData['self']['label'] ?? ''));
 
 /** Decode and fetch add-ons */
 $productAddons = [];
@@ -124,6 +126,7 @@ require_once 'header.php';
 $galleryJson = safe_html(json_encode($thumbnails, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 ?>
 
+<div data-pdp-variant-root>
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 md:py-12 pb-28 md:pb-24">
     <!-- Breadcrumb -->
     <nav class="flex items-center text-[#5E5650] mb-4 sm:mb-8 overflow-x-auto scrollbar-none" aria-label="Breadcrumb">
@@ -333,20 +336,31 @@ $galleryJson = safe_html(json_encode($thumbnails, JSON_UNESCAPED_SLASHES | JSON_
                     }
                 }
                 if (!empty($productIds)) {
-                    $productVarientIds = implode(',', $productIds);
+                    $variantGroupIds = array_values(array_unique(array_merge(array((int) $product_id), array_map('intval', $productIds))));
+                    $productVarientIds = implode(',', $variantGroupIds);
                     if ($productVarient = mysqli_query($connection, "SELECT product_id, product_title, product_image, link_url
                         FROM " . TABLE_PREFIX . "product INNER JOIN " . TABLE_PREFIX . "link ON link_relation_id=product_id
                         WHERE product_id IN ({$productVarientIds}) AND product_site_id=" . SITE_ID . " AND link_site_id=" . SITE_ID . "
-                        AND link_type='product' AND link_status=200")) {
-                        if (mysqli_num_rows($productVarient) > 0) {
+                        AND link_type='product' AND link_status=200 ORDER BY product_id ASC")) {
+                        if (mysqli_num_rows($productVarient) > 1) {
             ?>
                             <div>
                                 <h2 class="font-serif text-lg font-medium text-[#1C1A18] mb-3"><?php echo safe_html(iswVariantSectionHeading($variantLabelMap, 'Available Variations')); ?></h2>
                                 <div class="flex overflow-x-auto gap-3 pb-2 scrollbar-none">
-                                    <?php while ($productVarientData = mysqli_fetch_assoc($productVarient)): ?>
-                                        <?php $variantDisplayTitle = iswVariantDisplayTitle($variantLabelMap, $productVarientData['product_id'], ucwords((string) $productVarientData['product_title'])); ?>
+                                    <?php while ($productVarientData = mysqli_fetch_assoc($productVarient)):
+                                        $isCurrentVariant = ((int) $productVarientData['product_id'] === (int) $product_id);
+                                        $variantFallbackTitle = ucwords((string) $productVarientData['product_title']);
+                                        $variantDisplayTitle = $isCurrentVariant
+                                            ? ($selfVariantLabel !== '' ? $selfVariantLabel : $variantFallbackTitle)
+                                            : iswVariantDisplayTitle($variantLabelMap, $productVarientData['product_id'], $variantFallbackTitle);
+                                        $variantCardClass = $isCurrentVariant
+                                            ? 'border-[#183028] ring-2 ring-[#183028]/25'
+                                            : 'border-[#E6DDD3] hover:border-[#183028]';
+                                    ?>
                                         <a href="<?php echo safe_html((string) $productVarientData['link_url']); ?>"
-                                            class="flex-shrink-0 group w-28 sm:w-32 rounded-xl overflow-hidden border border-[#E6DDD3] hover:border-[#183028] transition-all bg-white">
+                                            data-variant-switch
+                                            <?php echo $isCurrentVariant ? 'aria-current="true"' : ''; ?>
+                                            class="flex-shrink-0 group w-28 sm:w-32 rounded-xl overflow-hidden border <?php echo $variantCardClass; ?> transition-all bg-white">
                                             <div class="relative aspect-[4/5] overflow-hidden bg-[#EFE8DC]">
                                                 <img src="<?php echo safe_html((string) $productVarientData['product_image']); ?>"
                                                     alt="<?php echo safe_html($variantDisplayTitle); ?>"
@@ -835,8 +849,10 @@ $galleryJson = safe_html(json_encode($thumbnails, JSON_UNESCAPED_SLASHES | JSON_
         </div>
     <?php endif; ?>
 </div>
+</div>
 
-<script src="<?php echo USER_JS ?>product-gallery.min.js?v=<?php echo assetVersion('js/product-gallery.min.js'); ?>"></script>
+<script src="<?php echo USER_JS ?>product-gallery.js?v=<?php echo assetVersion('js/product-gallery.js'); ?>"></script>
+<script src="<?php echo JS_LIBRARY ?>product-variant-switcher.js?v=<?php echo file_exists(ROOT . JS_LIBRARY . 'product-variant-switcher.js') ? filemtime(ROOT . JS_LIBRARY . 'product-variant-switcher.js') : time(); ?>"></script>
 <?php
 require_once 'footer.php';
 ?>
