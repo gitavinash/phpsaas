@@ -40,10 +40,11 @@ if ($productDetails = mysqli_query($connection, "SELECT * FROM " . TABLE_PREFIX 
 }
 
 $variantLabelData = iswDecodeVariantLabels((string)$variant_labels);
+$isDraftProduct = ((int)($product_status ?? 1) === 0 || (string)($link_status ?? '') === '206');
 
 ?>
 <div class="product-add-ui">
-    <h2>Update <?php echo (($link_status == '206') ? 'Drafted ' : '') . ucwords(rtrim(ltrim(ADMIN_BASE_URL, '/'), '/')); ?>
+    <h2>Update <?php echo ($isDraftProduct ? 'Drafted ' : '') . ucwords(rtrim(ltrim(ADMIN_BASE_URL, '/'), '/')); ?>
         <span><a href="product/?type=add&editor=true" class='btn btn-blue btn-sm'>Add New</a></span>
     </h2>
 
@@ -356,15 +357,17 @@ $variantLabelData = iswDecodeVariantLabels((string)$variant_labels);
             </div>
             <div class="right-box">
                 <div class="action-box inside-shadow">
-                    <input type="button" id="updatePost" class="btn btn-green btn-block"
-                        value="<?php echo (($product_status == 1) ? 'Update ' : 'Publish '); ?>product">
-                    <!-- <input type="submit" class="btn btn-yellow btn-block" value="Save Draft"> -->
+                    <?php if ($isDraftProduct) { ?>
+                        <input type="button" id="updatePost" class="btn btn-green btn-block" value="Publish product">
+                        <input type="button" id="draftPost" class="btn btn-yellow btn-block" value="Update Draft">
+                    <?php } else { ?>
+                        <input type="button" id="updatePost" class="btn btn-green btn-block" value="Update product">
+                    <?php } ?>
                     <input type="hidden" name='postStatus' value='<?php echo $product_status ?>'>
                     <input type="hidden" name="postType" value="<?php echo $product_type; ?>">
                     <input type="hidden" name="id" value="<?php echo $id ?>">
                     <input type="hidden" name="type" value="<?php echo rtrim(ltrim(ADMIN_BASE_URL, '/'), '/'); ?>">
-                    <a href='<?php echo SITE_URL . $link_url; ?>' class='btn btn-block btn-blue' target='_blank'>View live
-                        product</a>
+                    <a href='<?php echo SITE_URL . $link_url; ?>' class='btn btn-block btn-blue' target='_blank'><?php echo $isDraftProduct ? 'Preview draft' : 'View live product'; ?></a>
                 </div>
                 <div class="form-group">
                     <h2>feature product</h2>

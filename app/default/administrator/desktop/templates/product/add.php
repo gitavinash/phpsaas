@@ -337,7 +337,7 @@ $variantLabelData = iswDecodeVariantLabels((string)($dupProductMeta['variant_lab
             <div class="right-box">
                 <div class="action-box inside-shadow">
                     <input type="button" id="publishPost" class="btn btn-green btn-block" value="Publish">
-                    <!-- <input type="submit" id="draftPost" class="btn btn-yellow btn-block" value="Save Draft"> -->
+                    <input type="button" id="draftPost" class="btn btn-yellow btn-block" value="Save Draft">
                     <input type="hidden" name="type" value="<?php echo rtrim(ltrim(ADMIN_BASE_URL, '/'), '/'); ?>">
                     <input type="hidden" name="action" value="publish">
                 </div>
