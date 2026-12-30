@@ -10,21 +10,13 @@
                 <p class="text-gray-400 mb-6">Delivering fresh, beautiful flowers for all your special moments since
                     2019.</p>
                 <div class="flex space-x-4">
-                    <a href="#"
+                    <a href="https://www.facebook.com/andblooms"
                         class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-800 text-white hover:bg-primary transition">
                         <i class="ri-facebook-fill"></i>
                     </a>
-                    <a href="#"
+                    <a href="https://www.instagram.com/andblooms"
                         class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-800 text-white hover:bg-primary transition">
                         <i class="ri-instagram-line"></i>
-                    </a>
-                    <a href="#"
-                        class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-800 text-white hover:bg-primary transition">
-                        <i class="ri-pinterest-line"></i>
-                    </a>
-                    <a href="#"
-                        class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-800 text-white hover:bg-primary transition">
-                        <i class="ri-twitter-x-line"></i>
                     </a>
                 </div>
             </div>
