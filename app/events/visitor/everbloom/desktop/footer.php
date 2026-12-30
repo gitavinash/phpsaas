@@ -14,10 +14,10 @@ $ebContactEmail = defined('SITE_EMAIL') && SITE_EMAIL !== '' ? (string) SITE_EMA
                         <?php echo defined('SITE_DESC') && SITE_DESC !== '' ? htmlspecialchars((string) SITE_DESC, ENT_QUOTES, 'UTF-8') : 'Curated floral workshops, hands-on creative sessions, and unforgettable live experiences.'; ?>
                     </p>
                     <div class="eb-footer-socials">
-                        <a href="<?php echo defined('SITE_INSTAGRAM') && SITE_INSTAGRAM !== '' ? htmlspecialchars((string) SITE_INSTAGRAM, ENT_QUOTES, 'UTF-8') : '#'; ?>" class="eb-footer-social" aria-label="Instagram" rel="noopener noreferrer">
+                        <a href="https://www.instagram.com/andblooms" class="eb-footer-social" aria-label="Instagram" rel="noopener noreferrer">
                             <?php echo eb_icon('instagram', 'eb-icon-sm'); ?>
                         </a>
-                        <a href="<?php echo defined('SITE_FACEBOOK') && SITE_FACEBOOK !== '' ? htmlspecialchars((string) SITE_FACEBOOK, ENT_QUOTES, 'UTF-8') : '#'; ?>" class="eb-footer-social" aria-label="Facebook" rel="noopener noreferrer">
+                        <a href="https://www.facebook.com/andblooms" class="eb-footer-social" aria-label="Facebook" rel="noopener noreferrer">
                             <?php echo eb_icon('facebook', 'eb-icon-sm'); ?>
                         </a>
                         <a data-wa data-message="Hello <?php echo htmlspecialchars($ebFooterSiteName, ENT_QUOTES, 'UTF-8'); ?>, I would like to know more about upcoming events." href="/contact-us/" class="eb-footer-social" aria-label="WhatsApp">
