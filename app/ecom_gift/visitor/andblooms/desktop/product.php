@@ -136,6 +136,92 @@ require_once 'header.php';
             display: none;
         }
     }
+
+    /* Product Information Tabs — scoped polish (overrides .sameFont reset inside description) */
+    .pdp-tabs-card .tab-content {
+        display: none;
+        max-height: none;
+        overflow: visible;
+    }
+
+    .pdp-tabs-card .tab-content.active {
+        display: block;
+        animation: pdpTabFade 0.2s ease-out;
+    }
+
+    @keyframes pdpTabFade {
+        from {
+            opacity: 0;
+            transform: translateY(4px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .pdp-tabs-card .pdp-tab-bar {
+        box-shadow: inset 0 -1px 0 #EFE7DF;
+    }
+
+    .pdp-tabs-card .tab-button.border-primary {
+        background-color: #ffffff;
+    }
+
+    .pdp-tabs-card .pdp-description-content {
+        font-size: 0.95rem;
+        line-height: 1.75;
+        color: #374151;
+    }
+
+    .pdp-tabs-card .pdp-description-content p,
+    .pdp-tabs-card .pdp-description-content div {
+        margin-bottom: 0.9rem;
+    }
+
+    .pdp-tabs-card .pdp-description-content p:last-child,
+    .pdp-tabs-card .pdp-description-content div:last-child,
+    .pdp-tabs-card .pdp-description-content ul:last-child,
+    .pdp-tabs-card .pdp-description-content ol:last-child {
+        margin-bottom: 0;
+    }
+
+    .pdp-tabs-card .pdp-description-content h1,
+    .pdp-tabs-card .pdp-description-content h2,
+    .pdp-tabs-card .pdp-description-content h3,
+    .pdp-tabs-card .pdp-description-content h4 {
+        font-family: "Playfair Display", serif;
+        font-weight: 600;
+        color: #1f2937;
+        margin-top: 1.25rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .pdp-tabs-card .pdp-description-content ul,
+    .pdp-tabs-card .pdp-description-content ol {
+        padding-left: 1.35rem;
+        margin-top: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .pdp-tabs-card .pdp-description-content ol {
+        list-style-type: decimal;
+    }
+
+    .pdp-tabs-card .pdp-description-content ul {
+        list-style-type: disc;
+    }
+
+    .pdp-tabs-card .pdp-description-content li {
+        margin-bottom: 0.45rem;
+        padding-left: 0.15rem;
+    }
+
+    .pdp-tabs-card .pdp-description-content strong,
+    .pdp-tabs-card .pdp-description-content b {
+        font-weight: 600;
+        color: #1f2937;
+    }
 </style>
 
 <div data-pdp-variant-root>
@@ -487,16 +573,24 @@ require_once 'header.php';
                     <?php } ?>
                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-2.5 sm:gap-3 md:gap-4">
                         <?php foreach ($addonProducts as $addon) {
-                            extract($addon);
-                            $discountPercent = ($inventory_mrp > 0 && $inventory_price < $inventory_mrp)
-                                ? round((1 - $inventory_price / $inventory_mrp) * 100, 0) : 0;
+                            $addonId = (int) $addon['product_id'];
+                            $addonTitle = ucwords((string) $addon['product_title']);
+                            $addonTitleEsc = htmlspecialchars($addonTitle, ENT_QUOTES, 'UTF-8');
+                            $addonImage = htmlspecialchars((string) $addon['product_image'], ENT_QUOTES, 'UTF-8');
+                            $addonUrl = htmlspecialchars((string) $addon['link_url'], ENT_QUOTES, 'UTF-8');
+                            $addonPrice = $addon['inventory_price'];
+                            $addonMrp = $addon['inventory_mrp'];
+                            $addonCurrency = htmlspecialchars((string) $addon['inventory_currency_symbol'], ENT_QUOTES, 'UTF-8');
+                            $addonCategorySlug = htmlspecialchars(strtolower(str_replace(' ', '-', (string) $addon['category_title'])), ENT_QUOTES, 'UTF-8');
+                            $discountPercent = ($addonMrp > 0 && $addonPrice < $addonMrp)
+                                ? round((1 - $addonPrice / $addonMrp) * 100, 0) : 0;
                         ?>
                             <div class="addon-product-card bg-white rounded-md sm:rounded-lg overflow-hidden border border-gray-200 hover:border-primary hover:shadow-lg transition-all duration-300 group flex flex-col"
-                                data-category="<?php echo strtolower(str_replace(' ', '-', $addon['category_title'])); ?>">
-                                <a href="<?php echo $link_url ?>" title="<?php echo ucwords($product_title) ?>"
+                                data-category="<?php echo $addonCategorySlug; ?>">
+                                <a href="<?php echo $addonUrl; ?>" title="<?php echo $addonTitleEsc; ?>"
                                     class="block flex flex-col h-full">
                                     <div class="relative w-full aspect-square overflow-hidden">
-                                        <img src="<?php echo $product_image ?>" alt="<?php echo ucwords($product_title) ?>"
+                                        <img src="<?php echo $addonImage; ?>" alt="<?php echo $addonTitleEsc; ?>"
                                             class="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500">
                                         <?php if ($discountPercent > 0) { ?>
                                             <span
@@ -508,16 +602,16 @@ require_once 'header.php';
                                     <div class="p-2 sm:p-2.5 md:p-3 flex flex-col flex-1">
                                         <h4
                                             class="font-medium text-gray-800 text-[10px] sm:text-[11px] md:text-xs leading-snug mb-1.5 sm:mb-2 line-clamp-2 min-h-[2.5rem] sm:min-h-[2.75rem]">
-                                            <?php echo ucwords($product_title) ?></h4>
+                                            <?php echo $addonTitleEsc; ?></h4>
                                         <div class="flex items-baseline flex-wrap gap-1 sm:gap-1.5 mb-2 sm:mb-2.5">
                                             <span
-                                                class="text-xs sm:text-sm md:text-base font-bold text-gray-900"><?php echo $inventory_currency_symbol . $inventory_price ?></span>
-                                            <?php if ($inventory_mrp > 0 && $inventory_price < $inventory_mrp) { ?>
+                                                class="text-xs sm:text-sm md:text-base font-bold text-gray-900"><?php echo $addonCurrency . $addonPrice; ?></span>
+                                            <?php if ($addonMrp > 0 && $addonPrice < $addonMrp) { ?>
                                                 <span
-                                                    class="text-[9px] sm:text-[10px] md:text-xs text-gray-500 line-through"><?php echo $inventory_currency_symbol . $inventory_mrp ?></span>
+                                                    class="text-[9px] sm:text-[10px] md:text-xs text-gray-500 line-through"><?php echo $addonCurrency . $addonMrp; ?></span>
                                             <?php } ?>
                                         </div>
-                                        <button data-info="<?php echo $product_id . '_' . $inventory_price . '_1' ?>"
+                                        <button data-info="<?php echo $addonId . '_' . $addonPrice . '_1'; ?>"
                                             class="w-full addAddOnProductToCart py-1.5 sm:py-2 md:py-2.5 text-[10px] sm:text-[11px] md:text-xs bg-primary text-white rounded-md sm:rounded-lg font-semibold hover:bg-opacity-90 hover:shadow-md active:scale-95 transition-all duration-300 flex items-center justify-center gap-1 mt-auto">
                                             <i class="ri-add-circle-line text-xs sm:text-sm md:text-base"></i>
                                             <span>Add</span>
@@ -529,159 +623,117 @@ require_once 'header.php';
                     </div>
                 </div>
             <?php } ?>
-
-            <!-- Premium Trust Badges - Horizontal Layout -->
-            <div class="bg-white rounded-2xl border-2 border-gray-100 shadow-md overflow-hidden mb-6">
-                <div
-                    class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
-                    <!-- Same Day Delivery -->
-                    <div
-                        class="p-6 text-center hover:bg-gradient-to-br hover:from-green-50 hover:to-transparent transition-all duration-300 group">
-                        <div
-                            class="w-16 h-16 mx-auto mb-3 flex items-center justify-center rounded-full bg-gradient-to-br from-green-400 to-green-600 shadow-lg group-hover:scale-110 transition-transform duration-300">
-                            <i class="ri-truck-line text-2xl text-white"></i>
-                        </div>
-                        <h5 class="text-sm font-bold text-gray-800 mb-1">Same Day Delivery</h5>
-                        <p class="text-xs text-gray-600">Fast & Reliable</p>
-                    </div>
-
-                    <!-- Fresh Flower Guarantee -->
-                    <div
-                        class="p-6 text-center hover:bg-gradient-to-br hover:from-blue-50 hover:to-transparent transition-all duration-300 group">
-                        <div
-                            class="w-16 h-16 mx-auto mb-3 flex items-center justify-center rounded-full bg-gradient-to-br from-blue-400 to-blue-600 shadow-lg group-hover:scale-110 transition-transform duration-300">
-                            <i class="ri-refresh-line text-2xl text-white"></i>
-                        </div>
-                        <h5 class="text-sm font-bold text-gray-800 mb-1">Fresh Flower Guarantee</h5>
-                        <p class="text-xs text-gray-600">7 Days Fresh</p>
-                    </div>
-
-                    <!-- Quality Guarantee -->
-                    <div
-                        class="p-6 text-center hover:bg-gradient-to-br hover:from-orange-50 hover:to-transparent transition-all duration-300 group">
-                        <div
-                            class="w-16 h-16 mx-auto mb-3 flex items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-orange-600 shadow-lg group-hover:scale-110 transition-transform duration-300">
-                            <i class="ri-award-line text-2xl text-white"></i>
-                        </div>
-                        <h5 class="text-sm font-bold text-gray-800 mb-1">Quality Guarantee</h5>
-                        <p class="text-xs text-gray-600">Premium Quality</p>
-                    </div>
-
-                    <!-- Secure Payment -->
-                    <div
-                        class="p-6 text-center hover:bg-gradient-to-br hover:from-purple-50 hover:to-transparent transition-all duration-300 group">
-                        <div
-                            class="w-16 h-16 mx-auto mb-3 flex items-center justify-center rounded-full bg-gradient-to-br from-purple-400 to-purple-600 shadow-lg group-hover:scale-110 transition-transform duration-300">
-                            <i class="ri-shield-check-line text-2xl text-white"></i>
-                        </div>
-                        <h5 class="text-sm font-bold text-gray-800 mb-1">Secure Payment</h5>
-                        <p class="text-xs text-gray-600">100% Protected</p>
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
-    </div>
 
-    </div>
     <!-- Product Information Tabs -->
-    <div class="mb-16">
-        <div class="border-b border-gray-200">
-            <div class="flex flex-wrap -mb-px">
-                <button
-                    class="tab-button inline-block py-4 px-6 text-center border-b-2 border-primary text-primary font-medium"
+    <section class="pdp-tabs-card mb-16 rounded-2xl border border-[#EFE7DF] bg-white shadow-sm overflow-hidden" aria-label="Product Information">
+        <div class="pdp-tab-bar bg-secondary/60">
+            <div class="flex flex-nowrap overflow-x-auto scrollbar-none" role="tablist">
+                <button type="button" role="tab" aria-selected="true" aria-controls="description-content"
+                    class="tab-button inline-flex items-center gap-2 whitespace-nowrap flex-shrink-0 py-4 px-5 sm:px-7 text-sm sm:text-[15px] text-center border-b-2 border-primary text-primary font-medium transition-colors hover:text-primary"
                     data-tab="description">
-                    Description
+                    <i class="ri-file-text-line text-base" aria-hidden="true"></i>
+                    <span>Description</span>
                 </button>
-                <button
-                    class="tab-button inline-block py-4 px-6 text-center border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium"
+                <button type="button" role="tab" aria-selected="false" aria-controls="delivery-content"
+                    class="tab-button inline-flex items-center gap-2 whitespace-nowrap flex-shrink-0 py-4 px-5 sm:px-7 text-sm sm:text-[15px] text-center border-b-2 border-transparent text-gray-500 hover:text-gray-800 font-medium transition-colors"
                     data-tab="delivery">
-                    Delivery Information
+                    <i class="ri-truck-line text-base" aria-hidden="true"></i>
+                    <span>Delivery Information</span>
                 </button>
-                <button
-                    class="tab-button inline-block py-4 px-6 text-center border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium"
+                <button type="button" role="tab" aria-selected="false" aria-controls="care-content"
+                    class="tab-button inline-flex items-center gap-2 whitespace-nowrap flex-shrink-0 py-4 px-5 sm:px-7 text-sm sm:text-[15px] text-center border-b-2 border-transparent text-gray-500 hover:text-gray-800 font-medium transition-colors"
                     data-tab="care">
-                    Care Instructions
+                    <i class="ri-plant-line text-base" aria-hidden="true"></i>
+                    <span>Care Instructions</span>
                 </button>
             </div>
         </div>
-        <div class="py-6">
-            <div id="description-content" class="tab-content active">
-
-                <h3 class="text-xl font-semibold mb-4">Product Description</h3>
-                <div class="sameFont">
+        <div class="p-6 sm:p-8 md:p-10">
+            <div id="description-content" class="tab-content active" role="tabpanel">
+                <h3 class="text-xl sm:text-2xl font-semibold text-gray-900 mb-4">Product Description</h3>
+                <div class="pdp-description-content sameFont">
                     <?php echo $product_description ?>
                 </div>
-
             </div>
-            <div id="delivery-content" class="tab-content">
-                <h3 class="text-xl font-semibold mb-4">Delivery Information</h3>
-                <div class="mb-6 sameFont">
-                    <?php
-
-                    if (isset($delivery_information)) {
-
-                        if ($delivery_information != '') {
-
-                            echo '<ul><li>' . str_replace('<br />', '</li><li>', $delivery_information) . '</li></ul>';
-                        } else {
-
-                            if (strtolower($category_title) != 'planters' && strtolower($category_title) != 'cake') {
-                    ?>
-                                <ul>
-                                    <li>The image displayed is indicative. Actual product may vary in design & shape
-                                    </li>
-                                    <li>Flowers may deliver in Bud, Semi Bloomed or Fully Bloomed stage.</li>
-                                    <li>The chosen delivery time is an estimate.</li>
-                                    <li>Since flowers are perishable in nature, we will be able to attempt delivery of
-                                        your
-                                        order once.</li>
-                                    <li>Occasionally, substitution of flowers is necessary due unavailability issues.
-                                    </li>
-                                </ul>
-
-                    <?php
-
+            <div id="delivery-content" class="tab-content" role="tabpanel">
+                <h3 class="text-xl sm:text-2xl font-semibold text-gray-900 mb-5">Delivery Information</h3>
+                <?php
+                $deliveryItems = array();
+                if (isset($delivery_information) && trim((string) $delivery_information) !== '') {
+                    $splitDelivery = preg_split('/<br\s*\/?>/i', (string) $delivery_information);
+                    if (is_array($splitDelivery)) {
+                        foreach ($splitDelivery as $deliveryLine) {
+                            $cleanDelivery = trim($deliveryLine);
+                            if ($cleanDelivery !== '') {
+                                $deliveryItems[] = $cleanDelivery;
                             }
                         }
                     }
+                } elseif (strtolower($category_title) != 'planters' && strtolower($category_title) != 'cake') {
+                    $deliveryItems = array(
+                        'The image displayed is indicative. Actual product may vary in design &amp; shape.',
+                        'Flowers may deliver in Bud, Semi Bloomed or Fully Bloomed stage.',
+                        'The chosen delivery time is an estimate.',
+                        'Since flowers are perishable in nature, we will be able to attempt delivery of your order once.',
+                        'Occasionally, substitution of flowers is necessary due to unavailability issues.',
+                    );
+                }
 
-                    ?>
-                </div>
+                if (!empty($deliveryItems)) { ?>
+                    <ul class="space-y-3 text-gray-700 text-sm sm:text-[15px] leading-relaxed">
+                        <?php foreach ($deliveryItems as $deliveryItem) { ?>
+                            <li class="flex items-start gap-3">
+                                <span class="w-6 h-6 mt-0.5 flex-shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                                    <i class="ri-checkbox-circle-line text-sm" aria-hidden="true"></i>
+                                </span>
+                                <span><?php echo $deliveryItem; ?></span>
+                            </li>
+                        <?php } ?>
+                    </ul>
+                <?php } ?>
             </div>
-            <div id="care-content" class="tab-content">
-                <h3 class="text-xl font-semibold mb-4">Care Instructions</h3>
-                <div class="sameFont">
-                    <?php
-                    if (isset($care_n_tips)) {
-
-                        if ($care_n_tips != '') {
-
-                            echo '<ul><li>' . str_replace('<br />', '</li><li>', $care_n_tips) . '</li></ul>';
-                        } else {
-                            if (strtolower($category_title) != 'planters' && strtolower($category_title) != 'cake') {
-                    ?>
-                                <ul>
-                                    <li>Start by removing the bouquet wrapper.</li>
-                                    <li>Cut the stems by one or two inches from the bottom to ensure better water
-                                        intake.
-                                    </li>
-                                    <li>Choose a vase and fill it with water.</li>
-                                    <li>Remove the leaves below the water level to prevent bacterial growth.</li>
-                                    <li>Add two tablespoon of Lemon Juice and sugar into the water.</li>
-                                    <li>Make sure to place the vase in indirect sunlight.</li>
-                                </ul>
-
-                    <?php
+            <div id="care-content" class="tab-content" role="tabpanel">
+                <h3 class="text-xl sm:text-2xl font-semibold text-gray-900 mb-5">Care Instructions</h3>
+                <?php
+                $careItems = array();
+                if (isset($care_n_tips) && trim((string) $care_n_tips) !== '') {
+                    $splitCare = preg_split('/<br\s*\/?>/i', (string) $care_n_tips);
+                    if (is_array($splitCare)) {
+                        foreach ($splitCare as $careLine) {
+                            $cleanCare = trim($careLine);
+                            if ($cleanCare !== '') {
+                                $careItems[] = $cleanCare;
                             }
                         }
                     }
+                } elseif (strtolower($category_title) != 'planters' && strtolower($category_title) != 'cake') {
+                    $careItems = array(
+                        'Start by removing the bouquet wrapper.',
+                        'Cut the stems by one or two inches from the bottom to ensure better water intake.',
+                        'Choose a vase and fill it with water.',
+                        'Remove the leaves below the water level to prevent bacterial growth.',
+                        'Add two tablespoon of Lemon Juice and sugar into the water.',
+                        'Make sure to place the vase in indirect sunlight.',
+                    );
+                }
 
-                    ?>
-                </div>
+                if (!empty($careItems)) { ?>
+                    <ul class="space-y-3 text-gray-700 text-sm sm:text-[15px] leading-relaxed">
+                        <?php foreach ($careItems as $careItem) { ?>
+                            <li class="flex items-start gap-3">
+                                <span class="w-6 h-6 mt-0.5 flex-shrink-0 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <i class="ri-leaf-line text-sm" aria-hidden="true"></i>
+                                </span>
+                                <span><?php echo $careItem; ?></span>
+                            </li>
+                        <?php } ?>
+                    </ul>
+                <?php } ?>
             </div>
         </div>
-    </div>
+    </section>
 
     <!-- Related Products -->
 
@@ -714,26 +766,41 @@ WHERE p.product_status = 1
   AND p.product_id IN ({$tagList})")) {
 
                     while ($productData = mysqli_fetch_assoc($getProductList)) {
-                        extract($productData);
-                        echo "
-                        <a href='{$link_url}' title='{$product_title}' class='group'>
-                    <div class='relative mb-3 rounded-lg overflow-hidden'>
-                        <img src='{$product_image}'
-                            alt='{$product_title}'
-                            class='w-full h-64 object-cover object-top group-hover:scale-105 transition duration-300'>
-                        <div
-                            class='absolute bottom-0 left-0 right-0 bg-primary bg-opacity-20 p-4 translate-y-full group-hover:translate-y-0 transition duration-300'>
-                            <button data-info='{$product_id}_{$inventory_price}_1'
-                                class='w-full quickAddToCart py-2 bg-white text-primary rounded-button font-medium hover:bg-primary hover:text-white transition flex items-center justify-center whitespace-nowrap'>
-                                <i class='ri-shopping-cart-line mr-2'></i>
-                                Add to cart
-                            </button>
-                        </div>
-                    </div>
-                    <h3 class='font-medium text-gray-800 mb-1'>{$product_title}</h3>
-                    <p class='text-gray-900 font-medium'>{$inventory_currency_symbol} {$inventory_price}</p>
+                        $relId = (int) $productData['product_id'];
+                        $relTitleRaw = (string) $productData['product_title'];
+                        $relTitle = htmlspecialchars(ucwords($relTitleRaw), ENT_QUOTES, 'UTF-8');
+                        $relImage = htmlspecialchars((string) $productData['product_image'], ENT_QUOTES, 'UTF-8');
+                        $relUrl = htmlspecialchars((string) $productData['link_url'], ENT_QUOTES, 'UTF-8');
+                        $relPrice = $productData['inventory_price'];
+                        $relMrp = $productData['inventory_mrp'];
+                        $relCurrency = htmlspecialchars((string) $productData['inventory_currency_symbol'], ENT_QUOTES, 'UTF-8');
+                        ?>
+                        <a href="<?php echo $relUrl; ?>" title="<?php echo $relTitle; ?>"
+                            class="group bg-white rounded-xl border border-gray-100 overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition duration-300 flex flex-col">
+                            <div class="relative aspect-square overflow-hidden bg-secondary/40">
+                                <img src="<?php echo $relImage; ?>"
+                                    alt="<?php echo $relTitle; ?>"
+                                    class="w-full h-full object-cover object-center group-hover:scale-105 transition duration-300">
+                                <div
+                                    class="absolute bottom-0 left-0 right-0 bg-primary bg-opacity-20 p-3 translate-y-full group-hover:translate-y-0 transition duration-300">
+                                    <button data-info="<?php echo $relId . '_' . $relPrice . '_1'; ?>"
+                                        class="w-full quickAddToCart py-2 bg-white text-primary rounded-button font-medium text-sm hover:bg-primary hover:text-white transition flex items-center justify-center whitespace-nowrap">
+                                        <i class="ri-shopping-cart-line mr-2"></i>
+                                        Add to cart
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="p-4 flex flex-col flex-1">
+                                <h3 class="font-medium text-gray-800 mb-1.5 line-clamp-2 text-sm sm:text-base"><?php echo $relTitle; ?></h3>
+                                <div class="mt-auto flex items-baseline gap-2">
+                                    <p class="text-gray-900 font-semibold"><?php echo $relCurrency . ' ' . $relPrice; ?></p>
+                                    <?php if ($relMrp > 0 && $relPrice < $relMrp) { ?>
+                                        <span class="text-xs text-gray-400 line-through"><?php echo $relCurrency . ' ' . $relMrp; ?></span>
+                                    <?php } ?>
+                                </div>
+                            </div>
                         </a>
-                        ";
+                        <?php
                     }
                 }
 
@@ -748,12 +815,12 @@ WHERE p.product_status = 1
 
 
     <?php if (!empty($productTags)) { ?>
-        <div class="mt-5 text-sm text-gray-600">
-            <div class="mb-2 font-medium text-gray-700">Tags</div>
+        <div class="mt-5 mb-12 text-sm text-gray-600">
+            <div class="mb-3 font-medium text-gray-700">Tags</div>
             <div class="flex flex-wrap gap-2">
                 <?php foreach ($productTags as $tagTitle) { ?>
                     <span
-                        class="px-3 py-1 rounded-full border border-gray-100 bg-gray-50 text-gray-700 hover:border-primary hover:text-primary transition">
+                        class="px-3 py-1 rounded-full border border-gray-200 bg-gray-50 text-gray-700 hover:border-primary hover:text-primary transition">
                         <?php
                         $tagName = htmlspecialchars($tagTitle, ENT_QUOTES, 'UTF-8');
                         echo "<a href='/tag/" . str_replace(' ', '-', strtolower($tagName))     . "/' target='_blank'>" . ucwords($tagName) . "</a>" ?>
@@ -762,38 +829,37 @@ WHERE p.product_status = 1
             </div>
         </div>
     <?php } ?>
-    </div>
 
     <!-- Trust Indicators -->
-    <div class="bg-gray-50 rounded-lg p-8 mb-16">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+    <div class="bg-secondary/60 border border-[#EFE7DF] rounded-2xl p-6 sm:p-8 mb-16">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
             <div class="flex flex-col items-center text-center">
-                <div class="w-16 h-16 flex items-center justify-center text-primary text-3xl mb-4">
-                    <i class="ri-truck-line"></i>
+                <div class="w-14 h-14 rounded-full bg-white shadow-sm flex items-center justify-center text-primary text-2xl mb-3">
+                    <i class="ri-truck-line" aria-hidden="true"></i>
                 </div>
-                <h3 class="font-semibold text-gray-800 mb-2">Fast Delivery</h3>
-                <p class="text-gray-600 text-sm">Same-day delivery available for orders placed before 11am</p>
+                <h3 class="font-semibold text-gray-800 mb-1 text-sm sm:text-base">Fast Delivery</h3>
+                <p class="text-gray-600 text-xs sm:text-sm leading-relaxed">Same-day delivery available for orders placed before 11am</p>
             </div>
             <div class="flex flex-col items-center text-center">
-                <div class="w-16 h-16 flex items-center justify-center text-primary text-3xl mb-4">
-                    <i class="ri-plant-line"></i>
+                <div class="w-14 h-14 rounded-full bg-white shadow-sm flex items-center justify-center text-primary text-2xl mb-3">
+                    <i class="ri-plant-line" aria-hidden="true"></i>
                 </div>
-                <h3 class="font-semibold text-gray-800 mb-2">Fresh Guarantee</h3>
-                <p class="text-gray-600 text-sm">7-day freshness guarantee or your money back</p>
+                <h3 class="font-semibold text-gray-800 mb-1 text-sm sm:text-base">Fresh Guarantee</h3>
+                <p class="text-gray-600 text-xs sm:text-sm leading-relaxed">7-day freshness guarantee or your money back</p>
             </div>
             <div class="flex flex-col items-center text-center">
-                <div class="w-16 h-16 flex items-center justify-center text-primary text-3xl mb-4">
-                    <i class="ri-shield-check-line"></i>
+                <div class="w-14 h-14 rounded-full bg-white shadow-sm flex items-center justify-center text-primary text-2xl mb-3">
+                    <i class="ri-shield-check-line" aria-hidden="true"></i>
                 </div>
-                <h3 class="font-semibold text-gray-800 mb-2">Secure Payment</h3>
-                <p class="text-gray-600 text-sm">Multiple secure payment options for your convenience</p>
+                <h3 class="font-semibold text-gray-800 mb-1 text-sm sm:text-base">Secure Payment</h3>
+                <p class="text-gray-600 text-xs sm:text-sm leading-relaxed">Multiple secure payment options for your convenience</p>
             </div>
             <div class="flex flex-col items-center text-center">
-                <div class="w-16 h-16 flex items-center justify-center text-primary text-3xl mb-4">
-                    <i class="ri-customer-service-2-line"></i>
+                <div class="w-14 h-14 rounded-full bg-white shadow-sm flex items-center justify-center text-primary text-2xl mb-3">
+                    <i class="ri-customer-service-2-line" aria-hidden="true"></i>
                 </div>
-                <h3 class="font-semibold text-gray-800 mb-2">Customer Support</h3>
-                <p class="text-gray-600 text-sm">Dedicated support team available 7 days a week</p>
+                <h3 class="font-semibold text-gray-800 mb-1 text-sm sm:text-base">Customer Support</h3>
+                <p class="text-gray-600 text-xs sm:text-sm leading-relaxed">Dedicated support team available 7 days a week</p>
             </div>
         </div>
     </div>

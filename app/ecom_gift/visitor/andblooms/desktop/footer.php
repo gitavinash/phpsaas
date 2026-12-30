@@ -159,24 +159,24 @@ if (ACTIVE_URL == '/checkout/' || strpos(ACTIVE_URL, '/checkout') !== false) {
             });
         });
 
-        // 4. Tab Control
-        const $tabButtons = $('.tab-button');
-        const $tabContents = $('.tab-content');
+        // 4. Tab Control (delegated so tabs keep working after in-page variant swaps)
+        $(document).on('click', '.tab-button', function() {
+            const $clickedTab = $(this);
+            const tabName = $clickedTab.data('tab');
+            const $tabButtons = $('.tab-button');
+            const $tabContents = $('.tab-content');
 
-        if ($tabButtons.length) {
-            $tabButtons.on('click', function() {
-                const tabName = $(this).data('tab');
+            $tabButtons.removeClass('border-primary text-primary')
+                .addClass('border-transparent text-gray-500')
+                .attr('aria-selected', 'false');
 
-                $tabButtons.removeClass('border-primary text-primary')
-                    .addClass('border-transparent text-gray-500');
+            $clickedTab.removeClass('border-transparent text-gray-500')
+                .addClass('border-primary text-primary')
+                .attr('aria-selected', 'true');
 
-                $(this).removeClass('border-transparent text-gray-500')
-                    .addClass('border-primary text-primary');
-
-                $tabContents.removeClass('active');
-                $('#' + tabName + '-content').addClass('active');
-            });
-        }
+            $tabContents.removeClass('active');
+            $('#' + tabName + '-content').addClass('active');
+        });
 
         // 5. Header Scroll + Mobile Slide Menu + Hero Slider
         const $header = $('header');
