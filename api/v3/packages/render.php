@@ -145,14 +145,16 @@ $tour_package_image = !empty($postData['coverImage']) ? $postData['coverImage'] 
 $gallery_image = $tour_package_image;
 $gallery_image_list = $packageRow['gallery_image_list'] ?? '';
 
-$totalDaysCount = !empty($itineraries) ? count($itineraries) : 1;
-$totalNightsCount = max(1, $totalDaysCount - 1);
-if (!empty($postData['duration']) || !empty($packageRow['tour_package_duration'])) {
+if (!empty($itineraries)) {
+    $totalDaysCount = count($itineraries);
+    $totalNightsCount = max(0, $totalDaysCount - 1);
+} elseif (!empty($postData['duration']) || !empty($packageRow['tour_package_duration'])) {
     $dur = (int)(!empty($postData['duration']) ? $postData['duration'] : $packageRow['tour_package_duration']);
-    if ($dur > 0) {
-        $totalNightsCount = $dur;
-        $totalDaysCount = $dur + 1;
-    }
+    $totalNightsCount = max(0, $dur);
+    $totalDaysCount = $totalNightsCount + 1;
+} else {
+    $totalDaysCount = 1;
+    $totalNightsCount = 0;
 }
 $tour_package_duration = $totalNightsCount;
 $numberOfDays = $totalNightsCount;

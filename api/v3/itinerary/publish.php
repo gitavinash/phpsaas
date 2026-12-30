@@ -93,6 +93,21 @@ if (!function_exists('cleanItineraryUnicode')) {
 $refType   = isset($data['refType']) ? mysqli_real_escape_string($connection, trim($data['refType'])) : 'enquiry';
 $mrp       = isset($data['mrp']) ? (float)$data['mrp'] : 0;
 $content   = isset($data['content']) && is_array($data['content']) ? cleanItineraryUnicode($data['content']) : [];
+foreach (['inclusions', 'exclusions'] as $listKey) {
+    if (isset($content[$listKey]) && is_string($content[$listKey])) {
+        $cleanedLines = [];
+        foreach (preg_split('/\r?\n/', $content[$listKey]) as $line) {
+            $line = preg_replace('/[\p{So}\p{Sk}\p{Co}\x{1F1E6}-\x{1F1FF}\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{20E3}\x{FE0E}\x{FE0F}\x{FEFF}]/u', '', (string)$line);
+            $line = preg_replace('/[•·◦‣⁃≡►▪▫▸]/u', '', (string)$line);
+            $line = preg_replace('/\s{2,}/u', ' ', trim((string)$line));
+            $line = preg_replace('/^(\(?\d+[\.\)\-:]\s*|[\-\*–—]+\s*)/u', '', trim((string)$line));
+            if ($line !== '') {
+                $cleanedLines[] = $line;
+            }
+        }
+        $content[$listKey] = implode("\n", $cleanedLines);
+    }
+}
 $isDownload = !empty($data['isDownload']);
 $saveAsNewPackage = !empty($data['save_as_new_package']) || !empty($data['saveAsNewPackage']);
 $prepareOnly = !empty($data['prepare_only']) && $data['prepare_only'] !== 'false' && $data['prepare_only'] !== '0';
@@ -327,7 +342,10 @@ if ($quotationReady && $quotationId > 0) {
         $stateNameEscaped = mysqli_real_escape_string($connection, $stateName);
         $countryNameEscaped = mysqli_real_escape_string($connection, $countryName);
 
-        $pkgDuration = (int)($content['duration_days'] ?? (is_array($content['itinerary'] ?? null) ? count($content['itinerary']) : 1));
+        $pkgDaysCount = (is_array($content['itinerary'] ?? null) && count($content['itinerary']) > 0)
+            ? count($content['itinerary'])
+            : max(1, (int)($content['duration_days'] ?? 1));
+        $pkgDuration = max(0, $pkgDaysCount - 1);
         $pkgOverview = mysqli_real_escape_string($connection, trim((string)($content['overview'] ?? '')));
 
         $pkgItinArr = is_array($content['itinerary'] ?? null) ? $content['itinerary'] : [];
@@ -933,8 +951,8 @@ if ($quotationReady && $quotationId > 0) {
 
                 $pdfFirstName = $firstName !== '' ? $firstName : ($customerName !== 'Valued Customer' ? $customerName : '');
                 $pdfDest = $dest !== '' ? $dest : trim((string)($content['location'] ?? ($content['city'] ?? ($content['itinerary_city'] ?? ($content['tour_package_city'] ?? '')))));
-                $pdfDays = !empty($totalDays) ? (int)$totalDays : (int)($content['duration_days'] ?? 1);
-                $pdfNights = !empty($content['number_of_days']) ? (int)$content['number_of_days'] : ($pdfDays > 1 ? $pdfDays - 1 : 0);
+                $pdfDays = !empty($totalDays) ? (int)$totalDays : max(1, (int)($content['duration_days'] ?? 1));
+                $pdfNights = max(0, $pdfDays - 1);
                 $docAttachmentName = function_exists('buildItineraryPdfFilename')
                     ? buildItineraryPdfFilename($pdfFirstName, $pdfDest, $pdfNights, $pdfDays)
                     : 'Customer_Tour_Package.pdf';

@@ -236,7 +236,7 @@ $isLeadViewEnquiryOnly = !in_array($leadViewAppSlug, ['travel', 'aleya', 'holida
                 </div>
                 <!-- Common: Trip Duration -->
                 <div class="v3-modal-form-group" id="editLeadDurationWrap">
-                    <label class="v3-modal-label" id="editLeadDurationLabel">Trip Duration (Days)</label>
+                    <label class="v3-modal-label" id="editLeadDurationLabel">Trip Duration (Nights)</label>
                     <input type="number" id="editLeadDuration" class="v3-modal-input" placeholder="e.g. 3" min="1" value="1">
                 </div>
                 <!-- Transporter Only: Vehicle Category -->
@@ -793,11 +793,11 @@ $isLeadViewEnquiryOnly = !in_array($leadViewAppSlug, ['travel', 'aleya', 'holida
                         <div class="v3-form-grid-2">
                             <div class="v3-modal-form-group">
                                 <label class="v3-modal-label"><i class="fi fi-rr-check-circle v3-text-green"></i> What's Included <span class="v3-modal-hint">(One item per line)</span></label>
-                                <textarea id="itineraryCustomInclusions" class="v3-modal-textarea" rows="5" placeholder="• Hotel accommodation with breakfast&#10;• Airport & sightseeing transfers&#10;• All toll taxes and parking charges"></textarea>
+                                <textarea id="itineraryCustomInclusions" class="v3-modal-textarea" rows="5" placeholder="Hotel accommodation with breakfast&#10;Airport & sightseeing transfers&#10;All toll taxes and parking charges"></textarea>
                             </div>
                             <div class="v3-modal-form-group">
                                 <label class="v3-modal-label"><i class="fi fi-rr-cross-circle v3-text-red"></i> What's Excluded <span class="v3-modal-hint">(One item per line)</span></label>
-                                <textarea id="itineraryCustomExclusions" class="v3-modal-textarea" rows="5" placeholder="• Airfare / Train tickets&#10;• Personal expenses & tips&#10;• Entry fees and camera tickets"></textarea>
+                                <textarea id="itineraryCustomExclusions" class="v3-modal-textarea" rows="5" placeholder="Airfare / Train tickets&#10;Personal expenses & tips&#10;Entry fees and camera tickets"></textarea>
                             </div>
                         </div>
                     </div>

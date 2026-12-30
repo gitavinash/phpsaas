@@ -182,7 +182,7 @@
         : "";
       const reqNotes = this.cleanRequirementsText(td.requirements || lead.requirements || "");
 
-      const durText = durDays > 1 ? `${durDays - 1} Nights / ${durDays} Days ` : "";
+      const durText = durDays > 0 ? `${durDays} Night${durDays > 1 ? "s" : ""} / ${durDays + 1} Days ` : "";
       const styleText = styleVal ? `${styleVal} ` : "";
 
       const paxParts = [`${adults} Adult${adults > 1 ? "s" : ""}`];
@@ -1086,11 +1086,13 @@
       $("#itinTravelerCountBadge").text(travelerParts.join(", "));
 
       $("#itineraryCustomOverview").val(itin.overview || "");
+      const rawInc = Array.isArray(itin.inclusions) ? itin.inclusions.join("\n") : (itin.inclusions || "");
+      const rawExc = Array.isArray(itin.exclusions) ? itin.exclusions.join("\n") : (itin.exclusions || "");
       $("#itineraryCustomInclusions").val(
-        Array.isArray(itin.inclusions) ? itin.inclusions.join("\n") : (itin.inclusions || "")
+        typeof lv.cleanBulletListLines === "function" ? lv.cleanBulletListLines(rawInc) : rawInc
       );
       $("#itineraryCustomExclusions").val(
-        Array.isArray(itin.exclusions) ? itin.exclusions.join("\n") : (itin.exclusions || "")
+        typeof lv.cleanBulletListLines === "function" ? lv.cleanBulletListLines(rawExc) : rawExc
       );
 
       const days = Array.isArray(itin.days) ? itin.days : [];

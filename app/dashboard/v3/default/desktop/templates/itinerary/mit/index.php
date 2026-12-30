@@ -149,9 +149,12 @@ if (!function_exists('parseBulletList')) {
                 $line = trim($line);
                 if ($line === '') continue;
 
-                // Strip leading bullet glyphs or numbered list prefixes like "1. ", "1) ", "(1) ", "• ", "- "
+                // Strip emojis, pictographs, PUA icon glyphs, and list bullets/prefixes
                 // Safely retain standalone percentages and numbers like "5% GST" or "24/7 Support"
-                $line = preg_replace('/^(\(?\d+[\.\)\-:]\s*|[•\-\*✓✗✔✕►▪▫–—]\s*)/u', '', $line);
+                $line = preg_replace('/[\p{So}\p{Sk}\p{Co}\x{1F1E6}-\x{1F1FF}\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{20E3}\x{FE0E}\x{FE0F}\x{FEFF}]/u', '', $line);
+                $line = preg_replace('/[•·◦‣⁃≡►▪▫▸]/u', '', $line);
+                $line = preg_replace('/\s{2,}/u', ' ', trim($line));
+                $line = preg_replace('/^(\(?\d+[\.\)\-:]\s*|[\-\*–—]+\s*)/u', '', trim($line));
                 $line = trim($line);
 
                 if (!empty($line)) {
@@ -514,11 +517,15 @@ if ($allHotelsHidden) {
 
 $heroFeatureImage = fixImageUrl($tour_package_image ?? ($gallery_image ?? ($featureImage ?? '')));
 
-$totalDaysCount = !empty($pkgDays) ? count($pkgDays) : 1;
-$totalNightsCount = max(1, $totalDaysCount - 1);
-if (!empty($pkgDuration)) {
-    $totalNightsCount = (int)$pkgDuration;
+if (!empty($pkgDays)) {
+    $totalDaysCount = count($pkgDays);
+    $totalNightsCount = max(0, $totalDaysCount - 1);
+} elseif (is_numeric($pkgDuration) && (int)$pkgDuration >= 0 && $pkgDuration !== '' && $pkgDuration !== 0) {
+    $totalNightsCount = max(0, (int)$pkgDuration);
     $totalDaysCount = $totalNightsCount + 1;
+} else {
+    $totalDaysCount = 1;
+    $totalNightsCount = 0;
 }
 
 // Comma-separated or tag-separated items split into discrete lines
@@ -2904,7 +2911,7 @@ if (!empty($cleanOverview)) {
                                 <div class="pricing-package-meta">
                                     <span><i class="ri-group-line"></i> <?php echo htmlspecialchars($paxSummaryText); ?></span>
                                     <span>•</span>
-                                    <span><i class="ri-calendar-2-line"></i> <?php echo $totalNightsCount; ?> Nights, <?php echo $totalDaysCount; ?> Days</span>
+                                    <span><i class="ri-calendar-2-line"></i> <?php echo $totalNightsCount > 0 ? ($totalNightsCount . ' ' . ($totalNightsCount === 1 ? 'Night' : 'Nights') . ', ') : ''; ?><?php echo $totalDaysCount; ?> <?php echo $totalDaysCount === 1 ? 'Day' : 'Days'; ?></span>
                                     <?php if (!empty($pkgCity)): ?>
                                         <span>•</span>
                                         <span><i class="ri-map-pin-2-line"></i> <?php echo htmlspecialchars($pkgCity); ?></span>

@@ -1433,17 +1433,17 @@ function v3ItinAiFallbackGenerate(string $prompt, array $siteCtx, array $hints =
     } elseif (preg_match('/(\d+)\s*N\s*[\/]?\s*(\d+)\s*D/i', $prompt, $dm)) {
         $totalDays = max(2, min(15, (int) $dm[2]));
     } elseif (preg_match('/1\s*day\s*shorter/i', $prompt) && $currentItin && !empty($currentItin['days'])) {
-        $totalDays = max(2, count($currentItin['days']) - 1);
+        $totalDays = max(1, count($currentItin['days']) - 1);
     } elseif (preg_match('/1\s*day\s*longer/i', $prompt) && $currentItin && !empty($currentItin['days'])) {
         $totalDays = min(15, count($currentItin['days']) + 1);
     } elseif (preg_match('/(\d+)\s*days?/i', $prompt, $dm)) {
-        $totalDays = max(2, min(15, (int) $dm[1]));
+        $totalDays = max(1, min(15, (int) $dm[1]));
     } elseif (preg_match('/(\d+)\s*nights?/i', $prompt, $dm)) {
-        $totalDays = max(2, min(15, ((int) $dm[1]) + 1));
+        $totalDays = max(1, min(15, ((int) $dm[1]) + 1));
     } elseif ($currentItin && !empty($currentItin['days'])) {
         $totalDays = count($currentItin['days']);
-    } elseif (!empty($lead['duration_days']) && (int) $lead['duration_days'] >= 2) {
-        $totalDays = min(15, (int) $lead['duration_days']);
+    } elseif (!empty($lead['duration_days']) && (int) $lead['duration_days'] >= 1) {
+        $totalDays = min(15, ((int) $lead['duration_days']) + 1);
     } else {
         $totalDays = 5;
     }
@@ -1526,7 +1526,8 @@ function v3ItinAiFallbackGenerate(string $prompt, array $siteCtx, array $hints =
 
     for ($d = 1; $d <= $totalDays; $d++) {
         $isLast = ($d === $totalDays);
-        $dayDest = $isLast ? ($drop !== '' ? $drop : end($nightCities)) : ($nightCities[$d - 1] ?? end($nightCities));
+        $lastNightCity = !empty($nightCities) ? (string) end($nightCities) : $dest;
+        $dayDest = $isLast ? ($drop !== '' ? $drop : $lastNightCity) : ($nightCities[$d - 1] ?? $lastNightCity);
         if ($dayDest === '') {
             $dayDest = $dest;
         }
@@ -1606,8 +1607,16 @@ function v3ItinAiFallbackGenerate(string $prompt, array $siteCtx, array $hints =
         ? implode(' & ', array_map(static function ($s) { return "{$s['nights']}N {$s['city']}"; }, $cityNightPlan))
         : $dest;
 
+    $durTitleLabel = $nights > 0
+        ? "{$nights} " . ($nights === 1 ? 'Night' : 'Nights') . " {$totalDays} Days"
+        : "{$totalDays} " . ($totalDays === 1 ? 'Day' : 'Days');
+    $durSlashLabel = $nights > 0
+        ? "{$nights} " . ($nights === 1 ? 'Night' : 'Nights') . " / {$totalDays} Days"
+        : "{$totalDays} " . ($totalDays === 1 ? 'Day' : 'Days');
+    $routeOverviewCities = !empty($nightCities) ? implode(' → ', array_unique(array_filter($nightCities))) : $dest;
+
     $rawItin = [
-        'title'             => "{$nights} Nights {$totalDays} Days {$dest} ({$titleRouteLabel}) Tour Package",
+        'title'             => "{$durTitleLabel} {$dest} ({$titleRouteLabel}) Tour Package",
         'destination_city'  => $dest,
         'pickup_location'   => $pickup,
         'drop_location'     => $drop,
@@ -1620,13 +1629,13 @@ function v3ItinAiFallbackGenerate(string $prompt, array $siteCtx, array $hints =
         'child_per_person'  => $childRate,
         'infant_per_person' => 0,
         'total_price'       => ($adultRate > 0) ? (($adultRate * $adults) + ($childRate * $children)) : 0,
-        'overview'          => "A tailored {$nights} Nights / {$totalDays} Days {$dest} itinerary covering " . implode(' → ', array_unique(array_filter($nightCities))) . ", arrival in {$pickup} and departure from {$drop}.",
+        'overview'          => "A tailored {$durSlashLabel} {$dest} itinerary covering {$routeOverviewCities}, arrival in {$pickup} and departure from {$drop}.",
         'inclusions'        => $inclusions,
         'exclusions'        => $exclusions,
         'days'              => $days,
     ];
     if ($titleRouteLabel === $dest) {
-        $rawItin['title'] = "{$nights} Nights {$totalDays} Days {$dest} Tour Package";
+        $rawItin['title'] = "{$durTitleLabel} {$dest} Tour Package";
     }
 
     $grounded = v3ItinAiAttachImages(v3ItinAiGroundItineraryWithSiteData($rawItin, $siteCtx, $currentItin), $siteCtx);
@@ -1634,9 +1643,10 @@ function v3ItinAiFallbackGenerate(string $prompt, array $siteCtx, array $hints =
     $matchedHCount = count($grounded['site_grounding']['matched_hotels'] ?? []);
     $defaultHCount = (int) ($grounded['site_grounding']['default_hotels'] ?? 0);
 
+    $shortDurLabel = $nights > 0 ? "{$nights}N / {$totalDays}D" : "{$totalDays}D";
     $splitSummary = !empty($cityNightPlan)
         ? implode(' + ', array_map(static function ($s) { return "{$s['nights']}N {$s['city']}"; }, $cityNightPlan))
-        : "{$nights}N / {$totalDays}D " . implode(' & ', array_slice($cityRoute, 0, 3));
+        : "{$shortDurLabel} " . implode(' & ', array_slice($cityRoute, 0, 3));
 
     $routeFlow = ($pickup !== '' && $drop !== '' && strcasecmp($pickup, $drop) !== 0)
         ? " (arrival **{$pickup}** → departure **{$drop}**)"

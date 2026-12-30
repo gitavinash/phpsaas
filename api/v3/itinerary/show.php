@@ -506,7 +506,17 @@ if (!empty($quotationData)) {
     $quoteId = '#' . (defined('SITE_NAME') ? substr(strtoupper(preg_replace('/[^a-zA-Z]/', '', SITE_NAME)), 0, 3) : 'MIT') . '/' . $quotationId;
     $quotation_time = $quotationData['quotation_time'] ?? date('Y-m-d H:i:s');
     $travelDate = $parsedDescription['travel_date'] ?? ($parsedDescription['travelDate'] ?? ($quotationData['quotation_travel_date'] ?? ($postData['travelDate'] ?? ($postData['travel_date'] ?? ''))));
-    $numberOfDays = (int)($quotationData['tour_package_duration'] ?? (count($itineraries) > 0 ? (count($itineraries) > 1 ? count($itineraries) - 1 : 1) : 0));
+    if (is_array($itineraries) && count($itineraries) > 0) {
+        $numberOfDays = max(0, count($itineraries) - 1);
+    } elseif (isset($parsedDescription['number_of_days']) && is_numeric($parsedDescription['number_of_days'])) {
+        $numberOfDays = max(0, (int)$parsedDescription['number_of_days']);
+    } elseif (isset($parsedDescription['duration_days']) && is_numeric($parsedDescription['duration_days'])) {
+        $numberOfDays = max(0, (int)$parsedDescription['duration_days'] - 1);
+    } elseif (isset($quotationData['tour_package_duration']) && is_numeric($quotationData['tour_package_duration'])) {
+        $numberOfDays = max(0, (int)$quotationData['tour_package_duration']);
+    } else {
+        $numberOfDays = 0;
+    }
     $tour_package_duration = $numberOfDays;
 
     $price = (float)($quotationData['quotation_price'] ?? 0);
@@ -607,11 +617,14 @@ if (!empty($quotationData)) {
     $quotation_time = date('Y-m-d H:i:s');
     $travelDate = $postData['travelDate'] ?? ($postData['travel_date'] ?? date('Y-m-d', strtotime('+7 days')));
 
-    $numberOfDays = count($itineraries) > 0 ? (count($itineraries) > 1 ? count($itineraries) - 1 : 1) : 1;
-    if (!empty($postData['number_of_days']) && is_numeric($postData['number_of_days'])) {
-        $numberOfDays = (int)$postData['number_of_days'];
-    } elseif (!empty($postData['duration_days']) && is_numeric($postData['duration_days'])) {
-        $numberOfDays = (int)$postData['duration_days'] > 1 ? (int)$postData['duration_days'] - 1 : 1;
+    if (is_array($itineraries) && count($itineraries) > 0) {
+        $numberOfDays = max(0, count($itineraries) - 1);
+    } elseif (isset($postData['number_of_days']) && is_numeric($postData['number_of_days'])) {
+        $numberOfDays = max(0, (int)$postData['number_of_days']);
+    } elseif (isset($postData['duration_days']) && is_numeric($postData['duration_days'])) {
+        $numberOfDays = max(0, (int)$postData['duration_days'] - 1);
+    } else {
+        $numberOfDays = 0;
     }
     $tour_package_duration = $numberOfDays;
 

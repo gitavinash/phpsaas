@@ -316,7 +316,21 @@ if (!empty($quotationIds)) {
             $qTitle = !empty($descData['title']) ? $descData['title'] : (!empty($qRow['tour_package_title']) ? $qRow['tour_package_title'] : 'Tour Itinerary #' . $qId);
             $qPrice = (float)($qRow['quotation_price'] ?? ($descData['total_price'] ?? 0));
             $qMrp   = (float)($qRow['quotation_mrp'] ?? 0);
-            $qDuration = !empty($descData['duration']) ? $descData['duration'] : (!empty($qRow['tour_package_duration']) ? $qRow['tour_package_duration'] : '');
+            $qDuration = '';
+            if (!empty($descData['duration'])) {
+                $qDuration = trim((string)$descData['duration']);
+                if (ctype_digit($qDuration) && (int)$qDuration > 0) {
+                    $qNights = (int)$qDuration;
+                    $qDays = $qNights + 1;
+                    $qDuration = "{$qNights} " . ($qNights === 1 ? 'Night' : 'Nights') . " / {$qDays} Days";
+                }
+            } elseif (isset($qRow['tour_package_duration']) && is_numeric($qRow['tour_package_duration']) && (int)$qRow['tour_package_duration'] > 0) {
+                $qNights = (int)$qRow['tour_package_duration'];
+                $qDays = $qNights + 1;
+                $qDuration = "{$qNights} " . ($qNights === 1 ? 'Night' : 'Nights') . " / {$qDays} Days";
+            } elseif (!empty($qRow['tour_package_duration'])) {
+                $qDuration = trim((string)$qRow['tour_package_duration']);
+            }
             $qDest = !empty($descData['destination']) ? $descData['destination'] : (!empty($qRow['tour_package_city']) ? $qRow['tour_package_city'] : (!empty($qRow['tour_package_state']) ? $qRow['tour_package_state'] : ''));
             $qTheme = !empty($descData['theme']) ? $descData['theme'] : (!empty($qRow['tour_package_theme']) ? $qRow['tour_package_theme'] : '');
             $encodedQId = base64_encode((string)$qId);

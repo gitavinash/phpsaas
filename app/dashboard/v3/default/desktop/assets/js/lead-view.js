@@ -686,6 +686,45 @@
       return String(str).trim();
     },
 
+    stripIconsAndEmojis: function (val) {
+      if (val === null || val === undefined) return "";
+      return String(val)
+        .replace(/[\p{Extended_Pictographic}\p{So}\p{Sk}\p{Co}\u{1F1E6}-\u{1F1FF}\u200B-\u200F\u202A-\u202E\u20E3\uFE0E\uFE0F\uFEFF]/gu, "")
+        .replace(/[•·◦‣⁃≡►▪▫▸]/gu, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+    },
+
+    cleanBulletListLines: function (input, defaultFallback = "") {
+      const self = this;
+      if (!input) return defaultFallback;
+      if (Array.isArray(input)) {
+        const joined = input
+          .map((s) => self.cleanBulletListLines(s))
+          .filter(Boolean)
+          .join("\n");
+        return joined || defaultFallback;
+      }
+      let str = self.cleanLeadStringValue(input);
+      str = str.replace(/<\/?(li|p|div|br|tr|td)[^>]*>/gi, "\n");
+      str = str.replace(/<[^>]*>?/gm, "");
+      if (typeof DOMParser !== "undefined" && /&[a-z#0-9]+;/i.test(str)) {
+        try {
+          const doc = new DOMParser().parseFromString(str, "text/html");
+          str = doc.body.textContent || str;
+        } catch (e) {}
+      }
+      const lines = str
+        .split(/\r?\n/)
+        .map((line) => {
+          let l = self.stripIconsAndEmojis(self.cleanLeadStringValue(line));
+          l = l.replace(/^(\(?\d+[.)\-:]\s*|[\-*–—]+\s*)/u, "").trim();
+          return l;
+        })
+        .filter((line) => line.length > 0);
+      return lines.length > 0 ? lines.join("\n") : defaultFallback;
+    },
+
     formatFieldLabel: function (key) {
       if (!key && key !== 0) return "";
       const s = String(key)
@@ -1117,7 +1156,7 @@
         norm.includes("duration") ||
         norm.includes("how many days")
       ) {
-        return { field: "duration_days", label: "Duration (Days)" };
+        return { field: "duration_days", label: "Duration (Nights)" };
       }
       // 11. Adults / Pax
       const adultExact = [
@@ -1555,7 +1594,7 @@
         { val: "vehicle_type", text: "Vehicle Category (Sedan / SUV / Tempo)" },
         { val: "vehicle_model", text: "Vehicle Model" },
         { val: "date_of_travel", text: "Date of Travel" },
-        { val: "duration_days", text: "Duration (Days)" },
+        { val: "duration_days", text: "Duration (Nights)" },
         { val: "adults", text: "Passengers / Adults" },
         { val: "children", text: "Children" },
         { val: "luggage_bags", text: "Luggage Bags" },
@@ -1620,7 +1659,7 @@
         { val: "vehicle_type", text: "Vehicle Category (Sedan / SUV / Tempo)" },
         { val: "vehicle_model", text: "Vehicle Model" },
         { val: "date_of_travel", text: "Date of Travel" },
-        { val: "duration_days", text: "Duration (Days)" },
+        { val: "duration_days", text: "Duration (Nights)" },
         { val: "adults", text: "Passengers / Adults" },
         { val: "children", text: "Children" },
         { val: "luggage_bags", text: "Luggage Bags" },
@@ -3456,7 +3495,7 @@
                 <span class="v3-snapshot-label">Duration & Guests</span>
                 <div class="v3-snapshot-icon"><i class="fi fi-rr-users"></i></div>
               </div>
-              <div class="v3-snapshot-value">${travel.duration_days > 0 ? `${travel.duration_days} Nights` : "Duration N/A"}</div>
+              <div class="v3-snapshot-value">${travel.duration_days > 0 ? `${parseInt(travel.duration_days, 10)} ${parseInt(travel.duration_days, 10) === 1 ? "Night" : "Nights"} / ${parseInt(travel.duration_days, 10) + 1} Days` : "Duration N/A"}</div>
               <div class="v3-snapshot-sub">${travel.adults || 1} Adults • ${travel.children || 0} Kids • ${travel.infants || 0} Infants</div>
             </div>
 
@@ -3562,7 +3601,7 @@
                     </div>
                     <div class="v3-data-item">
                       <span class="v3-data-label">Trip Duration</span>
-                      <span class="v3-data-val">${travel.duration_days > 0 ? `${travel.duration_days} Nights` : "-"}</span>
+                      <span class="v3-data-val">${travel.duration_days > 0 ? `${parseInt(travel.duration_days, 10)} ${parseInt(travel.duration_days, 10) === 1 ? "Night" : "Nights"} / ${parseInt(travel.duration_days, 10) + 1} Days` : "-"}</span>
                     </div>
                     <div class="v3-data-item">
                       <span class="v3-data-label">Total Travelers</span>
@@ -6771,20 +6810,16 @@
 
                 if (/^\d+$/.test(rawDur)) {
                   nights = parseInt(rawDur, 10);
+                  days = nights + 1;
                 } else if (
-                  Array.isArray(pkg.parsed_itinerary) &&
-                  pkg.parsed_itinerary.length > 1
-                ) {
-                  nights = pkg.parsed_itinerary.length - 1;
-                }
-
-                if (
                   Array.isArray(pkg.parsed_itinerary) &&
                   pkg.parsed_itinerary.length > 0
                 ) {
                   days = pkg.parsed_itinerary.length;
+                  nights = Math.max(0, days - 1);
                 } else {
-                  days = nights > 0 ? nights + 1 : 1;
+                  nights = 0;
+                  days = 1;
                 }
 
                 if (nights > 0) {
@@ -7737,7 +7772,7 @@
         const primaryHotel = self.resolvePrimaryHotel(structuredItin);
         const primaryVehicle = self.resolvePrimaryVehicle(structuredItin);
         const durationDays = structuredItin.length;
-        const durationNights = durationDays > 1 ? durationDays - 1 : 1;
+        const durationNights = durationDays > 1 ? durationDays - 1 : 0;
 
         const customerEmail =
           (self.leadData && self.leadData.email) ||
@@ -7823,8 +7858,8 @@
             total_price: resolvedTotalPrice || 0,
             duration:
               durationNights > 0
-                ? `${durationNights} Nights / ${durationDays} Days`
-                : `${durationDays} Days`,
+                ? `${durationNights} Night${durationNights > 1 ? "s" : ""} / ${durationDays} Days`
+                : `${durationDays} Day${durationDays > 1 ? "s" : ""}`,
             duration_days: durationDays,
             number_of_days: durationNights,
             overview: self.cleanLeadStringValue($("#itineraryCustomOverview").val().trim()),
@@ -7835,8 +7870,8 @@
                 ""
               : "",
             itinerary: structuredItin,
-            inclusions: self.cleanLeadStringValue($("#itineraryCustomInclusions").val().trim()),
-            exclusions: self.cleanLeadStringValue($("#itineraryCustomExclusions").val().trim()),
+            inclusions: self.cleanBulletListLines($("#itineraryCustomInclusions").val()),
+            exclusions: self.cleanBulletListLines($("#itineraryCustomExclusions").val()),
           },
         };
 
@@ -7994,8 +8029,8 @@
           const infantPrice =
             parseFloat($("#itineraryCustomInfantPrice").val()) || 0;
           const overview = $("#itineraryCustomOverview").val().trim();
-          const inclusions = $("#itineraryCustomInclusions").val().trim();
-          const exclusions = $("#itineraryCustomExclusions").val().trim();
+          const inclusions = self.cleanBulletListLines($("#itineraryCustomInclusions").val());
+          const exclusions = self.cleanBulletListLines($("#itineraryCustomExclusions").val());
           const clientName = self.leadData
             ? self.leadData.name
             : "Valued Customer";
@@ -8152,7 +8187,7 @@
               ""
             : "";
           const durationDays = structuredItin.length;
-          const durationNights = durationDays > 1 ? durationDays - 1 : 1;
+          const durationNights = durationDays > 1 ? durationDays - 1 : 0;
 
           const pickupLocation = $("#itineraryCustomPickup").val() || "";
           const dropLocation = $("#itineraryCustomDrop").val() || "";
@@ -8243,8 +8278,8 @@
             travel_date: travelDate,
             duration:
               durationNights > 0
-                ? `${durationNights} Nights / ${durationDays} Days`
-                : `${durationDays} Days`,
+                ? `${durationNights} Night${durationNights > 1 ? "s" : ""} / ${durationDays} Days`
+                : `${durationDays} Day${durationDays > 1 ? "s" : ""}`,
             duration_days: durationDays,
             number_of_days: durationNights,
             overview: overview,
@@ -10231,9 +10266,9 @@
         const lines = str
           .split("\n")
           .map((line) => {
-            let l = self.cleanLeadStringValue(line.trim());
-            // Remove leading bullets/numbers/checks/dashes
-            l = l.replace(/^[•\-*✓✗✔✕\d.):\s]+/u, "").trim();
+            let l = self.stripIconsAndEmojis(self.cleanLeadStringValue(line.trim()));
+            // Remove leading list bullets/numbers/dashes without stripping counts like "2 Night" or "5% GST"
+            l = l.replace(/^(\(?\d+[.)\-:]\s*|[\-*–—]+\s*)/u, "").trim();
             // Remove leading 'and '
             l = l.replace(/^and\s+/i, "").trim();
             // Remove trailing period
@@ -10929,12 +10964,16 @@
           formatOverviewText(content.overview || data.overview || "")
         );
         $("#itineraryCustomInclusions").val(
-          content.inclusions ||
-            "Hotel accommodation with breakfast\nAirport & sightseeing transfers\nAll toll taxes and parking charges"
+          self.cleanBulletListLines(
+            content.inclusions,
+            "Hotel accommodation with breakfast\nAirport & sightseeing transfers\nAll toll taxes and parking charges",
+          )
         );
         $("#itineraryCustomExclusions").val(
-          content.exclusions ||
-            "Airfare / Train tickets\nPersonal expenses & tips\nEntry fees and camera tickets"
+          self.cleanBulletListLines(
+            content.exclusions,
+            "Airfare / Train tickets\nPersonal expenses & tips\nEntry fees and camera tickets",
+          )
         );
 
         // 8. Package & Template State
